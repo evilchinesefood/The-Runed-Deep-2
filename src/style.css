@@ -55,7 +55,8 @@ button {
   inset: 0;
 }
 #camp-art {
-  background: #202b2f url("/art/ironvein.webp") center center/cover no-repeat;
+  background: #263c49 url("/art/ironvein-pass.png") center center/cover no-repeat;
+  image-rendering: pixelated;
   z-index: -4;
 }
 #world {
@@ -455,7 +456,8 @@ kbd {
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
-  background-image: url("/art/relics.webp");
+  background-image: url("/art/camp-relics.png");
+  image-rendering: pixelated;
   background-size: 300% 300%;
   background-repeat: no-repeat;
   background-color: #101415;
@@ -490,13 +492,8 @@ kbd {
   background-position: 100% 100%;
 }
 .ico-hammer {
-  background-image: none;
-  text-align: center;
-  color: var(--gold);
-}
-.ico-hammer::after {
-  content: "⚒";
-  font: 30px/40px Georgia;
+  background-image: url("/art/forge-hammer.png");
+  background-size: 100% 100%;
 }
 .ico-empty {
   background: none;

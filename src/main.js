@@ -28,7 +28,7 @@ import {
 } from "./views.js";
 import { drawMap } from "./map.js";
 import { createSound } from "./sound.js";
-import { createScene } from "./scene.js";
+import { createScene } from "./splat-scene.js";
 
 const $ = (s) => document.querySelector(s);
 const SAVE = "rune-deep.lift.v1";

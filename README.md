@@ -29,12 +29,12 @@ The camp and its recovered equipment are the entire hub in this build. The other
 
 Install dependencies with `npm ci`. Use `npm run dev` for development, `npm test` for the simulation checks, and `npm run build` to produce the static site in `dist/`. The local launcher and development server use the same loopback address so switching between them preserves a browser save. Stop the running server before switching.
 
-The simulation in `src/engine.js` owns turns, loot rolls and per-expedition progression. The scene consumes action events for visual timing. Character figures, actors, mine terrain and materials live in their own renderer modules. Add a future expedition under a new stable ID so its tiers progress independently.
+The simulation in `src/engine.js` owns turns, loot rolls and per-expedition progression. The scene in `src/splat-scene.js` consumes action events for visual timing. Add a future expedition under a new stable ID so its tiers progress independently.
 
 All assets ship with the static build. Save data is stored in the player's local browser. Clearing site data removes its save.
 
 ## Artwork
 
-The Wayfarer and Chain Warden use original directional character art on animated, depth-tested relief meshes. Their poses turn with the fight, while equipped weapons, shields, lanterns and the Warden’s chains are separate 3D models. Socketed blades cast colored light on the mine floor. The lift, tracks and lanterns are modeled in 3D, and the cavern uses scanned rock, slate and timber. See the [material credits](src/materials/CREDITS.md) for sources.
+The isometric mine is painted with authored Gaussian splats. `src/splat-brush.js` projects colored ellipsoids, sorts them by depth and composites them onto a small WebGL 2 canvas. The browser enlarges those pixels with nearest-neighbor sampling. `src/splat-mine.js` builds the cavern and machinery from seeded arrangements of these marks. Directional pixel drawings in `src/splat-actor-art.js` supply the silhouettes for the animated hero, enemies and equipment.
 
-The character artwork, mine standard, camp illustration and inventory atlas were created with ImageGen. Cinzel and Barlow are bundled locally under the SIL Open Font License.
+The camp panorama and inventory symbols use matching pixel artwork. The tactical map is available when WebGL is disabled. Cinzel and Barlow are bundled locally under the SIL Open Font License.
