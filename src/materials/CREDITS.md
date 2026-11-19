@@ -1,0 +1,1 @@
+The mine floor adapts [Embedded Rock Floor](https://polyhaven.com/a/embedded_rock_floor) by Dimitrios Savva. The cliff surfaces adapt [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal and Dario Barresi. Both texture sets are released under [CC0](https://polyhaven.com/license). The game uses resized WebP copies with color grading to suit the mine lighting.

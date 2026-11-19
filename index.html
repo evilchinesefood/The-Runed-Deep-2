@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111516" />
+    <title>Rune Deep · The Broken Lift</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="game">
+      <div id="camp-art" aria-hidden="true"></div>
+      <div id="world" aria-label="Isometric mine"></div>
+      <div class="shade" aria-hidden="true"></div>
+      <header class="mast">
+        <div class="wordmark">
+          <span class="brand-rune" aria-hidden="true">ᛟ</span
+          ><span>Rune Deep</span>
+        </div>
+        <nav aria-label="Game tools">
+          <button data-cmd="inventory" title="Equipment and forge (I)">
+            <span class="nav-symbol" aria-hidden="true">◇</span> Equipment
+            <kbd>I</kbd>
+          </button>
+          <button
+            data-cmd="audio"
+            id="audio-btn"
+            aria-label="Mute sound"
+          ></button>
+          <button
+            class="field-menu"
+            data-cmd="menu"
+            aria-label="Expedition menu"
+            title="Expedition menu (Esc)"
+          >
+            ☰
+          </button>
+          <button
+            data-cmd="help"
+            aria-label="Controls and help"
+            title="Controls and help (?)"
+          >
+            ?
+          </button>
+        </nav>
+      </header>
+      <section id="camp" aria-label="Expedition selection"></section>
+      <section id="field" hidden aria-label="Expedition">
+        <div class="quest">
+          <div class="eyebrow" id="quest-location"></div>
+          <h2 id="objective"></h2>
+          <p id="objective-detail"></p>
+        </div>
+        <button class="radar" data-cmd="map" title="Open mine map (M)">
+          <canvas
+            id="radar"
+            width="164"
+            height="112"
+            aria-hidden="true"
+          ></canvas
+          ><span>Mine map <kbd>M</kbd></span>
+        </button>
+        <div id="turn-notice" role="status"></div>
+        <div id="field-feed" aria-live="polite"></div>
+      </section>
+      <footer id="hud"></footer>
+      <div id="dialog-layer"></div>
+      <div id="toast" role="status" hidden></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
