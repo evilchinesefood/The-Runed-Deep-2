@@ -35,4 +35,6 @@ All assets ship with the static build. Save data is stored in the player's local
 
 ## Artwork
 
-The camp illustration and inventory atlas are original ImageGen artwork. The runtime builds three-dimensional characters, weapons, machines, and mine geometry from mesh components. The [material credits](src/materials/CREDITS.md) identify the scanned cliff and mine-floor surfaces. Cinzel and Barlow are bundled locally under the SIL Open Font License.
+The Wayfarer and Chain Warden use original directional character art on animated, depth-tested relief meshes. Their poses turn with the fight, while equipped weapons, shields, lanterns and the Warden’s chains are separate 3D models. Socketed blades cast colored light on the mine floor. The lift, tracks and lanterns are modeled in 3D, and the cavern uses scanned rock, slate and timber. See the [material credits](src/materials/CREDITS.md) for sources.
+
+The character artwork, mine standard, camp illustration and inventory atlas were created with ImageGen. Cinzel and Barlow are bundled locally under the SIL Open Font License.

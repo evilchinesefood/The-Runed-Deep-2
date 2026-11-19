@@ -1,5 +1,7 @@
 import * as T from "three";
 import { makeFigure, disposeFigure } from "./figures.js";
+import { createGothicArt } from "./gothic-actors.js";
+import { makeWardenTell } from "./warden-chains.js";
 
 const runeColors = { frost: "#a7edff", storm: "#c4baff", ember: "#ffc275" };
 const effects = {
@@ -255,7 +257,8 @@ export function createActors(scene) {
   const layer = new T.Group(),
     actors = new Map(),
     motions = [],
-    library = modelLibrary();
+    library = modelLibrary(),
+    gothic = createGothicArt(scene);
   layer.name = "Living figures";
   scene.add(layer);
   const softMap = softTexture();
@@ -300,6 +303,7 @@ export function createActors(scene) {
   }
   const threatMaterial = makeBasic("#fb8d44", { opacity: 0.91 });
   let threatMesh = null,
+    wardenTell = null,
     threatKey = "",
     seed,
     clock = 0,
@@ -319,6 +323,8 @@ export function createActors(scene) {
     motions.length = 0;
   }
   function removeActor(a) {
+    a.gothic?.dispose();
+    a.gothic = null;
     a.model.root.removeFromParent();
     freeSprite(a.bar);
     a.bar = null;
@@ -335,6 +341,8 @@ export function createActors(scene) {
       threatMesh = null;
     }
     threatKey = "";
+    wardenTell?.dispose();
+    wardenTell = null;
   }
   function placeModel(a, kind, elite, appearance) {
     const previousBar = a.bar,
@@ -359,6 +367,7 @@ export function createActors(scene) {
     }
     layer.add(model.root);
     a.model = model;
+    a.gothic = gothic?.attach(model, kind, appearance);
     if (previousBar) {
       a.bar = previousBar;
       model.root.add(previousBar);
@@ -389,6 +398,7 @@ export function createActors(scene) {
             : [...String(id)].reduce((s, c) => s + c.charCodeAt(0) * 0.19, 0),
         spawn: 0,
         death: 0,
+        sweep: 0,
       };
       actors.set(id, a);
     }
@@ -405,6 +415,8 @@ export function createActors(scene) {
     }
     a.x = data.x;
     a.z = data.y;
+    if (kind === "warden" && a.intent === "slam" && !data.intent)
+      a.sweep = 0.71;
     a.intent = data.intent?.kind;
     if (data.frozen && !a.frost) {
       a.frost = iceFringe.clone();
@@ -425,7 +437,7 @@ export function createActors(scene) {
         if (visible) {
           a.bar = healthBar(data.hp, data.maxHp, data.elite, kind === "warden");
           if (a.bar) {
-            a.bar.position.y = kind === "warden" ? 2.42 : 1.61;
+            a.bar.position.y = kind === "warden" ? 3.04 : 1.61;
             a.model.root.add(a.bar);
           }
         }
@@ -440,13 +452,20 @@ export function createActors(scene) {
       for (const t of e.intent?.tiles || []) {
         tiles.set(t.x + "," + t.y, t);
       }
-    const key = [...tiles.keys()].sort().join("|");
+    const boss = enemies.find(
+      (e) => e.kind === "warden" && e.intent?.kind === "slam",
+    );
+    const key =
+      [...tiles.keys()].sort().join("|") +
+      (boss ? "/" + boss.x + "," + boss.y : "");
     if (key === threatKey) return;
     if (threatMesh) {
       threatMesh.removeFromParent();
       threatMesh.geometry.dispose();
       threatMesh = null;
     }
+    wardenTell?.dispose();
+    wardenTell = boss ? makeWardenTell(layer, boss) : null;
     if (tiles.size) {
       threatMesh = new T.Mesh(dangerGeometry(tiles.values()), threatMaterial);
       layer.add(threatMesh);
@@ -610,6 +629,8 @@ export function createActors(scene) {
       const far =
         Math.max(Math.abs(e.from.x - e.x), Math.abs(e.from.y - e.y)) > 1;
       if (e.element === "storm") lightning(e);
+      else if (source?.kind === "warden")
+        source.sweep = Math.max(source.sweep, 0.71);
       else if (far) projectile(e);
       else arc(e, source?.kind === "warden");
       const color = effects[e.element] || effects.steel;
@@ -668,6 +689,7 @@ export function createActors(scene) {
       seed = r.seed;
     }
     const present = new Set(["hero"]);
+    for (const actor of actors.values()) actor.tiles = r.tiles;
     syncActor("hero", r.player, "hero", gearAppearance(state));
     const explored = Array.isArray(r.explored) ? new Set(r.explored) : null;
     const enemies = r.enemies.filter(
@@ -703,6 +725,7 @@ export function createActors(scene) {
     const dt = clamp(delta ?? 0, 0, 0.09);
     clock = Number.isFinite(time) ? time : clock + dt;
     threatMaterial.opacity = 0.76 + 0.18 * Math.sin(clock * 3.8);
+    wardenTell?.update(clock);
     for (const [id, a] of actors) {
       const f = a.model;
       const step = 1 - a.walk / 0.31,
@@ -744,6 +767,23 @@ export function createActors(scene) {
       const swing = Math.sin(a.movePhase + step * Math.PI) * walk;
       f.legs[0].rotation.x = swing * 0.51;
       f.legs[1].rotation.x = -swing * 0.51;
+      a.gothic?.update({
+        angle: a.angle,
+        walk,
+        stride: swing,
+        breath,
+        attack,
+        recoil,
+        dt,
+        time: clock,
+        phase: a.phase,
+        brace: a.intent === "slam" ? 1 : 0,
+        sweep: a.sweep,
+        fallen: a.fallen ? 1 : a.death > 0 ? 1 - a.death / 0.48 : 0,
+        spawning: a.spawn,
+        tiles: a.tiles,
+      });
+      a.sweep = Math.max(0, a.sweep - dt);
       if (a.spawn > 0) {
         f.rig.position.y -= a.spawn * 0.29;
         a.spawn = Math.max(0, a.spawn - dt);
@@ -785,6 +825,7 @@ export function createActors(scene) {
     reset();
     layer.removeFromParent();
     library.dispose();
+    gothic?.dispose();
     for (const res of [
       softMap,
       shadowMaterial,

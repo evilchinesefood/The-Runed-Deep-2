@@ -1,10 +1,19 @@
 import * as THREE from "three";
+import { createRockCutaway } from "./mine-cutaway.js";
 import { seeded } from "./mine-materials.js";
+import {
+  craftGeometry,
+  packingBarrel,
+  supplyCluster,
+  mushroomShelf,
+  waystone,
+  mineSeeps,
+} from "./mine-craft.js";
 
 const TAU = Math.PI * 2;
 const up = new THREE.Vector3(0, 1, 0);
 const stoneColors = [
-  0xb6bfbb, 0x9fa9a6, 0xaaa99f, 0xacb7ba, 0x939e9a, 0xb4afa3,
+  0xe0e6e2, 0xc5cfcc, 0xe0d9ca, 0xc8d7db, 0xbccdc8, 0xd5d4be,
 ];
 
 function fracturedStone(seed) {
@@ -60,6 +69,7 @@ function fracturedStone(seed) {
 
 export function makeGeometryLibrary() {
   const geo = {
+    ...craftGeometry(),
     box: new THREE.BoxGeometry(1, 1, 1),
     post: new THREE.CylinderGeometry(0.5, 0.5, 1, 8),
     drum: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
@@ -74,6 +84,14 @@ export function makeGeometryLibrary() {
 }
 
 // Store transforms by material/geometry pair so the whole mine has a bounded draw-call count.
+const rotationX = new THREE.Quaternion().setFromAxisAngle(
+  new THREE.Vector3(1, 0, 0),
+  Math.PI / 2,
+);
+const rotationZ = new THREE.Quaternion().setFromAxisAngle(
+  new THREE.Vector3(0, 0, 1),
+  Math.PI / 2,
+);
 class Batch {
   constructor(geometries, materials) {
     this.geo = geometries;
@@ -95,21 +113,44 @@ class Batch {
     rz = 0,
     tint = 0xffffff,
   ) {
-    const key = shape + "|" + mat;
-    let pool = this.pools.get(key);
-    if (!pool) {
-      pool = { shape, mat, parts: [] };
-      this.pools.set(key, pool);
-    }
-    const q = rx?.isQuaternion
-      ? rx
+    let q = rx?.isQuaternion
+      ? rx.clone()
       : new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "YXZ"));
+    if (shape.startsWith("stone") && mat === "rock") {
+      const large = Math.max(sx, sy, sz);
+      shape = large > 0.84 ? "crag" : large > 0.19 ? "talus" : shape;
+      mat = large > 0.19 ? "crag" : "rock";
+    }
+    if (shape === "box" && mat === "wood") {
+      shape = "hewn" + (Math.abs(Math.round(x * 269 + y * 149 + z * 73)) % 3);
+      if (sx > sy && sx >= sz) {
+        [sx, sy] = [sy, sx];
+        q.multiply(rotationZ);
+      } else if (sz > sy) {
+        [sz, sy] = [sy, sz];
+        q.multiply(rotationX);
+      }
+    }
     const matrix = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
       q,
       new THREE.Vector3(sx, sy, sz),
     );
     if (this.frame) matrix.premultiply(this.frame);
+    // Split the expensive scanned geology into spatial batches. Outside-camera chunks are culled.
+    const chunk =
+      shape === "crag" || shape === "talus"
+        ? "|" +
+          Math.floor(matrix.elements[12] / 7) +
+          "," +
+          Math.floor(matrix.elements[14] / 7)
+        : "";
+    const key = shape + "|" + mat + chunk;
+    let pool = this.pools.get(key);
+    if (!pool) {
+      pool = { shape, mat, parts: [] };
+      this.pools.set(key, pool);
+    }
     pool.parts.push([matrix, tint]);
   }
   group(x, y, z, a, fn) {
@@ -139,7 +180,7 @@ class Batch {
       color,
     );
   }
-  finish(root) {
+  finish(root, cutaway = null) {
     for (const { shape, mat, parts } of this.pools.values()) {
       const mesh = new THREE.InstancedMesh(
         this.geo[shape],
@@ -149,6 +190,7 @@ class Batch {
       parts.forEach(([matrix, tint], i) => {
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, new THREE.Color(tint));
+        if (cutaway && mat === "crag") cutaway.register(mesh, matrix, i);
       });
       mesh.receiveShadow = true;
       mesh.castShadow = !["puddle", "pale", "amber", "black"].includes(mat);
@@ -157,7 +199,7 @@ class Batch {
     }
   }
 }
-function trackPath(tiles, start, end) {
+function trackPath(tiles, start, end, blocked) {
   if (!end) return [];
   const h = tiles.length,
     w = tiles[0].length;
@@ -179,7 +221,13 @@ function trackPath(tiles, start, end) {
       const xn = x + dx,
         yn = y + dy,
         nk = xn + yn * w;
-      if (!tiles[yn] || tiles[yn][xn] !== "." || prev[nk] !== -1) continue;
+      if (
+        !tiles[yn] ||
+        tiles[yn][xn] !== "." ||
+        prev[nk] !== -1 ||
+        (blocked?.x === xn && blocked?.y === yn)
+      )
+        continue;
       prev[nk] = k;
       frontier.push(nk);
     }
@@ -199,28 +247,41 @@ function floorMesh(tiles, mat, rng, liftSite) {
     tex = [],
     indices = [];
   const f = (x, y) => tiles[y]?.[x] === ".";
+  const phase = rng() * Math.PI * 2;
+  // Low relief remains below the input plane. UVs and heights agree across tile boundaries.
+  const elevation = (x, z) =>
+    -0.013 +
+    0.016 * Math.sin(x * 1.6 + phase) * Math.cos(z * 1.8) +
+    0.012 * Math.sin((x + z) * 3.1);
   for (let z = 0; z < tiles.length; z++)
     for (let x = 0; x < tiles[z].length; x++) {
       if (!f(x, z) || (x === liftSite?.x && z === liftSite?.y)) continue;
-      const idx = verts.length / 3,
-        noise = 0.97 + rng() * 0.035;
-      for (const [dx, dz] of [
-        [-0.5, -0.5],
-        [-0.5, 0.5],
-        [0.5, 0.5],
-        [0.5, -0.5],
-      ]) {
-        const near = [
-          f(x + Math.sign(dx), z),
-          f(x, z + Math.sign(dz)),
-          f(x + Math.sign(dx), z + Math.sign(dz)),
-        ].filter(Boolean).length;
-        const ao = (0.68 + near * 0.105) * noise;
-        verts.push(x + dx, 0, z + dz);
-        colors.push(ao, ao, ao);
-        tex.push((x + dx) / 3.15, (z + dz) / 3.15);
-      }
-      indices.push(idx, idx + 1, idx + 2, idx, idx + 2, idx + 3);
+      const base = verts.length / 3,
+        sub = 3;
+      for (let j = 0; j <= sub; j++)
+        for (let i = 0; i <= sub; i++) {
+          const dx = i / sub - 0.5,
+            dz = j / sub - 0.5,
+            px = x + dx,
+            pz = z + dz;
+          const edgeX = !f(x + Math.sign(dx), z) ? Math.abs(dx) * 2 : 0;
+          const edgeZ = !f(x, z + Math.sign(dz)) ? Math.abs(dz) * 2 : 0;
+          const damp =
+            0.92 +
+            0.08 * Math.sin(px * 1.47 + pz * 0.81 + phase) * Math.cos(pz * 2.1);
+          const ao = damp * (1 - 0.34 * Math.max(edgeX, edgeZ) ** 1.8);
+          verts.push(px, elevation(px, pz), pz);
+          colors.push(ao, ao, ao);
+          tex.push(
+            (px + 0.055 * Math.sin(pz * 2.1)) / 7.6,
+            (pz + 0.073 * Math.cos(px * 1.4)) / 7.6,
+          );
+        }
+      for (let j = 0; j < sub; j++)
+        for (let i = 0; i < sub; i++) {
+          const v = base + j * (sub + 1) + i;
+          indices.push(v, v + sub + 1, v + sub + 2, v, v + sub + 2, v + 1);
+        }
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
@@ -234,24 +295,38 @@ function floorMesh(tiles, mat, rng, liftSite) {
 }
 
 function lantern(b, x, y, z) {
-  b.add("post", "dark", x, y + 0.012, z, 0.2, 0.047, 0.2);
-  b.add("post", "amber", x, y + 0.146, z, 0.139, 0.223, 0.139);
-  b.add("post", "pale", x, y + 0.128, z, 0.086, 0.14, 0.086);
-  for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-    b.add(
-      "box",
+  const ring = (dy, w, depth, mat = "iron") =>
+    b.add("drum", mat, x, y + dy, z, w, depth, w);
+  ring(0.02, 0.22, 0.04);
+  ring(0.052, 0.18, 0.047, "brass");
+  b.add("bulb", "glass", x, y + 0.158, z, 0.159, 0.229, 0.159);
+  b.add("bulb", "pale", x, y + 0.134, z, 0.066, 0.16, 0.067);
+  ring(0.254, 0.19, 0.029);
+  ring(0.281, 0.216, 0.021);
+  b.add("cap", "iron", x, y + 0.285, z, 0.205, 0.111, 0.205);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6,
+      c = Math.cos(a),
+      d = Math.sin(a);
+    b.beam(
       "iron",
-      x + Math.cos(a) * 0.078,
-      y + 0.145,
-      z + Math.sin(a) * 0.078,
-      0.016,
-      0.23,
-      0.016,
+      [x + c * 0.076, y + 0.055, z + d * 0.076],
+      [x + c * 0.095, y + 0.22, z + d * 0.095],
+      0.014,
+      0.014,
+      "post",
+    );
+    b.beam(
+      "iron",
+      [x + c * 0.095, y + 0.22, z + d * 0.095],
+      [x + c * 0.063, y + 0.287, z + d * 0.063],
+      0.012,
+      0.013,
+      "post",
     );
   }
-  b.add("post", "iron", x, y + 0.273, z, 0.19, 0.06, 0.19);
-  b.add("gem", "iron", x, y + 0.33, z, 0.18, 0.07, 0.18);
-  b.add("link", "iron", x, y + 0.385, z, 0.095, 0.13, 0.11);
+  b.add("ring", "brass", x, y + 0.149, z, 0.184, 0.184, 0.15, Math.PI / 2);
+  b.add("link", "iron", x, y + 0.372, z, 0.119, 0.133, 0.103);
 }
 function storageCrate(b, x, z, ang, scale) {
   b.group(x, 0.01, z, ang, () => {
@@ -356,46 +431,130 @@ function winch(b, x, z, ang) {
   });
 }
 function lift(b, x, z, ang) {
-  b.group(x, 0.012, z, ang, () => {
-    b.add("box", "black", 0, -0.985, 0, 1, 0.04, 1);
+  b.group(x, 0.008, z, ang, () => {
+    b.add("box", "black", 0, -1.03, 0, 1.03, 0.04, 1.02);
     for (const side of [-1, 1]) {
-      b.add("box", "coarse", side * 0.49, -0.44, 0, 0.045, 0.95, 1.02);
-      b.add("box", "coarse", 0, -0.44, side * 0.49, 0.99, 0.95, 0.038);
-      b.add("box", "iron", side * 0.49, 0.009, 0, 0.05, 0.029, 1.03);
+      b.add("box", "rock", side * 0.5, -0.47, 0, 0.065, 1.05, 1.02);
+      b.add("box", "rock", 0, -0.47, side * 0.5, 0.99, 1.05, 0.065);
+      b.add("box", "iron", side * 0.48, 0.014, 0, 0.069, 0.035, 1.1);
+      const bx = side * 0.91,
+        tx = side * 0.735;
+      b.beam("wood", [bx, 0.01, -0.61], [tx, 2.73, -0.61], 0.235, 0.267);
+      b.beam("wood", [side * 0.99, 0.01, 0.4], [tx, 2.64, -0.57], 0.23, 0.23);
+      b.beam("wood", [bx, 0.045, -0.63], [side * 0.98, 0.045, 0.45], 0.2, 0.14);
+      b.beam(
+        "wood",
+        [side * 0.805, 1.81, -0.62],
+        [side * 0.245, 2.55, -0.62],
+        0.144,
+        0.159,
+      );
+      for (const [h, offset, zz] of [
+        [0.16, 0.983, 0.345],
+        [0.78, 0.92, 0.115],
+        [2.15, 0.78, -0.41],
+      ]) {
+        b.add("box", "iron", side * offset, h, zz, 0.263, 0.104, 0.246, 0.34);
+        for (const q of [-0.066, 0.066])
+          b.add(
+            "rivet",
+            "steel",
+            side * offset + q,
+            h,
+            zz + 0.125,
+            0.034,
+            0.036,
+            0.025,
+          );
+      }
     }
-    b.add("box", "wood", 0, 0.03, 0.46, 1.32, 0.07, 0.12);
-    b.add("box", "wood", 0, 0.03, -0.46, 1.32, 0.07, 0.12);
-    for (const s of [-1, 1]) {
-      b.add("box", "steel", s * 0.5, 0.05, 0, 0.052, 0.029, 1.18);
-      const xx = s * 0.72;
-      b.beam("wood", [xx, 0.02, -0.52], [xx, 0.99, -0.52], 0.17, 0.18);
-      b.beam("wood", [xx, 0.05, 0.48], [xx, 1.85, -0.43], 0.15, 0.144);
-      b.add("box", "wood", xx, 0.99, -0.55, 0.22, 1.99, 0.25);
-      b.add("box", "iron", xx, 0.18, -0.55, 0.25, 0.23, 0.28);
-      b.add("box", "iron", xx, 1.59, -0.55, 0.24, 0.108, 0.28);
-      b.beam("wood", [xx, 1.38, -0.55], [s * 0.32, 1.89, -0.55], 0.115);
-      for (const off of [-0.07, 0.07])
-        b.add("sphere", "steel", xx + off, 1.59, -0.407, 0.034, 0.034, 0.026);
+    b.add("box", "wood", 0, 2.69, -0.61, 1.97, 0.248, 0.267);
+    b.add("box", "wood", 0, 2.46, -0.63, 1.69, 0.132, 0.19);
+    for (const xx of [-0.76, -0.16, 0.16, 0.76]) {
+      b.add("box", "iron", xx, 2.69, -0.61, 0.115, 0.268, 0.282);
+      b.add("rivet", "steel", xx, 2.68, -0.457, 0.041, 0.043, 0.03);
     }
-    b.add("box", "wood", 0, 1.96, -0.55, 1.7, 0.23, 0.26);
-    b.add("drum", "gear", 0.03, 1.98, -0.4, 0.45, 0.19, 0.45, Math.PI / 2);
-    b.add("ring", "steel", 0.03, 1.98, -0.292, 0.42, 0.42, 0.39);
-    for (const s of [-0.2, 0.2])
-      for (let i = 0; i < 16; i++)
+    b.add("drum", "gear", 0, 2.58, -0.44, 0.54, 0.18, 0.54, Math.PI / 2);
+    b.add("ring", "steel", 0, 2.58, -0.329, 0.54, 0.54, 0.58);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 18; i++)
         b.add(
           "link",
           "iron",
-          s,
-          1.94 - i * 0.121,
-          -0.34,
-          0.095,
-          0.18,
-          0.09,
+          side * 0.18,
+          2.52 - i * 0.121,
+          -0.37,
+          0.106,
+          0.173,
+          0.104,
           0,
           ((i % 2) * Math.PI) / 2,
         );
-    b.add("box", "iron", 0, 0.34, -0.35, 0.57, 0.09, 0.13);
-    b.add("box", "copper", -0.71, 1.17, -0.4, 0.13, 0.22, 0.035);
+    }
+    // Side-mounted toothed winding drum and cable, bolted to a separate wooden cradle.
+    b.group(1.045, 0.015, -0.16, 0, () => {
+      for (const xx of [-0.11, 0.4]) {
+        b.add("box", "wood", xx, 0.32, 0, 0.102, 0.65, 0.115);
+        b.add("box", "wood", xx, 0.05, 0.019, 0.15, 0.09, 0.54);
+        b.beam("wood", [xx, 0.05, 0.22], [xx, 0.47, 0], 0.091);
+      }
+      b.add(
+        "drum",
+        "gear",
+        0.145,
+        0.61,
+        0,
+        0.37,
+        0.63,
+        0.37,
+        0,
+        0,
+        Math.PI / 2,
+      );
+      for (let i = 0; i < 11; i++)
+        b.add(
+          "ring",
+          "rope",
+          -0.085 + i * 0.042,
+          0.61,
+          0,
+          0.37,
+          0.37,
+          0.3,
+          0,
+          Math.PI / 2,
+        );
+      for (const end of [-0.12, 0.42])
+        b.group(end, 0.61, 0, Math.PI / 2, () => {
+          wheel(b, 0, 0, 0, 0.68);
+          for (let j = 0; j < 18; j++) {
+            const a = (j * TAU) / 18;
+            b.add(
+              "box",
+              "gear",
+              Math.cos(a) * 0.31,
+              Math.sin(a) * 0.31,
+              0,
+              0.074,
+              0.051,
+              0.075,
+              0,
+              0,
+              a,
+            );
+          }
+        });
+    });
+    b.beam(
+      "rope",
+      [1.13, 0.8, -0.12],
+      [0.02, 2.69, -0.46],
+      0.037,
+      0.037,
+      "post",
+    );
+    b.beam("wood", [0.85, 1.89, -0.5], [1.08, 1.89, -0.14], 0.07);
+    lantern(b, 1.035, 1.46, -0.18);
   });
 }
 function coffer(b, x, z, ang) {
@@ -549,6 +708,55 @@ function movingPart(dev, geo, mats) {
       for (const zz of [-0.32, 0.32])
         b.add("sphere", "copper", side * 0.36, 0.077, zz, 0.052, 0.022, 0.052);
     }
+    // The working cage has three enclosed sides and a separate hinged, cross-braced gate.
+    const carWidth = 0.93,
+      depth = 0.81,
+      railTop = 0.89;
+    for (const side of [-1, 1]) {
+      for (const zz of [-0.37, 0.36]) {
+        b.add("box", "wood", side * 0.446, 0.49, zz, 0.085, 0.99, 0.095);
+        b.add("box", "iron", side * 0.446, 0.17, zz, 0.096, 0.095, 0.107);
+        b.add(
+          "rivet",
+          "steel",
+          side * 0.446,
+          0.17,
+          zz + 0.054,
+          0.03,
+          0.03,
+          0.02,
+        );
+      }
+      for (let zz = -0.29; zz <= 0.3; zz += 0.127)
+        b.add("box", "wood", side * 0.452, 0.424, zz, 0.04, 0.65, 0.119);
+      for (const dy of [0.133, 0.73])
+        b.add("box", "iron", side * 0.464, dy, 0, 0.046, 0.06, depth);
+      b.beam(
+        "wood",
+        [side * 0.447, 0.15, -0.34],
+        [side * 0.447, 0.72, 0.34],
+        0.057,
+        0.04,
+      );
+    }
+    for (let i = -3; i <= 3; i++)
+      b.add("box", "wood", i * 0.12, 0.395, -0.385, 0.112, 0.58, 0.042);
+    b.add("box", "wood", 0, railTop, -0.37, carWidth, 0.073, 0.091);
+    const gate = new THREE.Group(),
+      gb = new Batch(geo, mats);
+    gate.position.z = 0.39;
+    for (let i = -3; i <= 3; i++)
+      gb.add("box", "wood", i * 0.121, 0.394, 0, 0.117, 0.59, 0.041);
+    for (const dy of [0.11, 0.73]) {
+      gb.add("box", "iron", 0, dy, 0.025, carWidth, 0.091, 0.058);
+      for (const xx of [-0.39, -0.2, 0, 0.2, 0.39])
+        gb.add("rivet", "steel", xx, dy, 0.06, 0.029, 0.028, 0.018);
+    }
+    gb.beam("wood", [-0.41, 0.15, 0.037], [0.41, 0.683, 0.037], 0.062, 0.032);
+    gb.beam("wood", [0.41, 0.15, 0.038], [-0.41, 0.683, 0.038], 0.061, 0.032);
+    gb.finish(gate);
+    group.add(gate);
+    group.userData.gate = gate;
     const counter = new THREE.Group(),
       c = new Batch(geo, mats);
     c.add("box", "iron", 0, 0, 0, 0.235, 0.37, 0.2);
@@ -564,59 +772,125 @@ function movingPart(dev, geo, mats) {
   return group;
 }
 
-function tracks(b, path) {
-  if (path.length < 2) return;
-  const controls = path.map(([x, z]) => new THREE.Vector3(x, 0.058, z));
-  const curve = new THREE.CatmullRomCurve3(controls, false, "centripetal");
-  const length = curve.getLength(),
-    segments = Math.ceil(length / 0.31);
+function railCentreline(path, tiles) {
+  const floor = (x, z) => tiles[Math.round(z)]?.[Math.round(x)] === ".";
+  function canLay(a, b) {
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      length = Math.hypot(dx, dz);
+    if (length < 0.001) return true;
+    const count = Math.ceil(length * 5);
+    for (let i = 1; i <= count; i++) {
+      const t = i / count,
+        x = a[0] + dx * t,
+        z = a[1] + dz * t;
+      for (const d of [-0.24, 0.24])
+        if (!floor(x + (dz / length) * d, z - (dx / length) * d)) return false;
+    }
+    return true;
+  }
+  const sparse = [path[0]];
+  // Smooth the route over open rooms, then reserve a straight approach to the cage.
+  const end = Math.max(0, path.length - 2);
+  for (let i = 0; i < end; ) {
+    let j = end;
+    while (j > i + 1 && !canLay(path[i], path[j])) j--;
+    sparse.push(path[j]);
+    i = j;
+  }
+  if (path.length > 1) sparse.push(path.at(-1));
+  const p = sparse.map(([x, z]) => new THREE.Vector3(x, 0.083, z)),
+    curve = new THREE.CurvePath();
+  let tip = p[0];
+  for (let i = 1; i < p.length - 1; i++) {
+    const incoming = p[i - 1].clone().sub(p[i]),
+      outgoing = p[i + 1].clone().sub(p[i]);
+    const span = Math.min(
+      0.73,
+      incoming.length() * 0.4,
+      outgoing.length() * 0.4,
+    );
+    const before = p[i].clone().add(incoming.normalize().multiplyScalar(span)),
+      after = p[i].clone().add(outgoing.normalize().multiplyScalar(span));
+    if (tip.distanceTo(before) > 0.001)
+      curve.add(new THREE.LineCurve3(tip, before));
+    curve.add(new THREE.QuadraticBezierCurve3(before, p[i], after));
+    tip = after;
+  }
+  if (tip.distanceTo(p.at(-1)) > 0.001)
+    curve.add(new THREE.LineCurve3(tip, p.at(-1)));
+  return curve;
+}
+function tracks(b, path, tiles) {
+  if (path.length < 2) return [];
+  const curve = railCentreline(path, tiles),
+    length = curve.getLength(),
+    segments = Math.ceil(length / 0.18);
   let old = null;
   for (let i = 0; i <= segments; i++) {
     const f = i / segments,
       p = curve.getPointAt(f),
-      tangent = curve.getTangentAt(f),
-      n = new THREE.Vector3(tangent.z, 0, -tangent.x).normalize();
+      t = curve.getTangentAt(f),
+      n = new THREE.Vector3(t.z, 0, -t.x).normalize();
     const rails = [
-      p.clone().addScaledVector(n, -0.205),
-      p.clone().addScaledVector(n, 0.205),
+      p.clone().addScaledVector(n, -0.245),
+      p.clone().addScaledVector(n, 0.245),
     ];
     if (old)
       for (let j = 0; j < 2; j++) {
-        b.beam("iron", old[j].toArray(), rails[j].toArray(), 0.038, 0.044);
+        b.beam(
+          "iron",
+          [old[j].x, 0.061, old[j].z],
+          [rails[j].x, 0.061, rails[j].z],
+          0.065,
+          0.052,
+        );
+        b.beam(
+          "steel",
+          old[j].toArray(),
+          rails[j].toArray(),
+          0.044,
+          0.038,
+          "box",
+          0xa9a7a0,
+        );
       }
     old = rails;
   }
-  const count = Math.max(1, Math.ceil(length / 0.47));
+  const count = Math.max(1, Math.ceil(length / 0.41));
   for (let i = 0; i <= count; i++) {
-    const f = i / count,
-      p = curve.getPointAt(f),
-      t = curve.getTangentAt(f),
+    const p = curve.getPointAt(i / count),
+      t = curve.getTangentAt(i / count),
       n = new THREE.Vector3(t.z, 0, -t.x).normalize();
-    const foot = [p.x, 0.02, p.z];
-    b.beam(
-      "wood",
-      [foot[0] - n.x * 0.32, 0.02, foot[2] - n.z * 0.32],
-      [foot[0] + n.x * 0.32, 0.02, foot[2] + n.z * 0.32],
-      0.078,
-      0.035,
+    b.add(
       "box",
-      0x9f9c97,
+      "wood",
+      p.x,
+      0.019,
+      p.z,
+      0.784 + Math.sin(i * 19) * 0.046,
+      0.071,
+      0.115,
+      0,
+      Math.atan2(-n.z, n.x) + 0.018 * Math.sin(i * 11),
+      0,
+      0xaba69b,
     );
-    if (i % 3 === 0)
-      for (const s of [-1, 1])
-        b.add(
-          "sphere",
-          "steel",
-          p.x + n.x * 0.235 * s,
-          0.049,
-          p.z + n.z * 0.235 * s,
-          0.038,
-          0.021,
-          0.038,
-        );
+    for (const side of [-1, 1]) {
+      b.add(
+        "rivet",
+        "iron",
+        p.x + n.x * 0.291 * side,
+        0.064,
+        p.z + n.z * 0.291 * side,
+        0.038,
+        0.027,
+        0.04,
+      );
+    }
   }
+  return curve.getSpacedPoints(Math.ceil(length / 0.3));
 }
-
 function drawBrace(b, x, z, dx, dz, height, hook) {
   // Upright with a short lintel which cantilevers into the mine. This keeps routes open to the camera.
   const a = Math.atan2(-dx, -dz);
@@ -663,12 +937,30 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
     root = new THREE.Group(),
     b = new Batch(geometries, materials);
   scene.add(root);
-  const floor = floorMesh(
-    tiles,
-    materials.floor,
-    rng,
-    run.devices.find((d) => d.kind === "lift"),
+  const liftSite = run.devices.find((d) => d.kind === "lift");
+  const liftRoom = run.rooms?.find(
+    (r) =>
+      liftSite.x >= r.x &&
+      liftSite.x < r.x + r.w &&
+      liftSite.y >= r.y &&
+      liftSite.y < r.y + r.h,
   );
+  // The lift sits against the room's rear wall. Its apron stays clear for the Warden's arrival.
+  const well = liftRoom
+    ? {
+        x: Math.min(liftSite.x + 1, liftRoom.x + liftRoom.w - 2),
+        y: Math.max(liftRoom.y + 1, liftSite.y - 2),
+      }
+    : { x: liftSite.x, y: liftSite.y };
+  const liftPick = {
+    x: well.x,
+    z: well.y,
+    width: 2.12,
+    depth: 1.13,
+    height: 2.82,
+    deviceId: liftSite.id,
+  };
+  const floor = floorMesh(tiles, materials.floor, rng, well);
   root.add(floor);
   const walk = (x, z) => tiles[z]?.[x] === ".";
   const start = run.spawn ?? run.start ?? run.rooms?.[0]?.center ?? run.player;
@@ -676,10 +968,33 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
     braceList = [],
     decos = [],
     devices = run.devices ?? [];
-  const liftSite = devices.find((d) => d.kind === "lift");
-  const toLift = trackPath(tiles, start, liftSite);
+  const landing = walk(well.x, well.y + 1)
+    ? { x: well.x, y: well.y + 1 }
+    : well;
+  const entryRoom = run.rooms?.find(
+    (r) =>
+      start.x >= r.x &&
+      start.x < r.x + r.w &&
+      start.y >= r.y &&
+      start.y < r.y + r.h,
+  );
+  const loadingBay = entryRoom
+    ? {
+        x: entryRoom.x + Math.round(Math.min(1.6, entryRoom.w * 0.3)),
+        y: entryRoom.y,
+      }
+    : start;
+  const toLift = trackPath(
+    tiles,
+    loadingBay,
+    landing,
+    landing === well ? null : well,
+  );
+  if (landing !== well) toLift.push([well.x, well.y]);
   const trackSet = new Set(toLift.map(([x, z]) => x + "," + z));
-  tracks(b, toLift);
+  const railSpine = tracks(b, toLift, tiles);
+  const onTrack = (x, z, pad = 0.57) =>
+    railSpine.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < pad * pad);
   // Small steel-flecked stone formations reveal the walls even where a camera-facing wall is cut away.
   for (let z = 0; z < h; z++)
     for (let x = 0; x < w; x++) {
@@ -692,14 +1007,14 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
         ) {
           const size = 0.25 + rng() * 0.67;
           b.add(
-            "stone" + Math.floor(rng() * 6),
+            "film",
             "puddle",
             x + (rng() - 0.5) * 0.21,
-            0.008,
+            0.016,
             z + (rng() - 0.5) * 0.22,
-            size * 1.14,
+            size * 1.84,
             0.015,
-            size * 0.73,
+            size * 0.93,
             0,
             rng() * TAU,
           );
@@ -726,58 +1041,102 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
         [-1, 0],
       ].filter(([dx, dz]) => walk(x + dx, z + dz));
       if (!card.length) {
-        const diag = [
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
+        const diagonal = [
           [1, 1],
-        ].some(([dx, dz]) => walk(x + dx, z + dz));
-        if (diag) {
-          const tall = walk(x + 1, z + 1) ? 1.3 : 0.47;
+          [-1, 1],
+          [1, -1],
+          [-1, -1],
+        ].find(([dx, dz]) => walk(x + dx, z + dz));
+        if (diagonal) {
+          const rear = diagonal[0] + diagonal[1] > 0,
+            tall = rear ? 2.42 + rng() * 0.88 : 0.4 + rng() * 0.46;
           b.add(
-            "stone" + Math.floor(rng() * 6),
-            "rock",
+            "crag",
+            "crag",
             x,
-            tall * 0.45 - 0.12,
+            tall * 0.37 - 0.12,
             z,
-            1.4,
-            tall * 1.13,
-            1.41,
-            0,
+            1.72,
+            tall * 1.33,
+            1.65,
+            (rng() - 0.5) * 0.32,
             rng() * TAU,
-            0,
+            (rng() - 0.5) * 0.28,
             stoneColors[Math.floor(rng() * 6)],
           );
+        } else {
+          // Tall rough ridges continue up behind the accessible mine. The foreground remains cut away.
+          const behind =
+            walk(x + 2, z) ||
+            walk(x, z + 2) ||
+            walk(x + 2, z + 1) ||
+            walk(x + 1, z + 2);
+          if (behind && !walk(x - 2, z) && !walk(x, z - 2)) {
+            const tall = 2.5 + rng() * 1.15;
+            b.add(
+              "crag",
+              "crag",
+              x + (rng() - 0.5) * 0.24,
+              tall * 0.42 - 0.13,
+              z,
+              2.06 + rng() * 0.74,
+              tall,
+              2.13 + rng() * 0.78,
+              0.32 + rng() * 0.33,
+              rng() * TAU,
+              -0.2 + rng() * 0.19,
+              stoneColors[Math.floor(rng() * 6)],
+            );
+          }
         }
         continue;
       }
       const front = card.some(([dx, dz]) => dx + dz < 0),
         back = card.some(([dx, dz]) => dx + dz > 0);
-      const factor = front ? 0.26 + rng() * 0.19 : 1.07 + rng() * 0.54;
-      const height = back && !front ? factor : Math.min(0.49, factor);
-      const tilt = rng() * TAU;
+      const height = front ? 0.6 + rng() * 0.42 : 1.55 + rng() * 0.85;
+      const [faceX, faceZ] = card[0];
+      const jitter = 0.1 * (rng() - 0.5);
       b.add(
-        "stone" + Math.floor(rng() * 6),
-        "rock",
-        x,
-        height * 0.39 - 0.1,
-        z,
-        1.47,
-        height * 1.4 + 0.19,
-        1.42,
-        0.04,
-        tilt,
-        0.05,
+        "crag",
+        "crag",
+        x - faceX * 0.17 + jitter,
+        height * 0.35 - 0.08,
+        z - faceZ * 0.17 + jitter,
+        1.89 + rng() * 0.45,
+        height * 1.34 + 0.11,
+        1.36 + rng() * 0.22,
+        (rng() - 0.5) * 0.19,
+        (faceX !== 0 ? Math.PI / 2 : 0) +
+          0.22 * (rng() - 0.5) +
+          (rng() < 0.5 ? Math.PI : 0),
+        (rng() - 0.5) * 0.25,
         stoneColors[Math.floor(rng() * 6)],
       );
+      if (!front && rng() < 0.63) {
+        const layer = 0.31 + rng() * 0.47;
+        b.add(
+          "crag",
+          "crag",
+          x + faceX * 0.29 + faceZ * 0.17,
+          layer * 0.35 - 0.025,
+          z + faceZ * 0.29 - faceX * 0.17,
+          1.13 + rng() * 0.54,
+          layer,
+          1.0 + rng() * 0.21,
+          -0.06,
+          (faceX ? Math.PI / 2 : 0) + 0.37,
+          0.08,
+          stoneColors[Math.floor(rng() * 6)],
+        );
+      }
       for (const [dx, dz] of card) {
         // Lower talus along the base transitions broken rock into the walkable floor.
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < 8; k++) {
           const offset = (rng() - 0.5) * 0.87,
-            d = 0.43 + rng() * 0.27;
+            d = 0.41 + rng() * 0.51;
           const px = x + dx * d + dz * offset,
             pz = z + dz * d - dx * offset,
-            s = 0.13 + rng() * 0.29;
+            s = 0.042 + Math.pow(rng(), 1.5) * 0.35;
           b.add(
             "stone" + Math.floor(rng() * 6),
             "rock",
@@ -796,7 +1155,18 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
         const d = 0.45 + rng() * 0.09,
           px = x + dx * d,
           pz = z + dz * d;
-        if (dx + dz > 0 && back && rng() < 0.3) {
+        if (rng() < 0.16 && dx + dz > 0)
+          mushroomShelf(
+            b,
+            px + dx * 0.045,
+            0.24 + rng() * 0.65,
+            pz + dz * 0.045,
+            dx,
+            dz,
+            0.17 + rng() * 0.21,
+            rng,
+          );
+        if (dx + dz > 0 && back && rng() < 0.42) {
           braceList.push({
             x: px + dx * 0.075,
             z: pz + dz * 0.075,
@@ -823,24 +1193,24 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
             );
           }
         }
-        if (dx + dz > 0 && rng() < 0.077)
+        if (dx + dz > 0 && rng() < 0.125)
           decos.push([px + dx * 0.22, pz + dz * 0.22, dx, dz]);
       }
       if (!front && rng() < 0.55) {
         const [dx, dz] = card[0],
           ox = x - dx * 0.57,
           oz = z - dz * 0.57;
-        const hh = height * (1.22 + rng() * 0.42);
+        const hh = height * (1.03 + rng() * 0.28);
         b.add(
           "stone" + Math.floor(rng() * 6),
           "rock",
           ox,
           hh * 0.32 - 0.03,
           oz,
-          1.28 + rng() * 0.38,
-          hh * 1.31,
-          1.19 + rng() * 0.32,
-          0.09,
+          1.78 + rng() * 0.48,
+          hh * 1.12,
+          1.66 + rng() * 0.39,
+          0.27,
           rng() * TAU,
           0.03,
           stoneColors[Math.floor(rng() * 6)],
@@ -851,7 +1221,10 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
   braceList.sort((a, b) => nearSpawn(a) - nearSpawn(b));
   const built = [];
   for (const node of braceList) {
-    if (built.some((o) => Math.hypot(o.x - node.x, o.z - node.z) < 1.68))
+    if (
+      Math.hypot(node.x - well.x, node.z - well.y) < 1.64 ||
+      built.some((o) => Math.hypot(o.x - node.x, o.z - node.z) < 1.68)
+    )
       continue;
     const hangingLamp = lanterns.every(
       (l) => Math.hypot(l.x - node.x, l.z - node.z) > 3.65,
@@ -862,7 +1235,7 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
       node.z,
       node.dx,
       node.dz,
-      1.4 + rng() * 0.34,
+      1.65 + rng() * 0.33,
       hangingLamp,
     );
     built.push(node);
@@ -876,12 +1249,16 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
   }
   for (const [px, pz] of decos) {
     if (
+      onTrack(px, pz, 0.69) ||
+      onTrack(px + 0.52, pz - 0.12, 0.6) ||
+      Math.hypot(px - well.x, pz - well.y) < 1.85 ||
       built.some((o) => Math.hypot(o.x - px, o.z - pz) < 0.78) ||
       devices.some((d) => Math.hypot(d.x - px, d.y - pz) < 0.85)
     )
       continue;
-    storageCrate(b, px, pz, rng() * 0.4, 0.82 + rng() * 0.35);
-    if (rng() < 0.35) storageCrate(b, px + 0.3, pz + 0.03, rng() * 0.5, 0.65);
+    if (rng() < 0.46) supplyCluster(b, px, pz, rng, storageCrate);
+    else if (rng() < 0.64) packingBarrel(b, px, pz, 0.89 + rng() * 0.25, rng());
+    else waystone(b, px, pz, 0.2 + rng() * 0.5);
   }
   // The abandoned ore wagon always gives the arrival chamber a human scale.
   const room = run.rooms?.find(
@@ -894,7 +1271,11 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
   if (room) {
     const at = { x: room.x + Math.min(1.6, room.w * 0.3), z: room.y - 0.1 };
     oreCart(b, at.x, at.z, Math.PI / 2 + 0.06);
-    storageCrate(b, at.x + 0.81, at.z + 0.02, 0.1, 0.85);
+    const packingX = onTrack(at.x + 1.07, at.z, 0.59)
+      ? at.x - 1.2
+      : at.x + 0.83;
+    if (!onTrack(packingX, at.z + 0.02, 0.51))
+      supplyCluster(b, packingX, at.z + 0.03, rng, storageCrate);
     b.beam(
       "wood",
       [at.x - 1.23, 0.25, at.z - 0.1],
@@ -959,8 +1340,29 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
   const deviceGlows = [];
   for (const dev of devices) {
     const angle = dev.kind === "lift" ? 0 : 0.12;
-    if (dev.kind === "lift") lift(b, dev.x, dev.y, angle);
-    else if (dev.kind === "winch") winch(b, dev.x, dev.y, angle);
+    if (dev.kind === "lift") {
+      lift(b, well.x, well.y, angle);
+      lanterns.push({
+        x: well.x + 1.035,
+        y: 1.61,
+        z: well.y - 0.18,
+        phase: 1.15,
+      });
+      // A low signal pull identifies the actual interaction tile while leaving its center clear.
+      b.group(dev.x - 0.34, 0, dev.y - 0.34, 0, () => {
+        b.add("plinth", "rock", 0, 0.085, 0, 0.22, 0.18, 0.2);
+        b.add("post", "iron", 0, 0.239, 0, 0.045, 0.35, 0.045);
+        b.beam(
+          "gear",
+          [0, 0.383, 0],
+          [-0.079, 0.493, 0.04],
+          0.028,
+          0.028,
+          "post",
+        );
+        b.add("rivet", "brass", -0.084, 0.491, 0.043, 0.066, 0.046, 0.046);
+      });
+    } else if (dev.kind === "winch") winch(b, dev.x, dev.y, angle);
     else if (dev.kind === "chest") coffer(b, dev.x, dev.y, angle);
     const mark = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -978,7 +1380,11 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
       dev.y + 0.08,
     );
     mark.scale.setScalar(0.47);
-    const part = movingPart(dev, geometries, materials);
+    const part = movingPart(
+      dev.kind === "lift" ? { ...dev, x: well.x, y: well.y } : dev,
+      geometries,
+      materials,
+    );
     root.add(mark, part);
     deviceGlows.push({
       id: dev.id,
@@ -988,7 +1394,9 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
       active: !!dev.active,
     });
   }
-  b.finish(root);
+  const seeps = mineSeeps(root, run.rooms, rng, b);
+  const cutaway = createRockCutaway();
+  b.finish(root, cutaway);
   const lampHalos = [];
   const floorGlowMat = new THREE.MeshBasicMaterial({
     map: glow,
@@ -1058,6 +1466,7 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
   }
   function sync(state) {
     const known = new Set(state.run.explored ?? []);
+    seeps.sync(state.run, known);
     const surveyed = (x, z) =>
       !known.size || known.has(Math.round(x) + "," + Math.round(z));
     for (let i = 0; i < lampHalos.length; i++) {
@@ -1072,17 +1481,31 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
       const { id, mark } = rec;
       const d = state.run.devices.find((o) => o.id === id);
       if (!d) continue;
-      mark.visible =
-        (!known.size || known.has(d.x + "," + d.y)) &&
-        !(d.kind === "chest" && d.active);
+      mark.visible = (!known.size || known.has(d.x + "," + d.y)) && !d.active;
       rec.active = !!d.active;
+      // Lower the cage gate when a nearby hero or monster would be hidden behind its planks.
+      if (rec.part.userData.gate) {
+        const actors = [
+          state.run.player,
+          ...state.run.enemies.filter((e) => e.hp > 0),
+        ];
+        rec.part.userData.gate.visible = !actors.some(
+          (p) =>
+            p.x >= well.x - 1 &&
+            p.x <= well.x &&
+            p.y >= well.y - 1 &&
+            p.y <= well.y,
+        );
+      }
       mark.material.color.set(
         d.active ? 0xffc377 : d.kind === "chest" ? 0xf9cb7b : 0x7bd9d4,
       );
     }
   }
   function animate(t, dt) {
+    cutaway.animate(dt);
     shaftMat.uniforms.phase.value = t;
+    seeps.animate(t);
     for (const { part, kind, active } of deviceGlows) {
       const a = active ? 1 : 0,
         v =
@@ -1093,7 +1516,7 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
       if (kind === "chest") part.rotation.x = -v * 1.43;
       if (kind === "winch") part.rotation.z = v * Math.PI * 1.48;
       if (kind === "lift") {
-        part.position.y = -0.68 + v * 0.73;
+        part.position.y = -0.58 + v * 0.66;
         part.userData.counter.position.y = 1.88 - v * 1.41;
       }
     }
@@ -1107,10 +1530,13 @@ export function buildTerrain(scene, run, geometries, materials, glow) {
   }
   return {
     root,
+    liftPick,
+    setSightTargets: cutaway.setSightTargets,
     lanterns,
     sync,
     animate,
     dispose() {
+      seeps.dispose();
       root.removeFromParent();
       floor.geometry.dispose();
       floorGlowMat.dispose();

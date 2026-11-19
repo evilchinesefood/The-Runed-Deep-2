@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { createActors } from "./actors.js";
+import { createMineReflection, createMineFilm } from "./mine-lighting.js";
 import { createMineMaterials, glowTexture, seeded } from "./mine-materials.js";
 import { buildTerrain, makeGeometryLibrary } from "./mine-terrain.js";
+import { createMineStandards } from "./mine-standard.js";
 import { createTacticalView } from "./tactical-view.js";
 
 function discoveryMask(materials) {
@@ -10,7 +12,11 @@ function discoveryMask(materials) {
   let current = null,
     cache = -1;
   for (const material of Object.values(materials)) {
-    material.onBeforeCompile = (shader) => {
+    const prepareMaterial = material.onBeforeCompile.bind(material);
+    const materialKey = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => materialKey + "/mine-discovery";
+    material.onBeforeCompile = (shader, renderer) => {
+      prepareMaterial(shader, renderer);
       shader.uniforms.rdSurvey = tex;
       shader.uniforms.rdDimensions = dims;
       shader.vertexShader =
@@ -61,7 +67,21 @@ function discoveryMask(materials) {
       } else {
         for (const cell of run.explored) {
           const [x, z] = cell.split(",").map(Number);
-          if (x >= 0 && z >= 0 && x < w && z < h) data[x + w * z] = 255;
+          if (x < 0 || z < 0 || x >= w || z >= h) continue;
+          data[x + w * z] = 255;
+          // The rear of a crag belongs to this chamber. Light its solid
+          // strata gently without revealing floors in the adjoining room.
+          if (run.tiles[z][x] !== "#") continue;
+          for (let dz = -2; dz <= 2; dz++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              const nx = x + dx,
+                nz = z + dz,
+                r2 = dx * dx + dz * dz;
+              if (r2 === 0 || r2 > 5 || run.tiles[nz]?.[nx] !== "#") continue;
+              const i = nz * w + nx;
+              data[i] = Math.max(data[i], r2 <= 2 ? 163 : 76);
+            }
+          }
         }
       }
       current.needsUpdate = true;
@@ -244,11 +264,11 @@ export function createScene(
   } catch {
     return createTacticalView(container, { onTileClick, onTileHover });
   }
-  renderer.setClearColor(0x0c1416);
+  renderer.setClearColor(0x141a1d);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
+  renderer.toneMappingExposure = 1.02;
+
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -264,36 +284,63 @@ export function createScene(
   container.append(canvas);
   const scene = new THREE.Scene(),
     camera = new THREE.OrthographicCamera(-7, 7, 5, -5, 0.1, 80);
-  scene.fog = new THREE.Fog(0x101b1e, 31, 49);
+  scene.fog = new THREE.Fog(0x263037, 22.2, 37);
+  const releaseReflection = createMineReflection(renderer, scene);
+  const film = createMineFilm(renderer, scene, camera);
   const surface = createMineMaterials(),
     geo = makeGeometryLibrary(),
     glow = glowTexture();
   const mask = discoveryMask(surface.materials);
+  const standards = createMineStandards(scene);
   const actors = createActors(scene),
     guide = guideOverlay(scene),
     dust = makeDust(scene);
-  scene.add(new THREE.HemisphereLight(0xb5d5e7, 0x5f5547, 1.2));
-  const key = new THREE.DirectionalLight(0xcddde5, 1.88);
+  scene.add(new THREE.HemisphereLight(0xc7d6e1, 0x736553, 0.72));
+  const key = new THREE.DirectionalLight(0xe1e8ec, 2.28);
   scene.add(key, key.target);
   key.castShadow = true;
-  key.shadow.mapSize.set(1536, 1536);
-  key.shadow.camera.left = key.shadow.camera.bottom = -10;
-  key.shadow.camera.right = key.shadow.camera.top = 10;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = key.shadow.camera.bottom = -8.5;
+  key.shadow.camera.right = key.shadow.camera.top = 8.5;
   key.shadow.camera.near = 0.5;
   key.shadow.camera.far = 32;
   key.shadow.bias = -0.00024;
-  key.shadow.normalBias = 0.028;
-  const edge = new THREE.DirectionalLight(0x72aebf, 0.81);
-  edge.position.set(-8, 5, -4);
+  key.shadow.normalBias = 0.018;
+  const edge = new THREE.DirectionalLight(0xa2bed3, 0.72);
+  edge.position.set(-6, 4, -4);
   scene.add(edge);
-  const heroLight = new THREE.PointLight(0xffc27a, 1.35, 3.8, 2);
-  scene.add(heroLight);
+  const heroLight = new THREE.PointLight(0xffc286, 1.1, 3.8, 2);
+  const bladeLight = new THREE.PointLight(0x80deff, 0, 2.6, 2);
+  const strikeLight = new THREE.PointLight(0xffbd72, 0, 3.8, 2);
+  const runeColors = { frost: 0x68daff, ember: 0xff8538, storm: 0xaec3ff };
+  const hand = new THREE.Vector3();
+  scene.add(heroLight, bladeLight, strikeLight);
+  function syncGearLights(state, events) {
+    const blade = state.inventory.find((i) => i.id === state.equipped.weapon);
+    const offhand = state.inventory.find(
+      (i) => i.id === state.equipped.offhand,
+    );
+    const tint =
+      runeColors[blade?.rune] ??
+      (blade?.signature === "rimewake" ? runeColors.frost : undefined);
+    bladeLight.intensity = tint === undefined ? 0 : 0.77;
+    if (tint !== undefined) bladeLight.color.setHex(tint);
+    heroLight.intensity = offhand?.family === "lantern" ? 1.0 : 0;
+    const impact = events.find(
+      (e) => e.type === "hit" && runeColors[e.element],
+    );
+    if (impact) {
+      strikeLight.color.setHex(runeColors[impact.element]);
+      strikeLight.position.set(impact.x, 0.65, impact.y);
+      strikeLight.intensity = 3.4;
+    }
+  }
   const lamps = Array.from({ length: 4 }, () => {
-    const l = new THREE.PointLight(0xffa353, 14, 5.25, 2);
+    const l = new THREE.PointLight(0xffb26a, 10, 6.5, 2);
     scene.add(l);
     return l;
   });
-  const cameraOffset = new THREE.Vector3(12.6, 14.8, 12.6);
+  const cameraOffset = new THREE.Vector3(11.8, 11.24, 11.8);
   const camTarget = new THREE.Vector3(),
     lookAt = new THREE.Vector3(),
     goal = new THREE.Vector3();
@@ -313,6 +360,7 @@ export function createScene(
     t = 0,
     needsSnap = true,
     zoom = 1,
+    warden = null,
     lastX = null,
     lastY = null;
   let sizeW = 0,
@@ -326,8 +374,17 @@ export function createScene(
     if (w < 1 || h < 1) return;
     sizeW = w;
     sizeH = h;
+    const pixelRatio = Math.min(
+      window.devicePixelRatio || 1,
+      1.65,
+      Math.sqrt(2500000 / (w * h)),
+    );
+    if (pixelRatio !== renderer.getPixelRatio())
+      renderer.setPixelRatio(pixelRatio);
     renderer.setSize(w, h, false);
-    const span = (w / h > 2.4 ? 8.2 : 8.9) / zoom;
+    const drawingSize = renderer.getDrawingBufferSize(new THREE.Vector2());
+    film.resize(drawingSize.x, drawingSize.y);
+    const span = (w / h > 2.4 ? 6.35 : 6.7) / zoom;
     camera.top = span / 2;
     camera.bottom = -span / 2;
     camera.left = (-span * w) / h / 2;
@@ -340,22 +397,43 @@ export function createScene(
   function placeCamera(snap = false, dt = 0.016) {
     if (!state?.run) return;
     const p = state.run.player;
-    goal.set(p.x, 0.37, p.y);
+    goal.set(p.x, 0.67, p.y);
+    if (warden) {
+      const dx = warden.x - p.x,
+        dz = warden.y - p.y;
+      // Keep both silhouettes framed during a close fight. Preserve camera
+      // azimuth so movement keys always point to the same screen directions.
+      const weight =
+        0.4 * (1 - THREE.MathUtils.smoothstep(Math.hypot(dx, dz), 3.0, 6.0));
+      goal.x += dx * weight;
+      goal.z += dz * weight;
+      goal.y += 0.19 * weight;
+    }
     if (snap) camTarget.copy(goal);
     else camTarget.lerp(goal, 1 - Math.exp(-dt * 12));
     lookAt.copy(camTarget);
     camera.position.copy(lookAt).add(cameraOffset);
     camera.lookAt(lookAt);
     camera.updateMatrixWorld();
-    heroLight.position.set(camTarget.x + 0.53, 0.9, camTarget.z + 0.48);
-    key.position.set(camTarget.x - 4.6, 11.5, camTarget.z + 4.0);
+    const dx = p.facing?.dx || 0,
+      dz = p.facing?.dy || 0;
+    const facingLength = Math.hypot(dx, dz) || 1;
+    const handX = (0.38 * dz) / facingLength,
+      handZ = (-0.38 * dx) / facingLength;
+    const weight = snap ? 1 : 1 - Math.exp(-dt * 18);
+    heroLight.position.lerp(hand.set(p.x - handX, 0.85, p.y - handZ), weight);
+    bladeLight.position.lerp(hand.set(p.x + handX, 0.6, p.y + handZ), weight);
+    key.position.set(camTarget.x + 6.6, 10.0, camTarget.z - 3.2);
     key.target.position.copy(camTarget);
   }
   function positionsForLights() {
     if (!terrain || !state?.run) return;
     const p = state.run.player;
+    const discovered = new Set(state.run.explored);
     lightCandidates = terrain.lanterns
-      .slice()
+      .filter((lamp) =>
+        discovered.has(Math.round(lamp.x) + "," + Math.round(lamp.z)),
+      )
       .sort(
         (a, b) =>
           (a.x - p.x) ** 2 +
@@ -383,11 +461,18 @@ export function createScene(
       known = new Set(run.explored ?? []);
     let close = Infinity,
       cell = null;
-    const target = (obj, width, height) => {
+    const target = (
+      obj,
+      width,
+      height,
+      x = obj.x,
+      z = obj.y,
+      depth = width,
+    ) => {
       if (obj.x === run.player.x && obj.y === run.player.y) return;
       if (known.size && !known.has(obj.x + "," + obj.y)) return;
-      from.set(obj.x - width, 0.01, obj.y - width);
-      to.set(obj.x + width, height, obj.y + width);
+      from.set(x - width, 0.01, z - depth);
+      to.set(x + width, height, z + depth);
       box.set(from, to);
       if (ray.ray.intersectBox(box, hit)) {
         const d = ray.ray.origin.distanceToSquared(hit);
@@ -401,11 +486,25 @@ export function createScene(
       if (enemy.hp > 0)
         target(
           enemy,
-          enemy.kind === "warden" ? 0.45 : 0.29,
-          enemy.kind === "warden" ? 2.05 : 1.26,
+          enemy.kind === "warden" ? 0.55 : 0.29,
+          enemy.kind === "warden" ? 2.85 : 1.26,
         );
-    for (const device of run.devices)
-      target(device, 0.34, device.kind === "lift" ? 1.38 : 0.61);
+    // A monster standing on the call apron takes precedence over the scenic cage.
+    if (cell) return cell;
+    for (const device of run.devices) {
+      target(device, 0.34, 0.72);
+      const pick = terrain?.liftPick;
+      if (pick && device.id === pick.deviceId) {
+        target(
+          device,
+          pick.width / 2,
+          pick.height,
+          pick.x,
+          pick.z,
+          pick.depth / 2,
+        );
+      }
+    }
     if (cell) return cell;
     if (!ray.ray.intersectPlane(ground, intersection)) return null;
     const x = Math.round(intersection.x),
@@ -463,14 +562,16 @@ export function createScene(
     if (sizeW !== container.clientWidth || sizeH !== container.clientHeight)
       resize();
     placeCamera(needsSnap, dt);
+    terrain?.setSightTargets(state.run.player, warden, needsSnap, camera);
     needsSnap = false;
+    strikeLight.intensity *= Math.exp(-dt * 8);
     actors.animate(dt, t);
     terrain?.animate(t, dt);
     dust.tick(t, camTarget, renderer.getPixelRatio());
     for (let i = 0; i < lightCandidates.length; i++)
       lamps[i].intensity =
-        8.6 + Math.sin(t * 5 + lightCandidates[i].phase) * 0.65;
-    renderer.render(scene, camera);
+        10.8 + Math.sin(t * 4.1 + lightCandidates[i].phase) * 0.34;
+    film.render();
     frame = requestAnimationFrame(tick);
   }
   function resume() {
@@ -500,6 +601,13 @@ export function createScene(
     const run = state.run,
       id = run.seed + "|" + run.tier;
     const changed = id !== signature;
+    warden =
+      run.enemies.find(
+        (e) =>
+          e.kind === "warden" &&
+          e.hp > 0 &&
+          run.explored.includes(e.x + "," + e.y),
+      ) || null;
     renderer.shadowMap.needsUpdate = true;
     settleUntil = performance.now() + 850;
     mask.update(run, changed);
@@ -507,12 +615,15 @@ export function createScene(
       signature = id;
       terrain?.dispose();
       terrain = buildTerrain(scene, run, geo, surface.materials, glow);
+      standards.build(run, terrain.lanterns);
       needsSnap = true;
       guide.set([], []);
       lastX = lastY = null;
       resize();
     }
+    syncGearLights(state, events);
     terrain.sync(state);
+    standards.sync(run);
     actors.sync(state, events);
     positionsForLights();
     if (needsSnap) placeCamera(true);
@@ -538,8 +649,11 @@ export function createScene(
       guide.dispose();
       dust.dispose();
       terrain?.dispose();
+      standards.dispose();
       mask.dispose();
       surface.dispose();
+      film.dispose();
+      releaseReflection();
       Object.values(geo).forEach((g) => g.dispose());
       glow.dispose();
       key.shadow.map?.dispose();
