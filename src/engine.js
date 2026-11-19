@@ -764,7 +764,7 @@ function defeatEnemy(state, enemy, events) {
       Math.min(5, run.tier + 1),
     );
     state.salvage += 4 + run.tier * 2;
-    grantDrop(state, "boss", enemy, events);
+    run.bossLootId = grantDrop(state, "boss", enemy, events).id;
     state.mode = "victory";
     log(state, "The Chain Warden falls. The lift is yours.");
     events.push({ type: "victory", tier: run.tier, ...position(enemy) });

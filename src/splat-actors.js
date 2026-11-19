@@ -1,8 +1,9 @@
+import { wayfarerHeading } from "./splat-hero-art.js";
 import { actorArt, chainHand, palette, runeColor } from "./splat-actor-art.js";
 
 const emptyGear = {};
 const up = Math.cos((34 * Math.PI) / 180);
-const unit = { hero: 0.042, warden: 0.064, draugr: 0.041, archer: 0.041 };
+const unit = { hero: 0.039, warden: 0.064, draugr: 0.041, archer: 0.041 };
 const digitRows = {
   0: ["111", "101", "101", "101", "111"],
   1: ["010", "110", "010", "010", "111"],
@@ -21,9 +22,9 @@ const smooth = (n) => {
   const t = clamp(n);
   return t * t * (3 - 2 * t);
 };
-function kitOf(state) {
+export function kitOf(state, equipped = state.equipped) {
   const items = {};
-  for (const [slot, id] of Object.entries(state.equipped)) {
+  for (const [slot, id] of Object.entries(equipped)) {
     const item = state.inventory.find((i) => i.id === id);
     if (item) items[slot] = item;
   }
@@ -31,8 +32,12 @@ function kitOf(state) {
     weapon: items.weapon?.family,
     offhand: items.offhand?.family,
     armor: items.armor?.family,
+    weaponRarity: items.weapon?.rarity,
+    offhandRarity: items.offhand?.rarity,
+    armorRarity: items.armor?.rarity,
     rune: items.weapon?.rune ?? (items.weapon?.signature === "rimewake" ? "frost" : null),
-    echo: Object.values(items).some((item) => item.signature === "echo"),
+    rimewake: items.weapon?.signature === "rimewake",
+    echo: items.offhand?.signature === "echo",
   };
 }
 function direction(facing, previousFlip = 1) {
@@ -66,13 +71,14 @@ function body(brush, kind, face, flip, pose, kit, elite, x, z, dy, opacity, tone
   const rows = actorArt(kind, face, pose, kit, elite),
     s = unit[kind] ?? unit.hero;
   const options = { soft: 0.045, opacity, bias: 0.09 };
+  const mirror = kind === "hero" ? 1 : flip;
   for (const [col, row, length, base] of rows) {
     const color = amount ? tint(base, tone, amount) : base;
     // Capping long runs keeps gaussian ends from tapering away the shoulders.
     const n = Math.ceil(length / 3),
       section = length / n;
     for (let i = 0; i < n; i++) {
-      const cx = (col - length / 2 + (i + 0.5) * section) * s * flip;
+      const cx = (col - length / 2 + (i + 0.5) * section) * s * mirror;
       const cy = (row + 0.85) * s;
       spot(
         brush,
@@ -250,9 +256,10 @@ export function createSplatActors() {
         a.x = v.x;
         a.z = v.y;
         a.moved = t;
+        if (id === "hero") a.attack = -100;
         a.walk++;
       }
-      Object.assign(a, direction(v.facing, a.flip), {
+      Object.assign(a, id === "hero" ? wayfarerHeading(v.facing) : direction(v.facing, a.flip), {
         elite: v.elite,
         hp: v.hp,
         maxHp: v.maxHp,
@@ -314,8 +321,8 @@ export function createSplatActors() {
             z: hero.z,
             tx: e.x,
             tz: e.y,
-            time: t,
-            life: 0.65,
+            time: t + 0.16,
+            life: 0.47,
             face: hero.face,
             flip: hero.flip,
             kit,
@@ -336,30 +343,40 @@ export function createSplatActors() {
       }
       if (!view.contains(a.x, a.z, 3) || !view.known.has(a.x + "," + a.z)) continue;
       const { x, z } = position(a, t);
+      const hero = id === "hero";
+      const duration = hero ? { sword: 0.31, axe: 0.38, hammer: 0.45 }[kit.weapon] || 0.34 : 0.32;
       const walk = clamp((t - a.moved) / 0.21),
-        attack = clamp((t - a.attack) / 0.32),
+        attack = clamp((t - a.attack) / duration),
         swing = Math.sin(attack * Math.PI);
       const stepping = walk > 0 && walk < 1;
-      const pose =
-        attack < 0.15 && a.kind === "hero"
-          ? "lift"
-          : swing > 0.4
-            ? "strike"
-            : a.intent
-              ? "lift"
-              : stepping
-                ? a.walk % 2 === 0
-                  ? "left"
-                  : "right"
-                : "idle";
+      let pose = "idle";
+      if (hero) {
+        if (attack < 0.23) pose = "lift";
+        else if (attack < 0.61) pose = "strike";
+        else if (attack < 1) pose = "recover";
+        else if (t - a.hurt < 0.18) pose = "stagger";
+        else if (stepping) {
+          const foot = a.walk % 2 === 0 ? "Left" : "Right";
+          pose = (walk > 0.22 && walk < 0.68 ? "stride" : "pass") + foot;
+        }
+      } else if (swing > 0.4) pose = "strike";
+      else if (a.intent) pose = "lift";
+      else if (stepping) pose = a.walk % 2 === 0 ? "left" : "right";
       const kitHere = a.kind === "hero" ? kit : emptyGear,
         boss = a.kind === "warden";
       const hit = clamp(1 - (t - a.hurt) / 0.13),
         dy = (stepping ? 0.034 * Math.sin(walk * Math.PI) : 0) - fall * 0.035;
       const facing = a.face === "back" ? -1 : 1;
       const reach = swing * (boss ? 0.075 : 0.1) * a.flip;
-      const ax = x + reach * 0.71 + facing * swing * 0.018,
-        az = z - reach * 0.71 + facing * swing * 0.018;
+      const stride =
+        hero && attack < 1
+          ? attack < 0.23
+            ? -0.025 * Math.sin((attack / 0.23) * Math.PI)
+            : 0.16 * Math.sin(((attack - 0.23) / 0.77) * Math.PI)
+          : 0;
+      const len = Math.hypot(a.dx, a.dz) || 1;
+      const ax = hero ? x + (stride * a.dx) / len : x + reach * 0.71 + facing * swing * 0.018;
+      const az = hero ? z + (stride * a.dz) / len : z - reach * 0.71 + facing * swing * 0.018;
       brush.splat(x, 0.027, z, boss ? 0.68 : 0.34, 0.018, boss ? 0.45 : 0.25, palette.ink, {
         layer: 1.84,
         opacity: 0.57,
@@ -418,7 +435,8 @@ export function createSplatActors() {
       } else if (fx.kind === "echo") {
         const p = clamp((t - fx.time) / fx.life),
           fade = Math.sin(Math.PI * p);
-        const step = 0.26 + 0.26 * p;
+        if (p <= 0) continue;
+        const step = 0.31 + 0.27 * p;
         const dx = Math.sign(fx.tx - fx.x),
           dz = Math.sign(fx.tz - fx.z);
         body(
@@ -432,7 +450,7 @@ export function createSplatActors() {
           fx.x + dx * step - dz * 0.21,
           fx.z + dz * step + dx * 0.21,
           0.035,
-          fade * 0.7,
+          fade * 0.55,
           palette.eye,
           0.73,
         );

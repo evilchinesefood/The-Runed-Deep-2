@@ -1,7 +1,17 @@
+import { paintWayfarer } from "./splat-hero-art.js";
+
 // Authored at the same coarse pixel scale as Splash One. Coordinates start
 // between the boots. Each colored run becomes one camera-facing Gaussian.
 export const palette = {
   ink: 0x25243b,
+  wine: 0x713c48,
+  cinder: 0xe16e51,
+  honey: 0xf5b887,
+  beard: 0x754c45,
+  linen: 0xd1b68e,
+  wax: 0x594951,
+  amberGlass: 0xd98b42,
+  wisp: 0xaae6ec,
   soot: 0x383448,
   plum: 0x514053,
   iron: 0x465369,
@@ -39,8 +49,8 @@ export const runeColor = {
   ember: palette.ember,
   storm: palette.storm,
 };
-const size = 88,
-  center = 43;
+const size = 104,
+  center = 51;
 const cache = new Map();
 
 function painter() {
@@ -160,120 +170,6 @@ function helm(a, face, dead = false, elite = false) {
     }
     if (!dead) d("rim", 0, 28);
   });
-}
-
-function warrior(a, face, pose, gear) {
-  const { p, l, d } = a;
-  const back = face === "back",
-    profile = face === "profile",
-    mail = gear.armor === "mail";
-  const walk = pose === "left" ? 1 : pose === "right" ? 2 : 0,
-    strike = pose === "strike",
-    recover = pose === "lift";
-  const capeEnd = walk === 1 ? -10 : walk === 2 ? -7 : -9;
-  // Broad warm mantle behind the narrow cold armor.
-  p("oxide", -5, 25, 1, 25, 2, 17, -1, 7, -5, 8, capeEnd, 6, -7, 15);
-  p("scarlet", -6, 24, -2, 25, -3, 16, capeEnd, 8, -7, 16);
-  l("cloak", -6, 22, capeEnd + 1, 12);
-  boots(a, walk, mail);
-  p("soot", -4, 17, 3, 18, 5, 13, 3, 10, -1, 11, -3, 9, -5, 11);
-  p(mail ? "steel" : "hide", -3, 16, 1, 16, 2, 11, -1, 10, -2, 12);
-  p("hide", -4, 24, 2, 25, 5, 22, 4, 16, 1, 14, -4, 16, -5, 21);
-  p(mail ? "steel" : "iron", -3, 23, 2, 24, 4, 22, 2, 18, -2, 17, -4, 20);
-  if (!back) {
-    p(mail ? "rim" : "steel", -3, 23, 0, 24, 2, 23, -1, 22, -3, 22);
-    if (mail) {
-      l("iron", -3, 19, 2, 20);
-      l("rim", 0, 21, 2, 22);
-    }
-    l("hide", -4, 23, 3, 17, 2);
-    d("brass", 0, 20);
-    l("leather", -4, 16, 3, 17, 2);
-    d("gold", 1, 17);
-  }
-  p("oxide", -7, 24, -3, 26, 1, 26, 2, 25, -1, 22, -5, 21, -8, 18);
-  p("cloak", -6, 24, -3, 26, 0, 25, -3, 24, -7, 22);
-  if (back) {
-    p("scarlet", -5, 25, 1, 26, 4, 23, 4, 17, 2, 10, -2, 8, -5, 10, capeEnd, 7, -6, 16);
-    p("cloak", -4, 25, 1, 25, 2, 23, 0, 17, -3, 14, -1, 21);
-    l("oxide", 1, 20, -2, 10);
-    l("hem", -6, 11, -8, 8);
-  }
-  if (mail) {
-    // Overlapping tassets and the flared pauldron change the mail silhouette.
-    p("iron", 2, 17, 5, 18, 6, 15, 5, 10, 3, 9, 2, 12);
-    l("steel", 3, 15, 5, 16);
-    l("rim", 3, 12, 5, 13);
-  }
-  // Far gauntlet holds a compact shield or a wire-framed lamp.
-  const farX = profile ? -4 : -6;
-  p("soot", farX - 1, 21, farX + 2, 20, farX + 1, 16, farX - 1, 15, farX - 2, 16);
-  if (gear.offhand === "shield") {
-    a.at(farX - 1, 17, () => {
-      p("soot", -3, 2, -1, 4, 2, 3, 3, 1, 2, -3, 0, -5, -3, -3, -4, 0);
-      p("steel", -3, 1, -1, 3, 2, 2, 2, 0, 0, -3, -2, -2);
-      p("iron", -2, 1, 0, 2, 1, 1, 0, -2, -2, -1);
-      d("brass", 0, 0);
-    });
-  } else if (gear.offhand === "lantern") {
-    l("brass", farX - 2, 16, farX - 3, 13);
-    l("iron", farX - 3, 13, farX - 1, 13);
-    p("soot", farX - 4, 12, farX, 12, farX, 8, farX - 2, 7, farX - 4, 8);
-    l("brass", farX - 4, 12, farX, 12);
-    l("gold", farX - 3, 9, farX - 2, 10);
-    d("flame", farX - 2, 10);
-  }
-  helm(a, face);
-  const wristX = strike ? 9 : recover ? 5 : 6,
-    wristY = strike ? 19 : recover ? 24 : 16;
-  p("soot", 1, 24, 4, 24, 6, 22, 5, 19, 3, 18, 1, 20);
-  p(mail ? "rim" : "steel", 1, 23, 3, 25, 5, 24, 6, 22, 4, 22, 1, 21);
-  if (mail) {
-    p("steel", 2, 23, 3, 26, 5, 26, 7, 24, 7, 22, 5, 22);
-    l("rim", 3, 25, 5, 26);
-  }
-  l(mail ? "silver" : "rim", 2, 24, 4, 24);
-  l("hide", 4, 20, wristX - 1, wristY, 2);
-  l("steel", wristX - 2, wristY + 1, wristX, wristY + 1, 2);
-  weapon(a, gear.weapon, gear.rune, wristX, wristY, strike ? "strike" : recover ? "lift" : "idle");
-  l("ink", wristX - 1, wristY, wristX, wristY);
-  d("leather", wristX, wristY + 1);
-}
-
-function weapon(a, family, rune, x, y, pose) {
-  const { p, l, d } = a;
-  const angle = pose === "strike" ? -1.06 : pose === "lift" ? 0.54 : -0.27;
-  const cos = Math.cos(angle),
-    sin = Math.sin(angle);
-  const pt = (u, v) => [Math.round(x + u * cos - v * sin), Math.round(y + u * sin + v * cos)];
-  const ln = (c, u, v, endU, endV, width = 1) => l(c, ...pt(u, v), ...pt(endU, endV), width);
-  const poly = (c, ...coords) => {
-    const pts = [];
-    for (let i = 0; i < coords.length; i += 2) pts.push(...pt(coords[i], coords[i + 1]));
-    p(c, ...pts);
-  };
-  ln("soot", 0, -4, 0, 8, 2);
-  ln("leather", 0, -4, 0, 8);
-  ln("brass", 0, -4, 1, -4);
-  if (family === "axe") {
-    // The beard hooks down beneath the eye; the silver cutting edge stays visible without a rune.
-    poly("iron", -2, 8, 0, 10, 2, 9, 4, 10, 6, 12, 6, 8, 5, 6, 3, 4, 2, 4, 3, 7, 1, 7, -1, 7);
-    poly("steel", 0, 9, 2, 8, 5, 10, 5, 8, 3, 7, 2, 7, 0, 8);
-    ln(rune || "silver", 3, 5, 5, 7);
-    ln(rune || "rim", 5, 7, 6, 10);
-    d("brass", ...pt(0, 8));
-    if (rune) d(rune, ...pt(2, 8));
-  } else if (family === "hammer") {
-    poly("iron", -4, 7, -3, 10, 3, 10, 4, 9, 4, 6, 2, 6, 0, 7, -2, 6);
-    ln("steel", -3, 9, 3, 9);
-    ln(rune || "rim", 3, 7, 3, 9);
-    d("brass", ...pt(0, 8));
-  } else {
-    poly("steel", -1, 3, 1, 3, 1, 11, 0, 14, -1, 11);
-    ln(rune || "silver", 0, 4, 0, 12);
-    ln("brass", -2, 2, 2, 2);
-    d("gold", ...pt(0, 2));
-  }
 }
 
 function deadMiner(a, face, pose, elite, bow) {
@@ -489,14 +385,29 @@ export function chainHand(side, pose) {
   return side < 0 ? [-13, 13] : [9, 15];
 }
 export function actorArt(kind, face, pose, gear, elite) {
-  const key = [kind, face, pose, gear.weapon, gear.armor, gear.offhand, gear.rune, elite].join("/");
+  const key = [
+    kind,
+    face,
+    pose,
+    gear.weapon,
+    gear.armor,
+    gear.offhand,
+    gear.rune,
+    gear.weaponRarity,
+    gear.offhandRarity,
+    gear.armorRarity,
+    gear.rimewake,
+    gear.echo,
+    elite,
+  ].join("/");
   let rows = cache.get(key);
   if (!rows) {
     const a = painter();
-    if (kind === "hero") warrior(a, face, pose, gear);
+    if (kind === "hero") paintWayfarer(a, face, pose, gear);
     else if (kind === "warden") warden(a, face, pose);
     else deadMiner(a, face, pose, elite, kind === "archer");
     rows = a.finish();
+    if (kind === "hero" && face.endsWith("Left")) for (const row of rows) row[0] = -row[0];
     cache.set(key, rows);
   }
   return rows;

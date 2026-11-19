@@ -23,6 +23,8 @@ Each trip rolls a new layout. A Tier I victory unlocks Tier II for The Broken Li
 
 Any hero can equip any item. Weapon families grant different active skills. At camp, socket or swap a weapon rune for free, salvage spare gear, and use four salvage to reroll a rolled bonus. Legendary signatures stay on their items. Try combining a frost strike with Stormglass Coil and the Lantern of Echoes.
 
+Select an item in Equipment to try it on and inspect the stat changes. Use the arrows below the Wayfarer to see the outfit from eight directions, then choose **Equip item** to wear it. Loot appears above the cache or enemy that dropped it and goes straight into the pack. The victory screen identifies the Warden’s reward.
+
 The camp and its recovered equipment are the entire hub in this build. The other campaign destinations remain future work.
 
 ## Develop
@@ -35,6 +37,6 @@ All assets ship with the static build. Save data is stored in the player's local
 
 ## Artwork
 
-The isometric mine is painted with authored Gaussian splats. `src/splat-brush.js` projects colored ellipsoids, sorts them by depth and composites them onto a small WebGL 2 canvas. The browser enlarges those pixels with nearest-neighbor sampling. `src/splat-mine.js` builds the cavern and machinery from seeded arrangements of these marks. Directional pixel drawings in `src/splat-actor-art.js` supply the silhouettes for the animated hero, enemies and equipment.
+The isometric mine is painted with authored Gaussian splats. `src/splat-brush.js` projects colored ellipsoids, sorts them by depth and composites them onto a small WebGL 2 canvas. The browser enlarges those pixels with nearest-neighbor sampling. `src/splat-mine.js` builds the cavern and machinery from seeded arrangements of these marks. The Wayfarer’s directional poses live in `src/splat-hero-art.js`. Combat and the equipment preview use the same drawings. `src/item-art.js` supplies the equipment icons and the matching splats for newly found loot.
 
 The camp panorama and inventory symbols use matching pixel artwork. The tactical map is available when WebGL is disabled. Cinzel and Barlow are bundled locally under the SIL Open Font License.

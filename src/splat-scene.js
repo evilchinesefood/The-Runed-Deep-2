@@ -1,6 +1,7 @@
 import { createProjection, createSplatBrush } from "./splat-brush.js";
 import { createSplatMine } from "./splat-mine.js";
 import { createSplatActors } from "./splat-actors.js";
+import { createLootReveals } from "./splat-loot.js";
 import { createTacticalView } from "./tactical-view.js";
 
 const mark = { layer: 1.8, soft: 0.12 };
@@ -90,6 +91,7 @@ export function createScene(
   const camera = createProjection();
   let brush = createSplatBrush(gl, camera);
   const actors = createSplatActors();
+  const loot = createLootReveals();
   canvas.className = "mine-canvas";
   canvas.setAttribute("aria-label", "Isometric view of the mine");
   canvas.style.imageRendering = "pixelated";
@@ -175,6 +177,7 @@ export function createScene(
     mine.draw(brush, state, view, t);
     drawGuides(brush, state, view, path, skill, t);
     actors.draw(brush, state, view, t);
+    loot.draw(brush, view, t);
     brush.flush();
     raf = requestAnimationFrame(tick);
   }
@@ -213,7 +216,9 @@ export function createScene(
       resize();
       aimCamera(0);
     }
-    actors.update(state, events, changed, performance.now() * 0.001);
+    const now = performance.now() * 0.001;
+    actors.update(state, events, changed, now);
+    loot.update(events, changed, now);
     resume();
   }
   function target(e) {

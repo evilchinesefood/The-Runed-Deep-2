@@ -55,7 +55,8 @@ button {
   inset: 0;
 }
 #camp-art {
-  background: #263c49 url("/art/ironvein-pass.png") center center/cover no-repeat;
+  background: #263c49 url("/art/ironvein-pass.png") center center/cover
+    no-repeat;
   image-rendering: pixelated;
   z-index: -4;
 }
@@ -349,14 +350,17 @@ kbd {
   min-width: 190px;
 }
 .vital-emblem {
-  height: 43px;
-  width: 38px;
-  display: grid;
-  place-items: center;
-  clip-path: polygon(50% 0, 95% 18%, 95% 72%, 50% 100%, 5% 72%, 5% 18%);
-  color: #edd39d;
-  background: linear-gradient(135deg, #71664b, #363b34 55%, #7f6a48);
-  font: 25px Georgia;
+  height: 45px;
+  width: 48px;
+  flex-shrink: 0;
+  border: 1px solid #897958;
+  background: linear-gradient(145deg, #40505a, #273841 58%, #253037);
+}
+.vital-emblem canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 .vital-text {
   flex: 1;
@@ -464,39 +468,11 @@ kbd {
   border: 1px solid #86714a55;
   border-radius: 3px;
 }
-.ico-axe {
-  background-position: 0 0;
-}
-.ico-lantern {
-  background-position: 50% 0;
-}
-.ico-armor {
-  background-position: 100% 0;
-}
-.ico-charm {
-  background-position: 0 50%;
-}
 .ico-rune {
   background-position: 50% 50%;
 }
 .ico-potion {
   background-position: 100% 50%;
-}
-.ico-sword {
-  background-position: 0 100%;
-}
-.ico-salvage {
-  background-position: 50% 100%;
-}
-.ico-shield {
-  background-position: 100% 100%;
-}
-.ico-hammer {
-  background-image: url("/art/forge-hammer.png");
-  background-size: 100% 100%;
-}
-.ico-empty {
-  background: none;
 }
 .forge-shortcut .item-icon {
   width: 36px;
@@ -781,11 +757,6 @@ kbd {
   padding: 12px 0 15px;
   border-block: 1px solid var(--line);
   margin-bottom: 17px;
-}
-.inventory-grid {
-  display: grid;
-  grid-template-columns: minmax(145px, 0.85fr) minmax(210px, 1.3fr);
-  gap: 19px;
 }
 .gear-list {
   max-height: 38vh;
@@ -1091,4 +1062,123 @@ kbd {
 }
 .map-key span:nth-child(5) {
   color: #ee7b67;
+}
+
+.item-icon.gear-icon {
+  object-fit: contain;
+  background-image: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.panel[data-name="inventory"] {
+  width: min(1050px, calc(100vw - 40px));
+}
+.inventory-grid {
+  display: grid;
+  grid-template-columns: minmax(165px, 0.95fr) minmax(170px, 0.78fr) minmax(
+      235px,
+      1.15fr
+    );
+  align-items: start;
+  gap: clamp(10px, 1.3vw, 20px);
+}
+.hero-fitting {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  margin: 0;
+  color: #e7dfcc;
+  border-block: 1px solid #53646288;
+  background: radial-gradient(
+    ellipse at 53% 61%,
+    #384b50,
+    #26373c 46%,
+    #1a282d 85%
+  );
+}
+.hero-fitting figcaption {
+  padding: 11px 13px 0;
+  display: grid;
+  gap: 3px;
+}
+.hero-fitting figcaption strong {
+  font: 500 21px/1.15 var(--serif);
+}
+.hero-fitting .eyebrow {
+  font-size: 9px;
+  color: #c8b589;
+}
+.fitting-canvas {
+  display: block;
+  width: 100%;
+  max-height: 25vh;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.turn-figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.turn-figure span {
+  min-width: 58px;
+  text-align: center;
+  font-size: 12px;
+  color: #bfc9be;
+}
+.turn-figure button {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  color: #d7c59e;
+  font:
+    20px/1 Barlow,
+    sans-serif;
+}
+.warden-prize {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.warden-prize h3 {
+  margin-block: 3px;
+}
+.warden-prize p {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+@media (max-width: 770px) {
+  .inventory-grid {
+    grid-template-columns: minmax(130px, 0.8fr) minmax(170px, 1fr);
+  }
+  .hero-fitting {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .gear-list {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .gear-detail {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .fitting-canvas {
+    max-height: 130px;
+  }
+}
+.socket-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.socket-label .item-icon {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
 }

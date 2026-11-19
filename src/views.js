@@ -1,3 +1,4 @@
+import { itemArtUrl, itemRuneColor } from "./item-art.js";
 import {
   activeAbility,
   describeItem,
@@ -27,21 +28,16 @@ export const itemFor = (state, slot) =>
   state.inventory.find((i) => i.id === state.equipped[slot]);
 const pretty = (s) =>
   s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : "";
-export function itemIcon(item) {
-  if (!item) return "empty";
-  if (item.slot === "offhand")
-    return /shield|buckler/i.test(item.name + " " + item.family)
-      ? "shield"
-      : "lantern";
-  if (item.slot === "armor") return "armor";
-  if (item.slot === "charm") return "charm";
-  return /sword|blade|seax|thrust/i.test(item.name + " " + item.family)
-    ? "sword"
-    : /hammer|maul/i.test(item.name + " " + item.family)
-      ? "hammer"
-      : "axe";
-}
 export function icon(id, size = "") {
+  if (id && typeof id === "object") {
+    return (
+      '<img class="item-icon gear-icon ' +
+      esc(size) +
+      '" src="' +
+      esc(itemArtUrl(id)) +
+      '" alt="" draggable="false">'
+    );
+  }
   return (
     '<span aria-hidden="true" class="item-icon ico-' +
     esc(id) +
@@ -104,7 +100,7 @@ export function hudView(state, storageOk, aiming) {
     pct = Math.max(0, Math.min(100, (100 * hp) / s.maxHp));
   const xpTarget = xpNeeded(state.level);
   let left =
-    '<div class="vital"><div class="vital-emblem" aria-hidden="true">ᛉ</div><div class="vital-text"><div class="hero-line"><strong>Wayfarer</strong><span>Lv. ' +
+    '<div class="vital"><div class="vital-emblem" aria-hidden="true"><canvas width="20" height="19"></canvas></div><div class="vital-text"><div class="hero-line"><strong>Wayfarer</strong><span>Lv. ' +
     state.level +
     '</span></div><div class="hp-line"><div class="meter"><i style="width:' +
     pct +
@@ -144,7 +140,7 @@ export function hudView(state, storageOk, aiming) {
     ? '<div class="hotbar">' +
       cmd(
         "aim",
-        itemIcon(itemFor(state, "weapon")),
+        itemFor(state, "weapon"),
         "1",
         ability.name,
         run.cooldown
@@ -195,13 +191,20 @@ function gearRow(state, item, selected) {
     (selected ? "chosen " : "") +
     esc(item.rarity) +
     '">' +
-    icon(itemIcon(item)) +
+    icon(item) +
     "<span><strong>" +
     esc(item.name) +
     "</strong><small>" +
     esc(names[item.slot]) +
     " · " +
     esc(pretty(item.rarity)) +
+    (item.rune
+      ? ' · <span style="color:' +
+        itemRuneColor(item) +
+        '">' +
+        esc(RUNES.find((r) => r.id === item.rune)?.name) +
+        "</span>"
+      : "") +
     "</small></span>" +
     (eq ? "<i>Worn</i>" : "") +
     "</button>"
@@ -257,7 +260,7 @@ export function inventoryView(state, selected) {
       '<div class="item-heading ' +
       esc(item.rarity) +
       '">' +
-      icon(itemIcon(item), "big") +
+      icon(item, "big") +
       '<div><div class="eyebrow">' +
       esc(pretty(item.rarity)) +
       " · " +
@@ -296,7 +299,9 @@ export function inventoryView(state, selected) {
               "</option>",
           ).join("");
         detail +=
-          '<label class="rune-select">Weapon rune <select id="rune-select" data-item="' +
+          '<label class="rune-select"><span class="socket-label">' +
+          (item.rune ? icon({ family: "rune", rune: item.rune }) : "") +
+          'Weapon rune</span> <select id="rune-select" data-item="' +
           esc(item.id) +
           '">' +
           options +
@@ -326,16 +331,34 @@ export function inventoryView(state, selected) {
     stat("Max HP", stats.maxHp) +
     stat("Crit", stats.crit + "%") +
     stat("Salvage", state.salvage) +
-    '</div><div class="inventory-grid"><div class="gear-list">' +
+    '</div><div class="inventory-grid"><div class="gear-list" aria-label="Equipment list">' +
     sorted.map((i) => gearRow(state, i, i.id === item?.id)).join("") +
-    '</div><div class="gear-detail">' +
+    "</div>" +
+    (item ? heroFitting(item, worn) : "") +
+    '<div class="gear-detail">' +
     detail +
     "</div></div>"
   );
 }
+function heroFitting(item, worn) {
+  const title = worn ? "Equipped" : "Try-on";
+  return (
+    '<figure class="hero-fitting"><figcaption><span class="eyebrow">' +
+    title +
+    "</span><strong>Wayfarer</strong></figcaption>" +
+    '<canvas class="fitting-canvas" data-item="' +
+    esc(item.id) +
+    '" width="70" height="56" aria-label="' +
+    esc("Wayfarer wearing " + item.name) +
+    '"></canvas>' +
+    '<div class="turn-figure"><button data-cmd="rotate-preview" data-id="-1" aria-label="Rotate Wayfarer left">‹</button>' +
+    '<span data-view-name></span><button data-cmd="rotate-preview" data-id="1" aria-label="Rotate Wayfarer right">›</button></div></figure>'
+  );
+}
 export function resultView(state) {
   const win = state.mode === "victory",
-    r = state.run;
+    r = state.run,
+    prize = win && state.inventory.find((i) => i.id === r?.bossLootId);
   return (
     '<div class="eyebrow gold">' +
     diamond +
@@ -352,6 +375,19 @@ export function resultView(state) {
     stat("Finds", r?.lootCount || 0) +
     stat("Turns", r?.turn || 0) +
     "</div>" +
+    (prize
+      ? '<div class="warden-prize ' +
+        esc(prize.rarity) +
+        '">' +
+        icon(prize, "big") +
+        '<div><div class="eyebrow">Warden’s drop · ' +
+        esc(pretty(prize.rarity)) +
+        "</div><h3>" +
+        esc(prize.name) +
+        "</h3><p>" +
+        esc(describeItem(prize)) +
+        "</p></div></div>"
+      : "") +
     (win && r && r.tier < 5
       ? '<p class="gold">Tier ' + roman[r.tier + 1] + " is open at camp.</p>"
       : "") +

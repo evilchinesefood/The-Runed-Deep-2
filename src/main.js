@@ -20,13 +20,13 @@ import {
   hudView,
   icon,
   inventoryView,
-  itemIcon,
   journalView,
   questLabels,
   resultView,
   roman,
 } from "./views.js";
 import { drawMap } from "./map.js";
+import { drawFitting, drawHeroBust } from "./hero-fitting.js";
 import { createSound } from "./sound.js";
 import { createScene } from "./splat-scene.js";
 
@@ -59,6 +59,7 @@ let tier = state.run?.tier || state.unlockedTier,
   hover = null,
   modal = "",
   selected = null,
+  previewHeading = 1,
   walkTimer = 0,
   toastTimer = 0,
   lastLoot = null;
@@ -159,7 +160,7 @@ function sync(events = []) {
     fieldFeed();
     updateHover();
   }
-  $("#hud").innerHTML = hudView(state, storageOk, aiming);
+  drawHud();
   $("#audio-btn").innerHTML =
     '<span class="sound-bars ' +
     (soundEnabled ? "" : "off") +
@@ -175,6 +176,10 @@ function sync(events = []) {
   }
   if (state.mode === "victory" || state.mode === "defeat") modal = "result";
   if (modal) drawDialog();
+}
+function drawHud() {
+  $("#hud").innerHTML = hudView(state, storageOk, aiming);
+  drawHeroBust($("#hud .vital-emblem canvas"), state);
 }
 function fieldFeed() {
   const run = state.run;
@@ -205,8 +210,10 @@ function fieldFeed() {
       '" data-cmd="inspect-loot" data-id="' +
       esc(item.id) +
       '">' +
-      icon(itemIcon(item)) +
-      "<span><small>Loot recovered</small><strong>" +
+      icon(item) +
+      "<span><small>" +
+      esc(item.rarity) +
+      " loot recovered</small><strong>" +
       esc(item.name) +
       "</strong><em>" +
       esc(delta || "Inspect item") +
@@ -421,7 +428,7 @@ function closeDialog() {
   $("#dialog-layer dialog")?.close();
   $("#dialog-layer").innerHTML = "";
   if (state.mode === "run") updateHover();
-  $("#hud").innerHTML = hudView(state, storageOk, aiming);
+  drawHud();
 }
 function drawDialog() {
   const layer = $("#dialog-layer"),
@@ -481,6 +488,7 @@ function drawDialog() {
       ?.focus({ preventScroll: true });
   }
   if (modal === "map") drawMap($("#large-map"), state.run);
+  if (modal === "inventory") drawFitting(dialog, state, previewHeading);
 }
 function command(name, id) {
   sound.unlock();
@@ -530,6 +538,11 @@ function handleCommand(name, id) {
   }
   if (name === "enter") {
     start();
+    return;
+  }
+  if (name === "rotate-preview" && modal === "inventory") {
+    previewHeading = (previewHeading + (id === "-1" ? 7 : 1)) % 8;
+    drawFitting($("#dialog-layer dialog"), state, previewHeading);
     return;
   }
   if (name === "inspect-loot" || name === "select-item") {

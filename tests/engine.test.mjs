@@ -171,7 +171,11 @@ test("real runs can be cleared, replayed and resume deterministically; five tier
     );
     assert.ok(state.run.devices.find((d) => d.kind === "lift").active);
     assert.match(getObjective(state).title, /lift/);
-    assert.ok(validateSave(JSON.parse(JSON.stringify(state))));
+    const victory = validateSave(JSON.parse(JSON.stringify(state)));
+    assert.ok(victory);
+    assert.ok(
+      victory.inventory.some((gear) => gear.id === victory.run.bossLootId),
+    );
     act(state, { type: "camp" });
     strongest(state);
     act(state, { type: "rune", id: state.equipped.weapon, rune: "frost" });
