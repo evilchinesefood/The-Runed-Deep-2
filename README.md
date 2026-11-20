@@ -1,14 +1,16 @@
 # The Runed Deep 2
 
-A desktop browser dungeon crawler with a fixed isometric 3D camera and eight-direction, turn-based combat. The first playable expedition is **The Broken Lift**, set in Ironvein Mine.
+A desktop browser dungeon crawler with a fixed isometric 3D camera and eight-direction, turn-based combat. Both **The Broken Lift** and **The Trapped Bell** leave from Ironvein Camp.
 
 ## Play on this Mac
 
 Double-click **Play The Runed Deep 2.command**. It serves the built game on this Mac and opens http://127.0.0.1:4319/. Leave its terminal window open while playing. Using the same browser profile and address restores your gear, progression, and exact turn.
 
-At Ironvein Camp, click the anvil or hearth to open the forge with your equipped weapon selected. Choose an unlocked expedition tier in the lower right, then click the timber entrance or **Enter the mine** to descend. Press **F** beside the supply cache, then click the recovered axe to compare it with your sword. Equip it to gain Rune Cleave. Find both chain winches, raise the lower lift, and defeat the Chain Warden.
+At Ironvein Camp, click the anvil or hearth to open the forge with your equipped weapon selected. Choose an expedition and one of its unlocked tiers in the camp footer. Click the timber entrance or **Enter the mine** to descend. Press **F** beside the supply cache, then click the recovered axe to compare it with your sword. Equip it to gain Rune Cleave.
 
-Each expedition passes through a timber store, flooded sump, ore face, loading bay, and collapsed shoring. Look for amber lanterns beside the winding drums. Engaging a winch opens its lantern shutter, seats the brake, and lights its matching lamp on the lift. Two bright lamps mean the cage is ready to raise.
+**The Broken Lift.** Work through a timber store, flooded sump, ore face, loading bay, and collapsed shoring. Look for amber lanterns beside the winding drums. Engaging a winch opens its lantern shutter, seats the brake, and lights its matching lamp on the lift. Two bright lamps mean the cage is ready to raise.
+
+**The Trapped Bell.** Trace the toll through the old foundry galleries. Watch the suspended chains and falling dust for the direction of the belfry. Ring the great bell to summon its Keeper. When he raises the clapper, step inside or outside the marked ring before his next turn. The Keeper can drop the **Cracked Clapper**, a legendary socketable hammer whose direct strikes send a shockwave through nearby enemies.
 
 At close range, the Oathless Miner lifts its pick and chops in the same turn. A Hollow Archer holds its bow at full draw over a marked tile. The Chain Warden raises a weighted chain and marks a band across the floor. You have one action to move clear before a drawn bow or raised chain releases.
 
@@ -23,13 +25,13 @@ At close range, the Oathless Miner lifts its pick and chops in the same turn. A 
 
 ## Progression
 
-Each trip rolls a new layout. A Tier I victory unlocks Tier II for The Broken Lift, up to Tier V. Higher tiers increase health, damage, elite frequency, and loot quality. Level-ups raise your base stats. Gear stays with you after death or retreat. A win earns a boss drop.
+Each trip rolls a new layout. Each expedition has its own Tier I–V ladder. A victory unlocks the next tier on that route. Higher tiers increase health, damage, elite frequency, and loot quality. Level-ups raise your base stats. Gear stays with you after death or retreat. A win earns a boss drop.
 
 Any hero can equip any item. Weapon families grant different active skills. At camp, socket or swap a weapon rune for free, salvage spare gear, and use four salvage to reroll a rolled bonus. Legendary signatures stay on their items. Try combining a frost strike with Stormglass Coil and the Lantern of Echoes.
 
-Select an item in Equipment to try it on and inspect the stat changes. Use the arrows below the Wayfarer to see the outfit from eight directions, then choose **Equip item** to wear it. Loot appears above the cache or enemy that dropped it and goes straight into the pack. The victory screen identifies the Warden’s reward.
+Select an item in Equipment to try it on and inspect the stat changes. Use the arrows below the Wayfarer to see the outfit from eight directions, then choose **Equip item** to wear it. Loot appears above the cache or enemy that dropped it and goes straight into the pack. The victory screen identifies the boss reward.
 
-The camp and its recovered equipment are the entire hub in this build. The other campaign destinations remain future work.
+Your pack, forge and stats carry across both expeditions.
 
 ## Develop
 

@@ -1,3 +1,12 @@
+import {
+  bellOverlapsActor,
+  bellBeds,
+  paintBellFloor,
+  paintBellLandmark,
+  paintBellPull,
+  paintGreatBell,
+} from "./splat-bell-workings.js";
+import { planBellGuides, paintGuideBracket, paintGuideMotion } from "./splat-bell-guides.js";
 import { planMineRooms, mineRandom } from "./mine-rooms.js";
 import { paintRoomLandmark } from "./splat-room-art.js";
 import { rockBeds, paintRoomGround } from "./splat-room-ground.js";
@@ -343,7 +352,7 @@ function chest(brush, d, progress) {
   }
   boxFaces(brush, x, 0.23, z + 0.272, 0.077, 0.025, 0.125, P.flame, progress > 0.4 ? P.steel : P.brass, P.rust);
 }
-function geology(run, plans, lamps, rng, put, walls) {
+function geology(run, plans, lamps, rng, put, walls, beds) {
   const tiles = run.tiles,
     open = (x, z) => tiles[z]?.[x] === ".";
   function light(x, z) {
@@ -361,7 +370,7 @@ function geology(run, plans, lamps, rng, put, walls) {
         plans.find(({ room: r }) => x >= r.x && x < r.x + r.w && z >= r.y && z < r.y + r.h) ??
         (!open(x, z) && plans.find(({ room: r }) => x >= r.x - 1 && x <= r.x + r.w && z >= r.y - 1 && z <= r.y + r.h));
       const kind = room?.kind ?? "tunnel",
-        bed = rockBeds[kind] ?? rockBeds.tunnel;
+        bed = beds[kind] ?? beds.tunnel;
       const warm = light(x, z),
         phase = variation(x, z);
       if (open(x, z)) {
@@ -657,6 +666,9 @@ export function createSplatMine(run) {
   const rng = mineRandom(run.seed + "|painted-mine");
   const plan = planMineRooms(run);
   const { rooms, well, bay, site } = plan;
+  const isBell = site.kind === "bell";
+  const guides = isBell ? planBellGuides(run, rooms) : [];
+  const motion = isBell && typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   const lampSites = rooms.flatMap((room) => (room.lamp ? [room.lamp] : []));
   const lanterns = planLanterns(run, well, rng, mix);
   const tools = minePaint;
@@ -673,34 +685,55 @@ export function createSplatMine(run) {
     }
     bucket.marks.push(mark);
   }
-  geology(run, rooms, lampSites, rng, put, walls);
+  geology(run, rooms, lampSites, rng, put, walls, isBell ? bellBeds : rockBeds);
   for (const wall of walls) bakeWallLight(wall, lanterns, run.tiles, mix);
   const groundBrush = {
     splat: (...mark) => {
       if (run.tiles[Math.round(mark[2])]?.[Math.round(mark[0])] === ".") put(mark[0], mark[2], ...mark);
     },
   };
-  for (const room of rooms) paintRoomGround(room, well, groundBrush, rng, tools);
+  const paintGround = isBell ? paintBellFloor : paintRoomGround;
+  for (const room of rooms) paintGround(room, well, groundBrush, rng, tools);
   for (const l of lampSites) {
     // Ordinary work lamps are small and low. Brass objective lanterns throw
     // the widest pools, leaving room for silhouettes and combat warnings.
     const x = l.x + l.side * 0.29;
     put(l.x, l.z, x, 0.015, l.z, 0.95, 0.02, 0.66, 0xb18b60, { layer: 0.36, soft: 0.96, opacity: 0.29 });
   }
-  const railEnd = { x: well.x, y: well.z + 1 };
-  railMarks(run.tiles, bay, railEnd, put);
-  // Continue the last half-meter onto the lift's landing.
-  railMarks(run.tiles, railEnd, { x: well.x, y: well.z }, put);
+  if (!isBell) {
+    const railEnd = { x: well.x, y: well.z + 1 };
+    railMarks(run.tiles, bay, railEnd, put);
+    // Continue the last half-meter onto the lift's landing.
+    railMarks(run.tiles, railEnd, { x: well.x, y: well.z }, put);
+  }
+  const landmark = isBell ? paintBellLandmark : paintRoomLandmark;
   const landmarks = rooms
-    .filter((p) => p.kind !== "lift")
+    .filter((p) => p.device !== site)
     .map((p) => ({
       ...p.anchor,
-      marks: painted((brush) => paintRoomLandmark(brush, p.kind, p.anchor.x, p.anchor.z, tools, p.variant)),
+      marks: painted((brush) => landmark(brush, p.kind, p.anchor.x, p.anchor.z, tools, p.variant)),
     }));
+  for (const cue of guides) landmarks.push({ ...cue, marks: painted((p) => paintGuideBracket(p, cue, tools)) });
   const floorBuckets = [...buckets.values()];
+  const pulls = new Map();
+  function drawPull(brush, d, mountVisible) {
+    const id = Number(d.active) + 2 * Number(mountVisible);
+    if (!pulls.has(id))
+      pulls.set(
+        id,
+        painted((b) => paintBellPull(b, d, mountVisible ? well : null, tools)),
+      );
+    for (const m of pulls.get(id)) brush.splat(...m);
+  }
   const states = new Map(run.devices.map((d) => [d.id, { p: d.active ? 1 : 0 }]));
   let lastTime = null;
-  const liftPick = { x: well.x, z: well.z, width: 2.03, height: 2.21, deviceId: site.id };
+  const liftPick = {
+    x: well.x,
+    z: well.z,
+    width: isBell ? 2.95 : 2.03,
+    height: isBell ? 2.83 : 2.21,
+    deviceId: site.id,
+  };
   return {
     liftPick,
     lanterns,
@@ -733,6 +766,7 @@ export function createSplatMine(run) {
         if (!seen(p.x, p.z)) continue;
         for (const mark of p.marks) brush.splat(...mark);
       }
+      for (const cue of guides) if (seen(cue.x, cue.z)) paintGuideMotion(brush, cue, time, tools, motion?.matches);
       for (const l of lampSites) if (seen(l.x, l.z)) lamp(brush, l.x, l.z, l.height, time, l.side);
       for (const d of state.run.devices) {
         const value = states.get(d.id);
@@ -740,22 +774,45 @@ export function createSplatMine(run) {
         const target = d.active ? 1 : 0;
         value.p += (target - value.p) * (1 - Math.exp(-dt * 6.5));
         if (!seen(d.x, d.y)) continue;
-        if (d.kind === "lift") {
-          paintSignal(brush, d, tools);
+        if (d.id === site.id) {
+          if (!isBell) paintSignal(brush, d, tools);
+          if (isBell) drawPull(brush, d, seen(well.x, well.z));
           if (!seen(well.x, well.z)) continue;
         }
         // Keep settled devices as prepared marks. Refresh their contours during motion.
         const pose = Math.round(value.p * 64);
-        if (pose !== value.pose || (d.kind === "lift" && mask !== value.mask)) {
+        if (
+          pose !== value.pose ||
+          (d.kind === "lift" && mask !== value.mask) ||
+          (d.kind === "bell" && value.active !== d.active)
+        ) {
+          value.active = d.active;
           value.mask = mask;
           value.pose = pose;
           value.marks = painted((pen) => {
             if (d.kind === "winch") paintWinch(pen, d, pose / 64, tools);
             else if (d.kind === "chest") chest(pen, d, pose / 64);
             else if (d.kind === "lift") paintLift(pen, well, pose / 64, tools, mask);
+            else if (d.kind === "bell") paintGreatBell(pen, well, pose / 64, tools);
           });
+          if (d.kind === "bell" && d.active) {
+            value.behindActors = value.marks.map(([x, y, z, rx, ry, rz, pigment, paint]) => [
+              x,
+              y,
+              z,
+              rx,
+              ry,
+              rz,
+              pigment,
+              { ...paint, layer: Math.min(1.91, paint?.layer ?? 2) },
+            ]);
+          }
         }
-        for (const mark of value.marks) brush.splat(...mark);
+        const overlap =
+          d.kind === "bell" &&
+          d.active &&
+          (bellOverlapsActor(well, view.hero, 0.57, 1.7) || bellOverlapsActor(well, view.warden, 1.09, 2.69));
+        for (const mark of overlap ? (value.behindActors ?? value.marks) : value.marks) brush.splat(...mark);
       }
     },
   };

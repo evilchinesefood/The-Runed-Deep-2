@@ -275,6 +275,40 @@ function axe(a, f, rune, rime) {
     engrave(a, rune, 9, 10);
   }
 }
+function clapper(a, f, rune) {
+  const { p, l, d } = a;
+  // A salvaged suspension eye, a leather-wrapped stem and a chipped bronze
+  // pear with one bright, interrupted arc across its striking face.
+  p(ink.iron, 3, 27, 7, 24, 10, 24, 12, 27, 10, 30, 7, 33, 4, 32, 2, 30);
+  p(0, 5, 28, 8, 26, 10, 27, 7, 30, 5, 30);
+  l(f.trim, 3, 28, 6, 25, 8, 25);
+  l(ink.steel, 4, 31, 6, 32, 8, 31);
+  p(ink.deep, 8, 25, 14, 16, 19, 11, 23, 14, 20, 20, 12, 28, 9, 28);
+  p(ink.hide, 9, 24, 16, 16, 19, 17, 17, 20, 11, 27, 9, 26);
+  l(ink.seam, 10, 23, 12, 24);
+  l(ink.leather, 12, 20, 15, 22);
+  p(ink.brass, 14, 16, 17, 13, 21, 16, 19, 20, 17, 20);
+  l(ink.gold, 15, 16, 17, 14);
+  p(ink.iron, 26, 3, 28, 1, 30, 1, 33, 4, 32, 7, 29, 7);
+  l(ink.rim, 29, 2, 31, 4);
+  p(ink.rust, 17, 14, 17, 10, 19, 6, 24, 3, 28, 3, 32, 6, 33, 10, 32, 14, 29, 18, 24, 20, 20, 18);
+  p(ink.copper, 18, 13, 19, 9, 23, 5, 28, 4, 30, 6, 30, 10, 28, 14, 23, 17, 20, 16);
+  p(ink.brass, 19, 11, 21, 7, 25, 4, 28, 4, 29, 7, 26, 10, 23, 14, 20, 15);
+  l(ink.gold, 20, 10, 22, 7, 25, 5, 27, 5);
+  l(ink.teal, 24, 18, 28, 16, 30, 13);
+  l(ink.aqua, 28, 16, 30, 14);
+  l(ink.deep, 25, 4, 24, 7, 26, 8, 23, 11, 24, 12, 21, 15);
+  l(rune ? runes[rune].core : ink.rust, 25, 7, 27, 8, 24, 11);
+  if (rune) {
+    d(runes[rune].light, 25, 8);
+    d(runes[rune].core, 23, 12);
+  }
+  if (f.forged) {
+    l(ink.gold, 12, 22, 13, 23);
+    l(ink.brass, 13, 20, 15, 22);
+  }
+  if (f.master) l(ink.pale, 19, 10, 20, 8);
+}
 function hammer(a, f, rune) {
   const { p, l, d } = a;
   p(ink.brown, 18, 12, 22, 13, 16, 27, 12, 33, 9, 32, 10, 28, 14, 22);
@@ -974,7 +1008,8 @@ function artwork(item) {
   if (cache.has(key)) return cache.get(key);
   const a = painter(),
     f = finishFor(grade, tier);
-  if (family === "axe") axe(a, f, rune, sig === "rimewake");
+  if (family === "hammer" && sig === "clapper") clapper(a, f, rune);
+  else if (family === "axe") axe(a, f, rune, sig === "rimewake");
   else if (family === "ring") ring(a, f, sig === "stormglass");
   else if (family === "lantern") lantern(a, f, sig === "echo");
   else if (family === "rune") runeStone(a, rune);

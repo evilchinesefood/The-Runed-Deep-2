@@ -1,3 +1,7 @@
+import { deviceMarks } from "./map.js";
+import { bellGuide } from "./bell-route.js";
+import { TRAPPED_BELL_ID } from "./engine.js";
+
 // A tactical map keeps local progress playable if the browser disables hardware acceleration.
 export function createTacticalView(container, { onTileClick, onTileHover }) {
   const canvas = document.createElement("canvas");
@@ -70,7 +74,11 @@ export function createTacticalView(container, { onTileClick, onTileHover }) {
           tile(
             marked.x,
             marked.y,
-            enemy.intent.kind === "slam" ? "#ab663f" : "#9e4b3c",
+            enemy.intent.kind === "toll"
+              ? "#b77b35"
+              : enemy.intent.kind === "slam"
+                ? "#ab663f"
+                : "#9e4b3c",
           );
       }
     }
@@ -87,17 +95,39 @@ export function createTacticalView(container, { onTileClick, onTileHover }) {
         label(
           d.x,
           d.y,
-          { lift: "↑", winch: "⚙", chest: "◆" }[d.kind],
-          d.active ? "#aaa18a" : "#dfbe81",
+          deviceMarks[d.kind].glyph,
+          d.active ? "#aaa18a" : deviceMarks[d.kind].color,
         );
     for (const e of run.enemies)
       if (e.hp > 0 && known.has(e.x + "," + e.y))
         label(
           e.x,
           e.y,
-          e.kind === "warden" ? "W" : e.kind === "archer" ? "A" : "M",
+          { warden: "W", keeper: "K", archer: "A", draugr: "M" }[e.kind],
           "#e39578",
         );
+    if (
+      run.expeditionId === TRAPPED_BELL_ID &&
+      run.devices.some((d) => d.kind === "bell" && !d.active)
+    ) {
+      const p = run.player,
+        guide = bellGuide(run)(p.x, p.y);
+      if (guide?.distance) {
+        const [x, y] = screen(p.x, p.y),
+          [nx, ny] = screen(p.x + guide.dx, p.y + guide.dy);
+        const dx = nx - x,
+          dy = ny - y;
+        ctx.strokeStyle = "#ecc78a";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x + dx * 0.45, y + dy * 0.45);
+        ctx.lineTo(x + dx * 0.85, y + dy * 0.85);
+        ctx.lineTo(x + dx * 0.65 - dy * 0.15, y + dy * 0.65 + dx * 0.15);
+        ctx.moveTo(x + dx * 0.85, y + dy * 0.85);
+        ctx.lineTo(x + dx * 0.65 + dy * 0.15, y + dy * 0.65 - dx * 0.15);
+        ctx.stroke();
+      }
+    }
     label(run.player.x, run.player.y, "ᛏ", "#e9e4c8");
     ctx.font = "12px system-ui";
     ctx.textAlign = "right";

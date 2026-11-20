@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BROKEN_LIFT_ID,
+  TRAPPED_BELL_ID,
   getExpeditionProgress,
   act,
   activeAbility,
@@ -15,6 +16,7 @@ import {
   startRun,
   validateSave,
 } from "../src/engine.js";
+import { bellGuide } from "../src/bell-route.js";
 
 const gap = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 function strongest(state) {
@@ -67,13 +69,16 @@ function play(state) {
           ? winches
           : objectives.length
             ? objectives
-            : run.enemies.filter((foe) => foe.kind === "warden");
+            : run.enemies.filter((foe) =>
+                ["warden", "keeper"].includes(foe.kind),
+              );
       const routes = candidates
         .map((goal) => ({ goal, steps: pathTo(state, goal.x, goal.y) }))
         .sort((a, b) => a.steps.length - b.steps.length);
       const nearby = routes.find(
         ({ goal, steps }) =>
-          goal.kind !== "warden" && (steps.length === 1 || gap(p, goal) === 0),
+          !["warden", "keeper"].includes(goal.kind) &&
+          (steps.length === 1 || gap(p, goal) === 0),
       );
       if (nearby)
         action = { type: "interact", x: nearby.goal.x, y: nearby.goal.y };
@@ -417,4 +422,214 @@ test("a thrust cannot spend a turn on a tile outside its actual footprint or beh
   assert.deepEqual(skillTiles(state, 4, 2), []);
   assert.deepEqual(act(state, { type: "skill", x: 4, y: 2 }), []);
   assert.equal(r.cooldown, 0);
+});
+
+test("bell fork layouts are seeded and every chamber has a walkable echo trail to the belfry", () => {
+  const layouts = new Set();
+  for (let sample = 0; sample < 48; sample++) {
+    const seed = Math.imul(sample + 1, 0x9e3779b1) >>> 0;
+    const state = newGame(),
+      replay = newGame();
+    const events = startRun(state, 1, seed, TRAPPED_BELL_ID);
+    startRun(replay, 1, seed, TRAPPED_BELL_ID);
+    const run = state.run;
+    assert.deepEqual(run, replay.run);
+    assert.deepEqual(run, validateSave(JSON.parse(JSON.stringify(state))).run);
+    layouts.add(run.tiles.join(""));
+    const guide = bellGuide(run),
+      bell = run.devices.find((d) => d.kind === "bell");
+    const sound = events.find((e) => e.type === "toll");
+    assert.equal(sound.distance, guide(run.spawn.x, run.spawn.y).distance);
+    assert.ok(sound.distance > 15);
+    assert.deepEqual(
+      new Set(run.rooms.map((r) => r.role)),
+      new Set([
+        "entry",
+        "junction",
+        "foundry",
+        "crossing",
+        "gallery",
+        "vestry",
+        "belfry",
+      ]),
+    );
+    for (const { cx, cy } of run.rooms) {
+      let x = cx,
+        y = cy,
+        remaining = guide(x, y).distance;
+      while (remaining > 0) {
+        const g = guide(x, y);
+        assert.equal(g.distance, remaining--);
+        x += g.dx;
+        y += g.dy;
+        assert.equal(run.tiles[y][x], ".");
+      }
+      assert.deepEqual([x, y], [bell.x, bell.y]);
+    }
+    assert.equal(guide(-1, 0), null);
+  }
+  assert.equal(layouts.size, 48);
+});
+test("the bell opens for old camps and active lifts without sharing their tiers", () => {
+  const source = newGame();
+  source.unlockedTier = 4;
+  startRun(source, 4, 91, BROKEN_LIFT_ID);
+  act(source, { type: "wait" });
+  const old = JSON.parse(JSON.stringify(source));
+  delete old.expeditions[TRAPPED_BELL_ID];
+  const migrated = validateSave(old);
+  assert.ok(migrated);
+  assert.equal(migrated.run.tier, 4);
+  assert.equal(migrated.run.turn, 1);
+  assert.equal(
+    getExpeditionProgress(migrated, TRAPPED_BELL_ID).unlockedTier,
+    1,
+  );
+  act(migrated, { type: "camp" });
+  assert.deepEqual(startRun(migrated, 2, 19, TRAPPED_BELL_ID), []);
+  assert.ok(startRun(migrated, 1, 19, TRAPPED_BELL_ID).length);
+  assert.equal(play(migrated), "victory");
+  assert.equal(migrated.unlockedTier, 4);
+  assert.equal(migrated.clears, 0);
+  assert.equal(
+    getExpeditionProgress(migrated, TRAPPED_BELL_ID).unlockedTier,
+    2,
+  );
+  assert.ok(validateSave(JSON.parse(JSON.stringify(migrated))));
+  assert.match(getObjective(migrated).title, /bell/);
+});
+test("a real Trapped Bell campaign can progress through five independent tiers", () => {
+  const s = newGame();
+  for (let tier = 1; tier <= 5; tier++) {
+    assert.ok(startRun(s, tier, 971 + tier, TRAPPED_BELL_ID).length);
+    assert.equal(play(s), "victory", "cleared bell tier " + tier);
+    assert.ok(s.inventory.some((g) => g.id === s.run.bossLootId));
+    const p = getExpeditionProgress(s, TRAPPED_BELL_ID);
+    assert.equal(p.highestClearedTier, tier);
+    assert.equal(p.unlockedTier, Math.min(5, tier + 1));
+    assert.equal(s.unlockedTier, 1);
+    act(s, { type: "camp" });
+    strongest(s);
+    act(s, { type: "rune", id: s.equipped.weapon, rune: "frost" });
+  }
+});
+function ringEncounter(seed = 18) {
+  const s = newGame();
+  startRun(s, 1, seed, TRAPPED_BELL_ID);
+  const bell = s.run.devices.find((d) => d.kind === "bell");
+  s.run.enemies = [];
+  Object.assign(s.run.player, { x: bell.x - 1, y: bell.y });
+  const e = act(s, { type: "interact", x: bell.x, y: bell.y });
+  assert.ok(e.some((x) => x.type === "intent" && x.kind === "toll"));
+  assert.ok(!e.some((x) => x.type === "enemyAttack"));
+  return s;
+}
+test("the Keeper locks the actual ring for one response, including across a reload", () => {
+  const s = ringEncounter(),
+    run = s.run,
+    keeper = run.enemies[0],
+    p = run.player;
+  const ring = keeper.intent;
+  assert.ok(ring.tiles.length >= 8);
+  assert.ok(ring.tiles.some((t) => t.x === p.x && t.y === p.y));
+  for (const tile of ring.tiles)
+    assert.equal(
+      Math.round(Math.hypot(tile.x - keeper.x, tile.y - keeper.y)),
+      ring.radius,
+    );
+  const stay = validateSave(JSON.parse(JSON.stringify(s)));
+  const hp = p.hp;
+  const release = act(stay, { type: "wait" }).find(
+    (e) => e.type === "enemyAttack",
+  );
+  assert.ok(release.hit);
+  assert.deepEqual(release.tiles, ring.tiles);
+  assert.ok(stay.run.player.hp < hp);
+  let safe;
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (
+        run.tiles[p.y + dy]?.[p.x + dx] === "." &&
+        !ring.tiles.some((t) => t.x === p.x + dx && t.y === p.y + dy)
+      )
+        safe = { dx, dy };
+    }
+  assert.ok(safe);
+  const dodge = act(s, { type: "move", ...safe }).find(
+    (e) => e.type === "enemyAttack",
+  );
+  assert.equal(dodge.hit, false);
+  assert.deepEqual(dodge.tiles, ring.tiles);
+  assert.equal(s.run.player.hp, hp);
+  assert.equal(keeper.intent, null);
+});
+test("the Keeper's clapper is a repeatable boss drop and its hammer shocks neighbors on another expedition", () => {
+  // Resolve a sample of real Keeper reward rolls. A one-hit Keeper isolates the
+  // drop table without introducing a second simulated campaign in this test.
+  let s, clapper;
+  const rewards = new Set();
+  for (let seed = 0; seed < 32; seed++) {
+    const attempt = ringEncounter(seed);
+    const r = attempt.run;
+    Object.assign(r.enemies[0], { x: r.player.x + 1, y: r.player.y, hp: 1 });
+    act(attempt, { type: "move", dx: 1, dy: 0 });
+    assert.equal(attempt.mode, "victory");
+    const drop = attempt.inventory.find((g) => g.id === r.bossLootId);
+    rewards.add(drop.name);
+    if (drop.signature === "clapper") {
+      s = attempt;
+      clapper = drop;
+    }
+  }
+  assert.ok(clapper && rewards.size > 1);
+  assert.match(describeItem(clapper), /shockwave/);
+  act(s, { type: "camp" });
+  act(s, { type: "equip", id: clapper.id });
+  startRun(s, 1, 3, BROKEN_LIFT_ID);
+  const [a, b] = s.run.enemies;
+  const x = s.run.player.x,
+    y = s.run.player.y;
+  Object.assign(a, { x: x + 1, y, hp: 1000, maxHp: 1000 });
+  Object.assign(b, { x: x + 1, y: y + 1, hp: 1000, maxHp: 1000 });
+  s.run.enemies = [a, b];
+  const events = act(s, { type: "move", dx: 1, dy: 0 });
+  const direct = events.find((e) => e.type === "hit" && e.targetId === a.id);
+  const wave = events.find((e) => e.type === "hit" && e.element === "bronze");
+  assert.ok(
+    events.some(
+      (e) =>
+        e.type === "shockwave" &&
+        e.tiles.some((t) => t.x === b.x && t.y === b.y),
+    ),
+  );
+  assert.equal(wave.targetId, b.id);
+  assert.ok(Math.abs(wave.amount - direct.amount * 0.7) < 1);
+  assert.ok(validateSave(JSON.parse(JSON.stringify(s))));
+});
+
+test("a damaged bell room, apparatus or held warning is rejected on reload", () => {
+  const s = ringEncounter();
+  const damaged = (fn) => {
+    const draft = JSON.parse(JSON.stringify(s));
+    fn(draft.run);
+    assert.equal(validateSave(draft), null);
+  };
+  damaged((r) => {
+    delete r.rooms[3].role;
+  });
+  damaged((r) => {
+    r.rooms[0].w = 500;
+  });
+  damaged((r) => {
+    r.devices.find((d) => d.kind === "bell").kind = "lift";
+  });
+  damaged((r) => {
+    r.enemies[0].intent.tiles = [];
+  });
+  damaged((r) => {
+    r.enemies[0].intent.radius = 0;
+  });
+  damaged((r) => {
+    r.enemies[0].intent.kind = "shot";
+  });
 });

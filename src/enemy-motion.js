@@ -5,6 +5,7 @@ export const slamContact = [0.43, 0.3, 0.58];
 const beats = {
   melee: { duration: 0.62, release: 0.39, recover: 0.66, contact: 0.46 },
   shot: { duration: 0.55, release: 0.18, recover: 0.56 },
+  toll: { duration: 0.82, release: 0.17, recover: 0.67, contact: 0.45 },
   slam: { duration: 0.76, release: 0.14, recover: 0.63, contact: slamContact[0] },
 };
 const clamp = (value) => Math.max(0, Math.min(1, value));
@@ -30,7 +31,7 @@ export function enemyFrame(attack, intent, preparingSince, t, movingPose = "idle
         pose = attack.kind === "melee" && p < 0.24 ? "windup" : "ready";
       } else pose = p < attack.beat.recover ? "strike" : "recover";
 
-      const reach = attack.kind === "melee" ? 0.27 : attack.kind === "slam" ? 0.12 : -0.048;
+      const reach = attack.kind === "melee" ? 0.27 : attack.kind === "shot" ? -0.048 : 0.12;
       const extensionTime =
         attack.kind === "shot"
           ? (attack.impactAt - attack.releaseAt) / attack.beat.duration
@@ -42,7 +43,7 @@ export function enemyFrame(attack, intent, preparingSince, t, movingPose = "idle
     }
   }
   if (intent) {
-    const progress = clamp((t - preparingSince) / (intent.kind === "slam" ? 0.23 : 0.17));
+    const progress = clamp((t - preparingSince) / (intent.kind === "shot" ? 0.17 : 0.23));
     return { pose: progress < 1 ? "windup" : "ready", progress, travel: 0 };
   }
   return { pose: movingPose, progress: 0, travel: 0 };

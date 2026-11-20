@@ -73,11 +73,13 @@ function liftWell(site, room, open) {
 export function planMineRooms(run) {
   const rng = mineRandom(run.seed + "|workings");
   const rooms = run.rooms,
-    site = run.devices.find((d) => d.kind === "lift");
+    site = run.devices.find((d) => d.kind === "lift" || d.kind === "bell");
   const spawn = run.spawn ?? run.devices.find((d) => d.id === "supply-cache") ?? run.player;
   const open = (x, z) => run.tiles[Math.round(z)]?.[Math.round(x)] === ".";
   const chamber = rooms.find((r) => inRoom(r, site.x, site.y));
-  const well = liftWell(site, chamber, open);
+  // The foundry pull stands in the middle of its nine-tile arena. Hang its
+  // bell to the left, clear of the Keeper's raised weapon and first toll.
+  const well = site.kind === "bell" ? { x: site.x - 2, z: site.y + 1 } : liftWell(site, chamber, open);
   const deck = [...workings];
   for (let n = deck.length - 1; n > 0; n--) {
     const pick = Math.floor(rng() * (n + 1));
@@ -87,7 +89,8 @@ export function planMineRooms(run) {
     const devices = run.devices.filter((d) => inRoom(room, d.x, d.y));
     const winch = devices.find((d) => d.kind === "winch");
     let kind;
-    if (room === chamber) kind = "lift";
+    if (site.kind === "bell") kind = "bell-" + room.role;
+    else if (room === chamber) kind = "lift";
     else if (winch) kind = winch.id === "counterweight-a" ? "drive" : "brake";
     else if (inRoom(room, spawn.x, spawn.y)) kind = "entry";
     else kind = deck.pop();
@@ -98,7 +101,7 @@ export function planMineRooms(run) {
     const lampSite = sites.find(
       (p) => distance(anchor, p) >= 2.65 && devices.every((d) => Math.hypot(p.x - d.x, p.z - d.y) >= 1.7),
     );
-    const objective = !!winch || kind === "lift";
+    const objective = !!winch || room === chamber;
     const lamp =
       !objective && lampSite
         ? { x: lampSite.x, z: lampSite.z, height: 1.19 + rng() * 0.13, side: lampSite.x < room.cx ? 1 : -1 }
@@ -109,7 +112,7 @@ export function planMineRooms(run) {
       anchor,
       lamp,
       variant: Math.floor(rng() * 4),
-      device: winch ?? (kind === "lift" ? site : null),
+      device: winch ?? (room === chamber ? site : null),
     };
   });
   const entry = plans.find((p) => p.kind === "entry");

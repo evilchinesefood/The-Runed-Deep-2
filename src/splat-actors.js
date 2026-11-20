@@ -1,12 +1,13 @@
 import { wayfarerHeading } from "./splat-hero-art.js";
 import { actorArt, palette, runeColor } from "./splat-actor-art.js";
 import { archerNock } from "./splat-mine-foes.js";
+import { drawBellWave } from "./splat-bell-waves.js";
 import { drawWardenChains } from "./splat-chain-warden.js";
 import { beginEnemyAttack, enemyFrame, slamContact } from "./enemy-motion.js";
 
 const emptyGear = {};
 const up = Math.cos((34 * Math.PI) / 180);
-const unit = { hero: 0.039, warden: 0.064, draugr: 0.041, archer: 0.041 };
+const unit = { hero: 0.039, keeper: 0.059, warden: 0.064, draugr: 0.041, archer: 0.041 };
 const digitRows = {
   0: ["111", "101", "101", "101", "111"],
   1: ["010", "110", "010", "010", "111"],
@@ -40,6 +41,7 @@ export function kitOf(state, equipped = state.equipped) {
     armorRarity: items.armor?.rarity,
     rune: items.weapon?.rune ?? (items.weapon?.signature === "rimewake" ? "frost" : null),
     rimewake: items.weapon?.signature === "rimewake",
+    clapper: items.weapon?.signature === "clapper",
     echo: items.offhand?.signature === "echo",
   };
 }
@@ -99,8 +101,9 @@ export function drawCampWayfarer(brush, kit, x, z) {
 }
 
 function bar(brush, track, x, z) {
-  const w = track.kind === "warden" ? 0.47 : 0.27;
-  const dy = track.kind === "warden" ? 2.55 : track.kind === "archer" ? 1.78 : 1.42;
+  const boss = track.kind === "warden" || track.kind === "keeper";
+  const w = boss ? 0.47 : 0.27;
+  const dy = track.kind === "keeper" ? 3.1 : boss ? 2.55 : track.kind === "archer" ? 1.78 : 1.42;
   const frac = clamp(track.hp / Math.max(1, track.maxHp));
   // Short overlapping dabs keep the ends blunt on a one-pixel-high gauge.
   const paint = (start, end, h, c, bias) => {
@@ -250,7 +253,7 @@ export function createSplatActors() {
         else a.enemyAttack = null;
         a.walk++;
       }
-      const aimed = v.intent?.tiles?.[0];
+      const aimed = v.intent?.kind === "toll" ? v.intent : v.intent?.tiles?.[0];
       const heading =
         id === "hero"
           ? wayfarerHeading(v.facing)
@@ -297,6 +300,15 @@ export function createSplatActors() {
               face: actor.face,
               flip: actor.flip,
             });
+          } else if (e.kind === "toll") {
+            effects.push({
+              kind: "toll",
+              x: e.from.x,
+              z: e.from.y,
+              tiles: e.tiles,
+              time: motion.impactAt - 0.075,
+              life: 0.37,
+            });
           } else if (e.kind === "slam") {
             e.tiles.forEach((tile, i) =>
               effects.push({
@@ -309,6 +321,8 @@ export function createSplatActors() {
             );
           }
         }
+      } else if (e.type === "shockwave") {
+        effects.push({ kind: "shockwave", x: e.x, z: e.y, tiles: e.tiles, time: t, life: 0.36 });
       } else if (e.type === "intent") {
         const actor = tracks.get(e.actorId);
         if (actor) {
@@ -329,7 +343,9 @@ export function createSplatActors() {
           ? palette.eye
           : e.targetId === "hero"
             ? palette.hem
-            : runeColor[e.element] || (e.critical ? palette.gold : palette.silver);
+            : e.element === "bronze"
+              ? palette.brass
+              : runeColor[e.element] || (e.critical ? palette.gold : palette.silver);
         effects.push({
           kind: "number",
           x: e.x,
@@ -338,7 +354,7 @@ export function createSplatActors() {
           life: 0.79,
           text: (heal ? "+" : "") + e.amount,
           color,
-          boss: target?.kind === "warden",
+          boss: target?.kind === "warden" || target?.kind === "keeper",
           crit: e.critical,
           stack,
         });
@@ -405,7 +421,7 @@ export function createSplatActors() {
         }
       }
       const kitHere = a.kind === "hero" ? kit : emptyGear,
-        boss = a.kind === "warden";
+        boss = a.kind === "warden" || a.kind === "keeper";
       const hit = t < a.hurt ? 0 : clamp(1 - (t - a.hurt) / 0.13),
         dy = (stepping ? 0.034 * Math.sin(walk * Math.PI) : 0) - fall * 0.035;
       const stride =
@@ -430,7 +446,7 @@ export function createSplatActors() {
           soft: 0.68,
         });
       }
-      if (boss) {
+      if (a.kind === "warden") {
         const tail = position(a, t - 0.095);
         const action = a.intent ?? a.enemyAttack;
         drawWardenChains(brush, {
@@ -471,6 +487,7 @@ export function createSplatActors() {
       else if (fx.kind === "impact") hitFx(brush, fx, t);
       else if (fx.kind === "arrow") arrowFx(brush, fx, t);
       else if (fx.kind === "shale") shaleFx(brush, fx, t);
+      else if (fx.kind === "toll" || fx.kind === "shockwave") drawBellWave(brush, fx, view, t);
       else if (fx.kind === "echo") {
         const p = clamp((t - fx.time) / fx.life),
           fade = Math.sin(Math.PI * p);

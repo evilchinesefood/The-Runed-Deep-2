@@ -68,7 +68,7 @@ server.on("error", async (e) => {
       if (
         page.ok &&
         (await page.text()).includes(
-          "<title>The Runed Deep 2 · The Broken Lift</title>",
+          "<title>The Runed Deep 2 · Ironvein Camp</title>",
         )
       ) {
         console.log("The Runed Deep 2 is running at " + origin);

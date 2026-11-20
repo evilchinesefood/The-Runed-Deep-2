@@ -1,3 +1,5 @@
+import { bellGuide, bellRoomRoles, carveBellRoute } from "./bell-route.js";
+
 const STEPS = [
   [0, -1],
   [1, 0],
@@ -12,6 +14,11 @@ const SLOTS = ["weapon", "offhand", "armor", "charm"];
 const RARITIES = ["common", "magic", "rare", "legendary"];
 export const REROLL_COST = 4;
 export const BROKEN_LIFT_ID = "broken-lift";
+export const TRAPPED_BELL_ID = "trapped-bell";
+export const EXPEDITION_NAMES = {
+  [BROKEN_LIFT_ID]: "The Broken Lift",
+  [TRAPPED_BELL_ID]: "The Trapped Bell",
+};
 const EXPEDITIONS = new Map([
   [
     BROKEN_LIFT_ID,
@@ -21,6 +28,17 @@ const EXPEDITIONS = new Map([
         seedRooms(state);
       },
       opening: "Entered the lower workings. Find and engage both winches.",
+    },
+  ],
+  [
+    TRAPPED_BELL_ID,
+    {
+      generate(state) {
+        carveBellRoute(state.run, (min, max) => integer(state.run, min, max));
+        seedBellRooms(state);
+      },
+      opening:
+        "A muffled bell sounds through the shoring. Follow the swaying chains.",
     },
   ],
 ]);
@@ -51,6 +69,8 @@ function bindLiftProgress(state) {
       },
     };
   }
+  // Existing camps and in-progress lifts gain an independent Tier I bell record.
+  state.expeditions[TRAPPED_BELL_ID] ??= freshProgress();
   if (!Object.getOwnPropertyDescriptor(state, "unlockedTier")?.get) {
     for (const field of ["unlockedTier", "highestClearedTier", "clears"]) {
       Object.defineProperty(state, field, {
@@ -121,7 +141,15 @@ const RELICS = [
     signature: "stormglass",
   },
 ];
+const CLAPPER = {
+  name: "Cracked Clapper",
+  slot: "weapon",
+  family: "hammer",
+  signature: "clapper",
+};
 const SIGNATURES = {
+  clapper:
+    "Every hammer hit sends a shockwave from its target, dealing 70% of the hit to other enemies within two tiles.",
   rimewake:
     "Your weapon always strikes with frost, even with a second rune socketed.",
   echo: "Your weapon skill strikes twice, including its rune and relic effects.",
@@ -157,6 +185,7 @@ const TIER_DAMAGE = [1, 1.65, 2.4, 3.4, 4.7];
 const ENEMY_KINDS = {
   draugr: { name: "Oathless Miner", hp: 15, damage: 5, xp: 5 },
   archer: { name: "Hollow Archer", hp: 12, damage: 7, xp: 6 },
+  keeper: { name: "The Bell Keeper", hp: 82, damage: 13, xp: 24 },
   warden: { name: "The Chain Warden", hp: 76, damage: 12, xp: 22 },
 };
 const clockwise = [
@@ -330,7 +359,14 @@ function makeDrop(state, source) {
   let rarity = "magic";
   let base;
   if (source === "first") base = BASES[0];
-  else if (roll < legendaryChance) {
+  else if (
+    source === "boss" &&
+    run.expeditionId === TRAPPED_BELL_ID &&
+    roll < 0.24 + (tier - 1) * 0.055
+  ) {
+    base = CLAPPER;
+    rarity = "legendary";
+  } else if (roll < legendaryChance) {
     base = choose(run, RELICS);
     rarity = "legendary";
   } else {
@@ -533,6 +569,62 @@ function seedRooms(state) {
     }
   }
 }
+function seedBellRooms(state) {
+  const run = state.run;
+  const entry = run.rooms.find((r) => r.role === "entry");
+  const bell = run.rooms.find((r) => r.role === "belfry");
+  const stash = run.rooms.find((r) => r.role === "vestry");
+  run.player = {
+    x: entry.cx,
+    y: entry.cy,
+    hp: getStats(state).maxHp,
+    facing: { dx: 0, dy: 1 },
+  };
+  run.spawn = position(run.player);
+  run.devices = [
+    {
+      id: "supply-cache",
+      kind: "chest",
+      x: entry.cx + 1,
+      y: entry.cy,
+      active: false,
+    },
+    {
+      id: "buried-cache",
+      kind: "chest",
+      x: stash.cx,
+      y: stash.cy,
+      active: false,
+    },
+    { id: "trapped-bell", kind: "bell", x: bell.cx, y: bell.cy, active: false },
+  ];
+  for (const room of run.rooms) {
+    if (room === entry) continue;
+    const count = room === bell ? 1 : integer(run, 1, 2);
+    const side = integer(run, 0, 1) ? 1 : -1;
+    for (let i = 0; i < count; i++) {
+      const x = room.cx + (i === 0 ? side : -side);
+      const y = room.cy + (i === 0 ? -1 : 1);
+      const kind =
+        (room.role === "foundry" && i === 0) || random(run) < 0.28
+          ? "archer"
+          : "draugr";
+      run.enemies.push(
+        makeEnemy(
+          run,
+          kind,
+          x,
+          y,
+          random(run) < 0.015 + (run.tier - 1) * 0.065,
+        ),
+      );
+    }
+  }
+}
+function bellToll(run) {
+  const step = bellGuide(run)(run.player.x, run.player.y);
+  return { type: "toll", ...position(run.player), ...step };
+}
 export function startRun(
   state,
   tier = 1,
@@ -574,7 +666,9 @@ export function startRun(
   definition.generate(state);
   reveal(state.run);
   log(state, definition.opening);
-  return [{ type: "start", tier }];
+  const events = [{ type: "start", tier }];
+  if (expeditionId === TRAPPED_BELL_ID) events.push(bellToll(state.run));
+  return events;
 }
 function canStep(run, from, to) {
   if (!isFloor(run, to.x, to.y) || distance(from, to) !== 1) return false;
@@ -679,6 +773,13 @@ export function getObjective(state) {
       current: 0,
       total: 2,
     };
+  if (state.mode === "victory" && state.run.expeditionId === TRAPPED_BELL_ID)
+    return {
+      title: "The bell is silent",
+      detail: "The Keeper has fallen. Your equipment and clear are saved.",
+      current: 1,
+      total: 1,
+    };
   if (state.mode === "victory")
     return {
       title: "The lift is yours",
@@ -693,6 +794,21 @@ export function getObjective(state) {
       current: 0,
       total: 1,
     };
+  if (state.run.expeditionId === TRAPPED_BELL_ID) {
+    if (state.run.devices.find((d) => d.kind === "bell").active)
+      return {
+        title: "Slay the Bell Keeper",
+        detail: "Step off the marked ring before the clapper falls.",
+        current: 0,
+        total: 1,
+      };
+    return {
+      title: "Find the trapped bell",
+      detail: "Follow the swaying chains to the belfry and ring the bell.",
+      current: 0,
+      total: 1,
+    };
+  }
   const winches = state.run.devices.filter(
     (d) => d.kind === "winch" && d.active,
   ).length;
@@ -770,7 +886,7 @@ function defeatEnemy(state, enemy, events) {
     ENEMY_KINDS[enemy.kind].xp * run.tier * (enemy.elite ? 2 : 1),
     events,
   );
-  if (enemy.kind === "warden") {
+  if (enemy.kind === "warden" || enemy.kind === "keeper") {
     const progress = getExpeditionProgress(state, run.expeditionId);
     progress.clears++;
     progress.highestClearedTier = Math.max(
@@ -784,7 +900,12 @@ function defeatEnemy(state, enemy, events) {
     state.salvage += 4 + run.tier * 2;
     run.bossLootId = grantDrop(state, "boss", enemy, events).id;
     state.mode = "victory";
-    log(state, "The Chain Warden falls. The lift is yours.");
+    log(
+      state,
+      enemy.kind === "keeper"
+        ? "The Keeper falls. The trapped bell goes quiet."
+        : "The Chain Warden falls. The lift is yours.",
+    );
     events.push({ type: "victory", tier: run.tier, ...position(enemy) });
   } else if (enemy.elite || run.lootCount === 0 || random(run) < 0.32) {
     grantDrop(
@@ -835,6 +956,24 @@ function attack(state, foe, scale, events) {
     (blade?.rune === "ember" ? 1.25 : 1);
   const victims = run.enemies.filter((enemy) => distance(enemy, foe) <= 1);
   strike(state, foe, amount, element, events, run.player, crit);
+  if (blade?.signature === "clapper" && state.mode === "run") {
+    const tiles = [];
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const tile = { x: foe.x + dx, y: foe.y + dy };
+        if (
+          (dx || dy) &&
+          isFloor(run, tile.x, tile.y) &&
+          lineOfSight(run, foe, tile)
+        )
+          tiles.push(tile);
+      }
+    events.push({ type: "shockwave", ...position(foe), tiles });
+    for (const victim of run.enemies.filter((e) =>
+      tiles.some((t) => same(t, e)),
+    ))
+      strike(state, victim, amount * 0.7, "bronze", events, foe);
+  }
   if (cold && foe.hp > 0 && !foe.frostSpent) {
     foe.frozen = true;
     foe.frostSpent = true;
@@ -910,13 +1049,37 @@ function enemiesAct(state, events) {
         actorId: foe.id,
         kind: intent.kind,
         from: position(foe),
-        target: position(intent.tiles[0] ?? foe),
+        target: position(
+          intent.kind === "toll" ? intent : (intent.tiles[0] ?? foe),
+        ),
         tiles: intent.tiles,
         hit,
         hitTile: hit ? position(p) : null,
       });
       if (hit) hurtHero(state, foe, foe.damage, events);
       foe.intent = null;
+    } else if (foe.kind === "keeper" && range <= 3 && visible) {
+      const radius = Math.round(Math.hypot(p.x - foe.x, p.y - foe.y));
+      const tiles = [];
+      for (let dy = -radius; dy <= radius; dy++)
+        for (let dx = -radius; dx <= radius; dx++) {
+          const tile = { x: foe.x + dx, y: foe.y + dy };
+          if (
+            Math.round(Math.hypot(dx, dy)) === radius &&
+            isFloor(run, tile.x, tile.y) &&
+            lineOfSight(run, foe, tile)
+          )
+            tiles.push(tile);
+        }
+      face(foe, p);
+      foe.intent = { kind: "toll", ...position(p), radius, tiles };
+      events.push({
+        type: "intent",
+        actorId: foe.id,
+        kind: "toll",
+        radius,
+        tiles,
+      });
     } else if (foe.kind === "warden" && range <= 2 && visible) {
       const tiles = [position(p)];
       const dx = Math.sign(p.x - foe.x),
@@ -980,8 +1143,17 @@ function useDevice(state, device, events) {
     log(state, "The lift is locked. Both winches must be engaged.");
     return false;
   }
-  if (device.kind === "lift") {
+  if (device.kind === "lift" || device.kind === "bell") {
+    const isBell = device.kind === "bell";
+    // Across the bell there is room to dodge either side of the first ring.
+    const farther = isBell
+      ? STEPS.map(([dx, dy]) => ({
+          x: device.x + dx * 2,
+          y: device.y + dy * 2,
+        })).sort((a, b) => distance(b, run.player) - distance(a, run.player))
+      : [];
     const sites = [
+      ...farther,
       position(device),
       ...STEPS.map(([dx, dy]) => ({ x: device.x + dx, y: device.y + dy })),
     ];
@@ -992,14 +1164,24 @@ function useDevice(state, device, events) {
         !run.enemies.some((enemy) => same(enemy, pos)),
     );
     if (!spot) {
-      log(state, "Clear the lift platform to raise it.");
+      log(
+        state,
+        isBell
+          ? "Clear the bell chamber to ring it."
+          : "Clear the lift platform to raise it.",
+      );
       return false;
     }
-    const boss = makeEnemy(run, "warden", spot.x, spot.y);
+    const boss = makeEnemy(run, isBell ? "keeper" : "warden", spot.x, spot.y);
     boss.alert = true;
     run.enemies.push(boss);
     events.push({ type: "spawn", id: boss.id, ...position(boss) });
-    log(state, "The chains tighten. The Chain Warden rises.");
+    log(
+      state,
+      isBell
+        ? "The bell breaks free. Its Keeper raises the clapper."
+        : "The chains tighten. The Chain Warden rises.",
+    );
   } else if (device.kind === "winch") {
     const n =
       1 + run.devices.filter((d) => d.kind === "winch" && d.active).length;
@@ -1161,6 +1343,13 @@ export function act(state, action) {
   run.turn++;
   if (action.type !== "skill") run.cooldown = Math.max(0, run.cooldown - 1);
   if (state.mode === "run") enemiesAct(state, events);
+  if (
+    state.mode === "run" &&
+    run.expeditionId === TRAPPED_BELL_ID &&
+    run.turn % 4 === 0 &&
+    run.devices.some((d) => d.kind === "bell" && !d.active)
+  )
+    events.push(bellToll(run));
   return events;
 }
 
@@ -1277,6 +1466,7 @@ export function validateSave(raw) {
     )
   )
     return null;
+  const isBell = r.expeditionId === TRAPPED_BELL_ID;
   const floorPos = (pos) =>
     pos && uint(pos.x) && uint(pos.y) && isFloor(r, pos.x, pos.y);
   if (
@@ -1296,10 +1486,22 @@ export function validateSave(raw) {
     return null;
   if (
     !Array.isArray(r.rooms) ||
-    r.rooms.length !== 9 ||
+    r.rooms.length !== (isBell ? bellRoomRoles.length : 9) ||
+    (isBell &&
+      !bellRoomRoles.every((role) =>
+        r.rooms.some((room) => room?.role === role),
+      )) ||
     !r.rooms.every(
       (room) =>
-        room && [room.x, room.y, room.cx, room.cy, room.w, room.h].every(uint),
+        room &&
+        [room.x, room.y, room.cx, room.cy, room.w, room.h].every(uint) &&
+        room.x + room.w <= r.tiles[0].length &&
+        room.y + room.h <= r.tiles.length &&
+        room.cx >= room.x &&
+        room.cy >= room.y &&
+        room.cx < room.x + room.w &&
+        room.cy < room.y + room.h &&
+        isFloor(r, room.cx, room.cy),
     )
   )
     return null;
@@ -1309,13 +1511,17 @@ export function validateSave(raw) {
       (d) =>
         floorPos(d) &&
         typeof d.id === "string" &&
-        ["winch", "lift", "chest"].includes(d.kind),
+        (isBell ? ["bell", "chest"] : ["winch", "lift", "chest"]).includes(
+          d.kind,
+        ),
     )
   )
     return null;
   if (
-    r.devices.filter((d) => d.kind === "winch").length !== 2 ||
-    r.devices.filter((d) => d.kind === "lift").length !== 1
+    isBell
+      ? r.devices.filter((d) => d.kind === "bell").length !== 1
+      : r.devices.filter((d) => d.kind === "winch").length !== 2 ||
+        r.devices.filter((d) => d.kind === "lift").length !== 1
   )
     return null;
   if (
@@ -1324,6 +1530,7 @@ export function validateSave(raw) {
       (e) =>
         floorPos(e) &&
         Object.hasOwn(ENEMY_KINDS, e.kind) &&
+        e.kind !== (isBell ? "warden" : "keeper") &&
         typeof e.id === "string" &&
         [e.hp, e.maxHp, e.damage].every(uint),
     )
@@ -1333,7 +1540,15 @@ export function validateSave(raw) {
     r.enemies.some(
       (e) =>
         e.intent &&
-        (!Array.isArray(e.intent.tiles) || !e.intent.tiles.every(floorPos)),
+        (!Array.isArray(e.intent.tiles) ||
+          !e.intent.tiles.length ||
+          !e.intent.tiles.every(floorPos) ||
+          (e.kind === "keeper" &&
+            (e.intent.kind !== "toll" ||
+              !floorPos(e.intent) ||
+              !Number.isInteger(e.intent.radius) ||
+              e.intent.radius < 1 ||
+              e.intent.radius > 4))),
     )
   )
     return null;

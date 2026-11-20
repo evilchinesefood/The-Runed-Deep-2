@@ -1,5 +1,6 @@
 import { paintWayfarer } from "./splat-hero-art.js";
 import { paintMiner, paintArcher } from "./splat-mine-foes.js";
+import { paintBellKeeper } from "./splat-bell-keeper.js";
 import { paintWarden } from "./splat-chain-warden.js";
 
 // Authored at the same coarse pixel scale as Splash One. Coordinates start
@@ -142,6 +143,7 @@ export function actorArt(kind, face, pose, gear, elite) {
     gear.armorRarity,
     gear.rimewake,
     gear.echo,
+    gear.clapper,
     elite,
   ].join("/");
   let rows = cache.get(key);
@@ -149,6 +151,7 @@ export function actorArt(kind, face, pose, gear, elite) {
     const a = painter();
     if (kind === "hero") paintWayfarer(a, face, pose, gear);
     else if (kind === "warden") paintWarden(a, face, pose, elite);
+    else if (kind === "keeper") paintBellKeeper(a, face, pose);
     else if (kind === "archer") paintArcher(a, face, pose, elite);
     else paintMiner(a, face, pose, elite);
     rows = a.finish();

@@ -358,6 +358,24 @@ function blade(a, gear, x, y, ux, uy, edgeSide, lengthScale = 1) {
       ln(rune || "silver", 6, 9, 7, 13);
       dot(trim, 0, 11);
     }
+  } else if (gear.clapper) {
+    // The suspension eye protrudes below the wrapped haft and the striking
+    // head has the pear profile of the weight the Bell Keeper carries.
+    ln("iron", 0, -4, 0, 9, 2);
+    pg("brass", -1, -6, 1, -6, 2, -4, 1, -3, -1, -3, -2, -5);
+    dot("ink", 0, -5);
+    ln("leather", 0, -2, 0, 5, 2);
+    ln("strap", 0, 0, 0, 4);
+    ln("gold", -1, 6, 1, 6);
+    pg("oxide", -1, 7, 2, 7, 4, 10, 5, 13, 4, 16, 2, 18, -2, 18, -4, 16, -5, 13, -4, 11);
+    pg("brass", 0, 8, 2, 9, 3, 12, 3, 15, 1, 17, -2, 16, -3, 14, -2, 11);
+    ln("gold", -2, 13, -1, 16);
+    pg("iron", -2, 17, 2, 17, 2, 19, 0, 20, -2, 19);
+    dot("rim", 0, 19);
+    ln("ink", 1, 10, 0, 12);
+    ln("ink", 0, 12, 2, 13);
+    ln(rune || "moss", 2, 13, 0, 16);
+    dot("rim", -2, 15);
   } else if (gear.weapon === "hammer") {
     ln("ink", 0, -4, 0, 13, 2);
     ln("strap", 0, -4, 0, 12);

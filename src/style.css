@@ -286,8 +286,11 @@ kbd {
 .camp-place:focus-visible {
   outline: 0;
 }
-.camp-tiers {
+.camp-routes {
   margin-left: auto;
+}
+.camp-routes,
+.camp-tiers {
   display: grid;
   gap: 5px;
 }
@@ -295,6 +298,57 @@ kbd {
   color: #d0c4ad;
   font-size: 10px;
 }
+.route-options {
+  display: flex;
+  gap: 4px;
+}
+.route-choice {
+  font:
+    600 13px/1.15 Barlow,
+    sans-serif;
+  white-space: nowrap;
+  padding: 5px 11px;
+  min-height: 31px;
+  border: 1px solid #89909866;
+  background: #131b1caa;
+  border-radius: 2px;
+  color: #c1c5bd;
+}
+.route-choice[aria-pressed="true"] {
+  background: #35433e;
+  color: #f0e7d2;
+  border-color: #a7b6a1;
+}
+.route-choice:hover {
+  border-color: #c9ad7d;
+}
+#game[data-mode="camp"] #hud {
+  column-gap: clamp(12px, 2.3vw, 44px);
+}
+@media (max-width: 920px) {
+  .camp-stats {
+    gap: 14px;
+    padding-left: 13px;
+  }
+  .route-choice {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 710px) {
+  .route-options {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .route-choice {
+    min-height: 21px;
+    font-size: 12px;
+    padding: 1px 6px;
+  }
+  #game[data-mode="camp"] #hud {
+    gap: 8px;
+  }
+}
+
 .tiers {
   display: flex;
   gap: 6px;
@@ -906,15 +960,6 @@ kbd {
   justify-content: center;
   font-size: 13px;
 }
-.map-key span:nth-child(1) {
-  color: #abf6e8;
-}
-.map-key span:nth-child(2) {
-  color: #f69c50;
-}
-.map-key span:nth-child(3) {
-  color: #ee7b67;
-}
 #large-map {
   max-width: 100%;
   width: 100%;
@@ -1030,15 +1075,6 @@ kbd {
 }
 #game[data-mode="camp"] .field-menu {
   display: none;
-}
-.map-key span:nth-child(3) {
-  color: #b3b6f0;
-}
-.map-key span:nth-child(4) {
-  color: #e7bd73;
-}
-.map-key span:nth-child(5) {
-  color: #ee7b67;
 }
 
 .item-icon.gear-icon {

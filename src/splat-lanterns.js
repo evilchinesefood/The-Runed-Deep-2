@@ -1,5 +1,6 @@
 // Lanterns light nearby stone in world space. Stop a ray at the first wall so
 // the two sides of a thin gallery can have different pools of light.
+import { bellBrazier } from "./splat-bell-workings.js";
 import { objectiveLights } from "./splat-objectives.js";
 
 const key = (x, z) => Math.round(x) + "," + Math.round(z);
@@ -19,7 +20,8 @@ function reaches(tiles, lamp, x, z, wallEnd = false) {
 export function planLanterns(run, well, rng, mix) {
   const fixtures = [];
   for (const device of run.devices) {
-    for (const [index, lamp] of objectiveLights(device, well).entries()) {
+    const lights = device.kind === "bell" ? [bellBrazier(well)] : objectiveLights(device, well);
+    for (const [index, lamp] of lights.entries()) {
       const lift = device.kind === "lift";
       const f = {
         ...lamp,
@@ -27,7 +29,7 @@ export function planLanterns(run, well, rng, mix) {
         lift,
         id: device.id,
         owner: key(device.x, device.y),
-        mount: lift ? key(well.x, well.z) : key(device.x, device.y),
+        mount: lift || device.kind === "bell" ? key(well.x, well.z) : key(device.x, device.y),
         patches: [],
         level: 0,
       };

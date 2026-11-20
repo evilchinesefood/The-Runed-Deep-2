@@ -1,3 +1,26 @@
+export const deviceMarks = {
+  chest: { name: "Supply cache", glyph: "◆", color: "#e7bd73" },
+  winch: { name: "Chain winch", glyph: "◇", color: "#f69c50" },
+  lift: { name: "Lower lift", glyph: "↑", color: "#b3b6f0" },
+  bell: { name: "Trapped bell", glyph: "♪", color: "#e1aa61" },
+};
+export function mapLegend(run) {
+  const kinds = new Set(run.devices.map((d) => d.kind));
+  const entries = [
+    { name: "You", glyph: "◆", color: "#abf6e8" },
+    ...Object.entries(deviceMarks)
+      .filter(([kind]) => kinds.has(kind))
+      .map(([, mark]) => mark),
+    { name: "Enemy", glyph: "■", color: "#ee7b67" },
+  ];
+  return entries
+    .map(
+      ({ name, glyph, color }) =>
+        `<span style="color:${color}">${glyph} ${name}</span>`,
+    )
+    .join("");
+}
+
 // Rotate the survey to match the game camera: north-west is up on screen.
 export function drawMap(canvas, run, mini = false) {
   if (!canvas || !run) return;
@@ -47,24 +70,14 @@ export function drawMap(canvas, run, mini = false) {
       a,
       b,
       mini ? 4.3 : 7,
-      d.active
-        ? "#72908c"
-        : d.kind === "chest"
-          ? "#e7bd73"
-          : d.kind === "lift"
-            ? "#b3b6f0"
-            : "#f69c50",
+      d.active ? "#72908c" : deviceMarks[d.kind].color,
     );
     if (!mini && !d.active) {
       ctx.fillStyle = "#101719";
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(
-        d.kind === "lift" ? "↑" : d.kind === "winch" ? "◇" : "·",
-        a,
-        b,
-      );
+      ctx.fillText(deviceMarks[d.kind].glyph, a, b);
     }
   }
   for (const e of run.enemies) {

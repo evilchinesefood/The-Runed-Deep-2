@@ -1,6 +1,10 @@
 import { itemArtUrl, itemRuneColor } from "./item-art.js";
 import {
   activeAbility,
+  BROKEN_LIFT_ID,
+  TRAPPED_BELL_ID,
+  EXPEDITION_NAMES,
+  getExpeditionProgress,
   describeItem,
   getObjective,
   getStats,
@@ -56,17 +60,25 @@ function stat(label, value) {
   );
 }
 const diamond = '<span class="small-diamond" aria-hidden="true"></span>';
-export function campView(tier) {
+export function campView(tier, route = BROKEN_LIFT_ID) {
   return `<h1 class="camp-name">Ironvein Camp</h1>
     <button class="camp-place smithy" data-cmd="forge"><span class="camp-plaque"><strong>Camp forge</strong><small>Tune equipment</small></span></button>
-    <button class="camp-place portal" data-cmd="enter"><span class="camp-plaque"><strong>Enter the mine</strong><small>The Broken Lift · Tier <span data-camp-tier>${roman[tier]}</span></small></span></button>`;
+    <button class="camp-place portal" data-cmd="enter"><span class="camp-plaque"><strong>Enter the mine</strong><small><span data-camp-route>${EXPEDITION_NAMES[route]}</span> · Tier <span data-camp-tier>${roman[tier]}</span></small></span></button>`;
 }
-function campTiers(state, tier) {
+function campTiers(state, tier, route) {
+  const progress = getExpeditionProgress(state, route);
+  const routes = Object.entries(EXPEDITION_NAMES)
+    .filter(([id]) => getExpeditionProgress(state, id)?.discovered)
+    .map(
+      ([id, name]) =>
+        `<button class="route-choice" data-cmd="route" data-id="${id}" aria-pressed="${route === id}">${name}</button>`,
+    )
+    .join("");
   const buttons = roman
     .slice(1)
     .map((r, i) => {
       const n = i + 1,
-        locked = n > state.unlockedTier;
+        locked = n > progress.unlockedTier;
       return (
         "<button " +
         (locked ? "disabled " : "") +
@@ -90,12 +102,19 @@ function campTiers(state, tier) {
     })
     .join("");
   return (
-    '<div class="camp-tiers" role="group" aria-label="Expedition tier"><span class="tier-label">Expedition tier</span><div class="tiers">' +
+    `<div class="camp-routes" role="group" aria-label="Expedition"><span class="tier-label">Expedition</span><div class="route-options">${routes}</div></div>` +
+    '<div class="camp-tiers" role="group" aria-label="Expedition tier"><span class="tier-label">Tier</span><div class="tiers">' +
     buttons +
     "</div></div>"
   );
 }
-export function hudView(state, storageOk, aiming, tier = state.unlockedTier) {
+export function hudView(
+  state,
+  storageOk,
+  aiming,
+  tier = state.unlockedTier,
+  route = BROKEN_LIFT_ID,
+) {
   const s = getStats(state),
     run = state.run,
     playing = state.mode === "run" && run,
@@ -174,7 +193,7 @@ export function hudView(state, storageOk, aiming, tier = state.unlockedTier) {
       run.turn +
       ' <button data-cmd="journal" title="Field journal (J)" aria-label="Open field journal">☰</button></div>'
     : state.mode === "camp"
-      ? campTiers(state, tier)
+      ? campTiers(state, tier, route)
       : "";
   return (
     left +
@@ -361,18 +380,31 @@ function heroFitting(item, worn) {
 export function resultView(state) {
   const win = state.mode === "victory",
     r = state.run,
+    bell = r?.expeditionId === TRAPPED_BELL_ID,
+    routeName =
+      EXPEDITION_NAMES[r?.expeditionId] ?? EXPEDITION_NAMES[BROKEN_LIFT_ID],
     prize = win && state.inventory.find((i) => i.id === r?.bossLootId);
   return (
     '<div class="eyebrow gold">' +
     diamond +
-    " Ironvein Mine · Tier " +
+    " " +
+    routeName +
+    " · Tier " +
     roman[r?.tier || 1] +
     "</div><h2>" +
-    (win ? "The Warden falls" : "The expedition ends") +
+    (win
+      ? bell
+        ? "The bell falls silent"
+        : "The Warden falls"
+      : "The expedition ends") +
     "</h2><p>" +
     (win
-      ? "The lift hangs still. Somewhere far below, a second chain begins to move."
-      : "Your gear returns to camp with you. The Warden still holds the lower shaft.") +
+      ? bell
+        ? "The Keeper drops his clapper. For the first time since you entered the foundry, you can hear water dripping from the gallery roof."
+        : "The lift hangs still. Somewhere far below, a second chain begins to move."
+      : bell
+        ? "Your gear returns to camp with you. The bell still tolls beneath Ironvein."
+        : "Your gear returns to camp with you. The Warden still holds the lower shaft.") +
     '</p><div class="sheet-stats">' +
     stat("Foes slain", r?.kills || 0) +
     stat("Finds", r?.lootCount || 0) +
@@ -383,7 +415,9 @@ export function resultView(state) {
         esc(prize.rarity) +
         '">' +
         icon(prize, "big") +
-        '<div><div class="eyebrow">Warden’s drop · ' +
+        '<div><div class="eyebrow">' +
+        (bell ? "Keeper’s" : "Warden’s") +
+        " drop · " +
         esc(pretty(prize.rarity)) +
         "</div><h3>" +
         esc(prize.name) +
@@ -392,13 +426,17 @@ export function resultView(state) {
         "</p></div></div>"
       : "") +
     (win && r && r.tier < 5
-      ? '<p class="gold">Tier ' + roman[r.tier + 1] + " is open at camp.</p>"
+      ? '<p class="gold">Tier ' +
+        roman[r.tier + 1] +
+        " is open for " +
+        routeName +
+        ".</p>"
       : "") +
     '<button class="primary" data-cmd="return">Return to camp <span>⟶</span></button>'
   );
 }
 export function helpView() {
-  return '<div class="eyebrow gold">Field guide</div><h2>Controls</h2><p>The mine moves when you do. Hover to see your path. Click an enemy to approach and strike, or walk into it from an adjacent tile.</p><dl class="bindings"><dt>Click the ground</dt><dd>Walk a path. Near enemies, take one step.</dd><dt>W A S D / Arrows</dt><dd>Move in screen directions. Q E Z C take the diagonals.</dd><dt>1 · then click</dt><dd>Aim and use the skill granted by your weapon.</dd><dt>F / click a device</dt><dd>Open a cache, throw a winch, or raise the lift.</dd><dt>Mouse wheel</dt><dd>Zoom the 3D camera.</dd><dt>H / Space</dt><dd>Drink a flask / wait one turn.</dd><dt>I / M / J</dt><dd>Equipment / mine map / field journal.</dd><dt>Esc</dt><dd>Cancel aiming, or open the expedition menu.</dd></dl><p class="muted">Progress saves in this browser after every turn. Equipment stays with you when an expedition ends.</p>';
+  return '<div class="eyebrow gold">Field guide</div><h2>Controls</h2><p>The mine moves when you do. Hover to see your path. Click an enemy to approach and strike, or walk into it from an adjacent tile.</p><dl class="bindings"><dt>Click the ground</dt><dd>Walk a path. Near enemies, take one step.</dd><dt>W A S D / Arrows</dt><dd>Move in screen directions. Q E Z C take the diagonals.</dd><dt>1 · then click</dt><dd>Aim and use the skill granted by your weapon.</dd><dt>F / click a device</dt><dd>Open a cache or operate the expedition’s machinery, including the trapped bell.</dd><dt>Mouse wheel</dt><dd>Zoom the 3D camera.</dd><dt>H / Space</dt><dd>Drink a flask / wait one turn.</dd><dt>I / M / J</dt><dd>Equipment / mine map / field journal.</dd><dt>Esc</dt><dd>Cancel aiming, or open the expedition menu.</dd></dl><p class="muted">Progress saves in this browser after every turn. Equipment stays with you when an expedition ends.</p>';
 }
 export function journalView(state) {
   return (
@@ -412,5 +450,19 @@ export function journalView(state) {
   );
 }
 export function questLabels(state) {
-  return getObjective(state);
+  const objective = getObjective(state);
+  if (state.mode !== "run" || state.run.expeditionId !== TRAPPED_BELL_ID)
+    return objective;
+  const warning = state.run.enemies.find(
+    (foe) => foe.intent?.kind === "toll",
+  )?.intent;
+  if (!warning) return objective;
+  const { x, y } = state.run.player;
+  const inRing = warning.tiles.some((tile) => tile.x === x && tile.y === y);
+  return {
+    ...objective,
+    detail: inRing
+      ? "You’re on the marked ring. Step inside or outside before the clapper falls."
+      : "You’re clear of the marked ring. The Keeper has his clapper raised.",
+  };
 }

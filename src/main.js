@@ -6,6 +6,9 @@ import "./style.css";
 import {
   act,
   activeAbility,
+  BROKEN_LIFT_ID,
+  EXPEDITION_NAMES,
+  getExpeditionProgress,
   getStats,
   newGame,
   pathTo,
@@ -25,7 +28,7 @@ import {
   resultView,
   roman,
 } from "./views.js";
-import { drawMap } from "./map.js";
+import { drawMap, deviceMarks, mapLegend } from "./map.js";
 import { drawFitting, drawHeroBust } from "./hero-fitting.js";
 import { createSound } from "./sound.js";
 import { createCampScene } from "./splat-camp.js";
@@ -53,7 +56,19 @@ try {
 }
 state ||= newGame();
 const sound = createSound(soundEnabled);
-let tier = state.run?.tier || state.unlockedTier,
+function campRoute() {
+  try {
+    const saved = sessionStorage.getItem(SAVE + ".route");
+    if (
+      Object.hasOwn(EXPEDITION_NAMES, saved) &&
+      getExpeditionProgress(state, saved)?.discovered
+    )
+      return saved;
+  } catch {}
+  return BROKEN_LIFT_ID;
+}
+let routeId = state.run?.expeditionId ?? campRoute(),
+  tier = state.run?.tier ?? getExpeditionProgress(state, routeId).unlockedTier,
   scene = null,
   campScene = null,
   sceneFault = "",
@@ -96,7 +111,8 @@ function refreshFromStorage() {
   state = incoming;
   lastStored = raw;
   externalRevision++;
-  tier = state.run?.tier || state.unlockedTier;
+  routeId = state.run?.expeditionId ?? campRoute();
+  tier = state.run?.tier ?? getExpeditionProgress(state, routeId).unlockedTier;
   modal = "";
   aiming = false;
   hover = null;
@@ -152,14 +168,17 @@ function sync(events = []) {
   const defeatDelay = scene?.update(state, events);
   if (!underground) {
     if (!campScene) {
-      $("#camp").innerHTML = campView(tier);
+      $("#camp").innerHTML = campView(tier, routeId);
       campScene = createCampScene($("#camp-art"), $("#camp"));
     }
     $("[data-camp-tier]").textContent = roman[tier];
+    $("[data-camp-route]").textContent = EXPEDITION_NAMES[routeId];
   } else {
     const obj = questLabels(state);
     $("#quest-location").textContent =
-      "The Broken Lift  /  Tier " + roman[state.run.tier];
+      EXPEDITION_NAMES[state.run.expeditionId] +
+      "  /  Tier " +
+      roman[state.run.tier];
     $("#objective").textContent =
       obj.title +
       (obj.total > 1 ? "  ·  " + obj.current + "/" + obj.total : "");
@@ -168,6 +187,9 @@ function sync(events = []) {
     fieldFeed();
     updateHover();
   }
+  document.title =
+    "The Runed Deep 2 · " +
+    (underground ? EXPEDITION_NAMES[state.run.expeditionId] : "Ironvein Camp");
   campScene?.update(state, Boolean(modal));
   drawHud();
   $("#audio-btn").innerHTML =
@@ -190,12 +212,18 @@ function sync(events = []) {
   else if (modal) drawDialog();
 }
 function drawHud() {
-  const focusedTier =
-    document.activeElement?.matches('[data-cmd="tier"]') &&
-    document.activeElement.dataset.id;
-  $("#hud").innerHTML = hudView(state, storageOk, aiming, tier);
-  if (focusedTier)
-    $('#hud [data-id="' + focusedTier + '"]')?.focus({ preventScroll: true });
+  const button = document.activeElement?.closest(
+    '#hud [data-cmd="tier"], #hud [data-cmd="route"]',
+  );
+  $("#hud").innerHTML = hudView(state, storageOk, aiming, tier, routeId);
+  if (button)
+    $(
+      '#hud [data-cmd="' +
+        button.dataset.cmd +
+        '"][data-id="' +
+        button.dataset.id +
+        '"]',
+    )?.focus({ preventScroll: true });
   drawHeroBust($("#hud .vital-emblem canvas"), state);
 }
 function fieldFeed() {
@@ -254,7 +282,7 @@ function commit(action, options = {}) {
     lastLoot = null;
     hover = null;
     aiming = false;
-    tier = state.unlockedTier;
+    tier = getExpeditionProgress(state, routeId).unlockedTier;
   }
   if (action.type === "skill") aiming = false;
   for (const e of events)
@@ -290,7 +318,7 @@ function start() {
   lastLoot = null;
   hover = null;
   aiming = false;
-  const events = startRun(state, tier);
+  const events = startRun(state, tier, undefined, routeId);
   if (!events.length) return;
   persist();
   sync(events);
@@ -337,6 +365,7 @@ function updateHover() {
           draugr: "Oathless Miner",
           archer: "Hollow Archer",
           warden: "Chain Warden",
+          keeper: "Bell Keeper",
         }[foe.kind] +
         " · " +
         foe.hp +
@@ -347,12 +376,12 @@ function updateHover() {
           ? " · Bow drawn"
           : foe.intent?.kind === "slam"
             ? " · Chain raised"
-            : "");
+            : foe.intent?.kind === "toll"
+              ? " · Clapper raised"
+              : "");
     else if (device)
       hint =
-        { winch: "Chain winch", lift: "Lower lift", chest: "Supply cache" }[
-          device.kind
-        ] +
+        deviceMarks[device.kind].name +
         " · " +
         (device.active ? "Used" : "Click to interact");
   }
@@ -396,7 +425,7 @@ function tileClick(x, y) {
   const enemy = r.enemies.find((foe) => foe.x === x && foe.y === y);
   if (device && !enemy && distance(r.player, target) <= 1) {
     if (!commit({ type: "interact", x, y }))
-      toast("Engage both winches to release the lift.");
+      toast(state.log.at(-1) || "Move beside the device to use it.");
     return;
   }
   const route = discoveredPath(x, y);
@@ -470,20 +499,24 @@ function drawDialog() {
   }
   const focused = document.activeElement?.dataset;
   const runeFocused = document.activeElement?.id === "rune-select";
+  const routeName = EXPEDITION_NAMES[state.run?.expeditionId ?? routeId];
   let html;
   if (modal === "inventory") html = inventoryView(state, selected);
   else if (modal === "journal") html = journalView(state);
   else if (modal === "help") html = helpView();
   else if (modal === "map")
-    html =
-      '<div class="eyebrow gold">Cartography</div><h2>Ironvein Mine</h2><canvas id="large-map" width="720" height="350" aria-label="Map of the explored mine"></canvas><div class="map-key"><span>◆ You</span><span>◇ Winch</span><span>↑ Lift</span><span>◆ Cache</span><span>■ Enemy</span></div>';
+    html = `<div class="eyebrow gold">Ironvein Mine</div><h2>${routeName}</h2><canvas id="large-map" width="720" height="350" aria-label="Map of the explored mine"></canvas><div class="map-key">${mapLegend(state.run)}</div>`;
   else if (modal === "result") html = resultView(state);
   else if (modal === "retreat")
     html =
-      '<div class="eyebrow gold">The Broken Lift</div><h2>Return to camp?</h2><p>Keep the gear and experience you found. Leaving now ends this expedition before the boss reward.</p><div class="item-actions"><button class="primary" data-cmd="return">Return to camp</button><button class="minor" data-cmd="close">Stay in the mine</button></div>';
+      '<div class="eyebrow gold">' +
+      routeName +
+      '</div><h2>Return to camp?</h2><p>Keep the gear and experience you found. Leaving now ends this expedition before the boss reward.</p><div class="item-actions"><button class="primary" data-cmd="return">Return to camp</button><button class="minor" data-cmd="close">Stay in the mine</button></div>';
   else
     html =
-      '<div class="eyebrow gold">The Broken Lift</div><h2>Expedition menu</h2><p>' +
+      '<div class="eyebrow gold">' +
+      routeName +
+      "</div><h2>Expedition menu</h2><p>" +
       (storageOk
         ? "Your current turn is saved on this device."
         : "Local saves are currently unavailable in this browser.") +
@@ -563,9 +596,30 @@ function handleCommand(name, id) {
     commit({ type: "camp" });
     return;
   }
-  if (name === "tier") {
+  if (
+    name === "route" &&
+    state.mode === "camp" &&
+    Object.hasOwn(EXPEDITION_NAMES, id) &&
+    getExpeditionProgress(state, id)?.discovered
+  ) {
+    if (id !== routeId) {
+      routeId = id;
+      tier = getExpeditionProgress(state, id).unlockedTier;
+      try {
+        sessionStorage.setItem(SAVE + ".route", id);
+      } catch {}
+      sync();
+    }
+    return;
+  }
+  if (name === "tier" && state.mode === "camp") {
     const n = Number(id);
-    if (n >= 1 && n <= state.unlockedTier) tier = n;
+    if (
+      Number.isInteger(n) &&
+      n >= 1 &&
+      n <= getExpeditionProgress(state, routeId).unlockedTier
+    )
+      tier = n;
     sync();
     return;
   }

@@ -1,5 +1,6 @@
 import { createProjection, createSplatBrush } from "./splat-brush.js";
 import { createSplatMine } from "./splat-mine.js";
+import { drawTollWarning } from "./splat-bell-waves.js";
 import { createSplatActors } from "./splat-actors.js";
 import { createLootReveals } from "./splat-loot.js";
 import { createTacticalView } from "./tactical-view.js";
@@ -9,6 +10,7 @@ const enemyBounds = {
   draugr: [0.9, 1.31],
   archer: [0.69, 1.58],
   warden: [1.97, 2.32],
+  keeper: [2.13, 2.48],
 };
 function tileCorners(brush, x, z, color, radius = 0.447) {
   for (const a of [-1, 1])
@@ -22,6 +24,10 @@ function tileCorners(brush, x, z, color, radius = 0.447) {
 function drawGuides(brush, state, view, path, skill, time) {
   for (const e of state.run.enemies) {
     if (e.hp <= 0 || !e.intent || !view.known.has(e.x + "," + e.y)) continue;
+    if (e.intent.kind === "toll") {
+      drawTollWarning(brush, e, view, time);
+      continue;
+    }
     for (const p of e.intent.tiles) {
       if (!view.contains(p.x, p.y) || !view.known.has(p.x + "," + p.y))
         continue;
@@ -134,7 +140,11 @@ export function createScene(
   let path = [],
     skill = [],
     hoverKey = null;
+  const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
   const view = {
+    get reducedMotion() {
+      return motionPreference.matches;
+    },
     hero: null,
     warden: null,
     known: new Set(),
@@ -226,12 +236,15 @@ export function createScene(
       return;
     }
     const run = state.run,
-      key = run.seed + "|" + run.tier,
+      key = [run.expeditionId, run.seed, run.tier].join("|"),
       changed = key !== seedKey;
     view.known = new Set(run.explored);
     view.hero = run.player;
     view.warden = run.enemies.find(
-      (e) => e.kind === "warden" && e.hp > 0 && view.known.has(e.x + "," + e.y),
+      (e) =>
+        (e.kind === "warden" || e.kind === "keeper") &&
+        e.hp > 0 &&
+        view.known.has(e.x + "," + e.y),
     );
     if (changed) {
       mine = createSplatMine(run);
@@ -278,8 +291,8 @@ export function createScene(
     for (const d of state.run.devices) {
       if (!view.known.has(d.x + "," + d.y)) continue;
       const lift = mine.liftPick;
-      if (d.kind === "lift" && lift && view.known.has(lift.x + "," + lift.z))
-        hit(d, lift.x, lift.z, lift.width, Math.min(2.9, lift.height));
+      if (lift?.deviceId === d.id && view.known.has(lift.x + "," + lift.z))
+        hit(d, lift.x, lift.z, lift.width, lift.height);
       if (d.kind === "winch") {
         hit(d, d.x, d.y, 1.12, 0.88);
         const lamp = mine.lanterns.find((f) => f.id === d.id);
