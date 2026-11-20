@@ -885,8 +885,19 @@ function enemiesAct(state, events) {
     if (!foe.alert && (!visible || range > 5)) continue;
     foe.alert = true;
     if (foe.intent) {
-      if (foe.intent.tiles.some((tile) => same(tile, p)))
-        hurtHero(state, foe, foe.damage, events);
+      const intent = foe.intent;
+      const hit = intent.tiles.some((tile) => same(tile, p));
+      events.push({
+        type: "enemyAttack",
+        actorId: foe.id,
+        kind: intent.kind,
+        from: position(foe),
+        target: position(intent.tiles[0] ?? foe),
+        tiles: intent.tiles,
+        hit,
+        hitTile: hit ? position(p) : null,
+      });
+      if (hit) hurtHero(state, foe, foe.damage, events);
       foe.intent = null;
     } else if (foe.kind === "warden" && range <= 2 && visible) {
       const tiles = [position(p)];
@@ -910,6 +921,14 @@ function enemiesAct(state, events) {
       });
     } else if (range === 1 && canStep(run, foe, p)) {
       face(foe, p);
+      events.push({
+        type: "enemyAttack",
+        actorId: foe.id,
+        kind: "melee",
+        from: position(foe),
+        target: position(p),
+        hit: true,
+      });
       hurtHero(state, foe, foe.damage, events);
     } else {
       const step = shortest(run, foe, p, occupied)[0];

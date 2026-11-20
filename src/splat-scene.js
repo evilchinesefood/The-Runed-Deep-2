@@ -5,6 +5,11 @@ import { createLootReveals } from "./splat-loot.js";
 import { createTacticalView } from "./tactical-view.js";
 
 const mark = { layer: 1.8, soft: 0.12 };
+const enemyBounds = {
+  draugr: [0.9, 1.31],
+  archer: [0.69, 1.58],
+  warden: [1.97, 2.32],
+};
 function tileCorners(brush, x, z, color, radius = 0.447) {
   for (const a of [-1, 1])
     for (const b of [-1, 1]) {
@@ -18,16 +23,38 @@ function drawGuides(brush, state, view, path, skill, time) {
   for (const e of state.run.enemies) {
     if (e.hp <= 0 || !e.intent || !view.known.has(e.x + "," + e.y)) continue;
     for (const p of e.intent.tiles) {
-      if (!view.contains(p.x, p.y)) continue;
-      const warm = e.intent.kind === "slam" ? "#f6a760" : "#eb815a";
-      tileCorners(brush, p.x, p.y, warm);
-      const dx = p.x - e.x,
-        dz = p.y - e.y;
+      if (!view.contains(p.x, p.y) || !view.known.has(p.x + "," + p.y))
+        continue;
+      const slam = e.intent.kind === "slam";
+      const warm = slam ? "#f6a760" : "#ed9d83";
+      const center = e.intent.tiles[0];
+      const dx = center.x - e.x,
+        dz = center.y - e.y;
       const length = Math.hypot(dx, dz) || 1;
       const ux = dx / length,
         uz = dz / length;
       const r = 0.15 + 0.012 * Math.sin(time * 3.4);
-      // A spear point on each threatened tile shows the direction of the blow.
+      tileCorners(brush, p.x, p.y, warm);
+      if (slam) {
+        // Two short bars across the blow show the width of the chain sweep.
+        for (const side of [-1, 1]) {
+          const x = p.x + ux * r * side,
+            z = p.y + uz * r * side;
+          brush.stroke(
+            x - uz * 0.29,
+            0.045,
+            z + ux * 0.29,
+            x + uz * 0.29,
+            0.045,
+            z - ux * 0.29,
+            0.036,
+            warm,
+            mark,
+          );
+        }
+        continue;
+      }
+      // The arrowhead points along the shot, on the one tile the archer marked.
       const tipX = p.x + ux * r,
         tipZ = p.y + uz * r;
       for (const side of [-1, 1]) {
@@ -217,9 +244,10 @@ export function createScene(
       aimCamera(0);
     }
     const now = performance.now() * 0.001;
-    actors.update(state, events, changed, now);
+    const defeatDelay = actors.update(state, events, changed, now);
     loot.update(events, changed, now);
     resume();
+    return defeatDelay;
   }
   function target(e) {
     if (!state?.run || !mine) return null;
@@ -244,13 +272,7 @@ export function createScene(
     }
     for (const en of state.run.enemies) {
       if (en.hp <= 0 || !view.known.has(en.x + "," + en.y)) continue;
-      hit(
-        en,
-        en.x,
-        en.y,
-        en.kind === "warden" ? 1.48 : 0.72,
-        en.kind === "warden" ? 2.24 : 1.38,
-      );
+      hit(en, en.x, en.y, ...enemyBounds[en.kind]);
     }
     if (best) return { x: best.x, y: best.y };
     for (const d of state.run.devices) {

@@ -272,14 +272,25 @@ test("aiming and equipment previews spend no turns; a marked archer shot can be 
   const hp = p.hp;
   assert.ok(skillTiles(state, archer.x, archer.y).length);
   assert.equal(run.turn, 0);
-  act(state, { type: "wait" });
-  assert.deepEqual(archer.intent.tiles, [{ x: p.x, y: p.y }]);
+  const nock = act(state, { type: "wait" });
+  const marked = { x: p.x, y: p.y };
+  assert.deepEqual(archer.intent.tiles, [marked]);
+  assert.ok(nock.some((e) => e.type === "intent"));
+  assert.ok(!nock.some((e) => e.type === "enemyAttack"));
   assert.equal(p.hp, hp);
-  act(state, { type: "move", dx: 0, dy: 1 });
+  const dodge = act(state, { type: "move", dx: 0, dy: 1 });
+  const shot = dodge.find((e) => e.type === "enemyAttack");
+  assert.equal(shot.kind, "shot");
+  assert.equal(shot.hit, false);
+  assert.deepEqual(shot.target, marked);
+  assert.deepEqual(shot.tiles, [marked]);
   assert.equal(p.hp, hp);
   assert.equal(archer.intent, null);
   act(state, { type: "wait" });
-  act(state, { type: "wait" });
+  const hit = act(state, { type: "wait" }).find(
+    (e) => e.type === "enemyAttack",
+  );
+  assert.deepEqual(hit.hitTile, { x: p.x, y: p.y });
   assert.ok(p.hp < hp);
 });
 

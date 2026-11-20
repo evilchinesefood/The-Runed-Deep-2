@@ -1,5 +1,8 @@
 import { wayfarerHeading } from "./splat-hero-art.js";
-import { actorArt, chainHand, palette, runeColor } from "./splat-actor-art.js";
+import { actorArt, palette, runeColor } from "./splat-actor-art.js";
+import { archerNock } from "./splat-mine-foes.js";
+import { drawWardenChains } from "./splat-chain-warden.js";
+import { beginEnemyAttack, enemyFrame, slamContact } from "./enemy-motion.js";
 
 const emptyGear = {};
 const up = Math.cos((34 * Math.PI) / 180);
@@ -40,21 +43,17 @@ export function kitOf(state, equipped = state.equipped) {
     echo: items.offhand?.signature === "echo",
   };
 }
-function direction(facing, previousFlip = 1) {
-  const { dx = 0, dy = 1 } = facing || {};
-  const side = dx - dy,
-    depth = dx + dy;
-  return {
-    face: depth < 0 ? "back" : depth === 0 ? "profile" : "front",
-    flip: Math.sign(side) || previousFlip,
-  };
-}
 function position(track, t) {
   const ratio = smooth((t - track.moved) / 0.21);
   return {
     x: track.fromX + (track.x - track.fromX) * ratio,
     z: track.fromZ + (track.z - track.fromZ) * ratio,
   };
+}
+function enemyHeading(facing) {
+  const heading = wayfarerHeading(facing);
+  heading.face = heading.face.replace(/Left$/, "");
+  return heading;
 }
 function tint(rgb, target, amount) {
   const part = (shift) => Math.round(((rgb >> shift) & 255) * (1 - amount) + ((target >> shift) & 255) * amount);
@@ -94,70 +93,9 @@ function body(brush, kind, face, flip, pose, kit, elite, x, z, dy, opacity, tone
     }
   }
 }
-// Each link alternates between a broad oval and an edge-on shackle. Using
-// the same depth for a link's rim and opening keeps it readable on the floor.
-function drawChains(brush, x, z, flip, pose, t, strike, opacity, trailing) {
-  const s = unit.warden;
-  for (const side of [-1, 1]) {
-    const [gx, gy] = chainHand(side, pose),
-      dir = side * flip,
-      hx = gx * s * flip,
-      hy = (gy - 0.6) * s;
-    const lifted = pose === "lift" && side > 0,
-      swept = pose === "strike" && side > 0;
-    const sway = 0.025 * Math.sin(t * 2 + side);
-    const links = lifted ? 11 : swept ? 10 : 9;
-    // A catenary growing into a loose length of chain on the ground.
-    const points = [];
-    for (let i = 0; i <= 48; i++) {
-      const u = i / 48;
-      const dx = lifted ? 0.25 * u + 1.02 * u * u : swept ? (1.25 + strike * 0.38) * u : 0.24 * u + 0.95 * u * u;
-      const dy = lifted
-        ? hy * (1 - u) ** 1.65 + 0.08 * u + 0.4 * Math.sin(Math.PI * u) ** 2
-        : swept
-          ? hy * (1 - u) + (0.5 + 0.27 * strike) * u + 0.22 * Math.sin(Math.PI * u)
-          : 0.07 +
-            (hy - 0.07) * Math.max(0, 1 - u / 0.66) ** 1.65 +
-            0.11 * Math.sin((u - 0.66) * Math.PI * 3) * Math.max(0, u - 0.66) * 2.9;
-      // Shackles follow the wrists. The ends skid after the Warden's feet.
-      points.push({
-        x: hx + dir * dx + sway * Math.sin(Math.PI * u) + (trailing.x - trailing.z) * 0.7 * u * u,
-        y: dy - (trailing.x + trailing.z) * 0.39 * u * u,
-        travel: 0,
-      });
-      if (i)
-        points[i].travel =
-          points[i - 1].travel + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-    }
-    const stride = points.at(-1).travel / (links - 1);
-    let k = 1;
-    for (let i = 0; i < links; i++) {
-      const dist = i * stride;
-      while (k < points.length - 1 && points[k].travel < dist) k++;
-      const prev = points[k - 1],
-        next = points[k],
-        f = (dist - prev.travel) / (next.travel - prev.travel || 1);
-      const px = prev.x + (next.x - prev.x) * f,
-        py = prev.y + (next.y - prev.y) * f;
-      const angle = Math.atan2(next.y - prev.y, next.x - prev.x),
-        edge = i % 2 === 1,
-        radius = stride * 0.73;
-      const flattened = edge ? 0.047 : 0.095;
-      const height = Math.max(0, py) * 0.85 + 0.026;
-      const dab = (dx, dy, rx, ry, color, bias) => {
-        brush.stamp(x, height, z, px + dx, py - height * up + dy, rx, ry, color, { soft: 0.035, bias, angle, opacity });
-      };
-      dab(0, 0, radius + 0.016, flattened + 0.012, palette.ink, 0.074);
-      dab(0, 0.006, radius, flattened, edge ? palette.steel : palette.rim, 0.081);
-      if (!edge) {
-        dab(0.002, 0.006, radius * 0.53, flattened * 0.5, palette.ink, 0.087);
-      }
-    }
-  }
-}
 function bar(brush, track, x, z) {
   const w = track.kind === "warden" ? 0.47 : 0.27;
-  const dy = track.kind === "warden" ? 2.41 : 1.52;
+  const dy = track.kind === "warden" ? 2.55 : track.kind === "archer" ? 1.78 : 1.42;
   const frac = clamp(track.hp / Math.max(1, track.maxHp));
   // Short overlapping dabs keep the ends blunt on a one-pixel-high gauge.
   const paint = (start, end, h, c, bias) => {
@@ -203,16 +141,74 @@ function hitFx(brush, fx, t) {
     });
   }
 }
+function arrowFx(brush, fx, t) {
+  const motion = fx.motion;
+  const [nockX, nockY] = archerNock(fx.face, "strike");
+  const lateral = nockX * unit.archer * fx.flip * Math.SQRT1_2;
+  const sx = fx.x + lateral,
+    sz = fx.z - lateral,
+    sy = ((nockY + 0.85) * unit.archer) / up;
+  const dx = motion.target.x - sx,
+    dz = motion.target.y - sz,
+    dy = (motion.hit ? 0.79 : 0.075) - sy;
+  const p = clamp((t - fx.time) / (motion.impactAt - fx.time));
+  const x = sx + dx * p,
+    y = sy + dy * p,
+    z = sz + dz * p;
+  const angle = Math.atan2(
+    dy * up - (dx + dz) * Math.SQRT1_2 * Math.sin((34 * Math.PI) / 180),
+    (dx - dz) * Math.SQRT1_2,
+  );
+  const ux = Math.cos(angle),
+    uy = Math.sin(angle);
+  const opts = {
+    angle,
+    bias: 0.24,
+    soft: 0.055,
+    opacity: 1 - clamp((t - motion.impactAt) / (motion.hit ? 0.04 : 0.22)),
+  };
+  brush.stamp(x, y, z, -ux * 0.08, -uy * 0.08, 0.23, 0.031, palette.ink, opts);
+  brush.stamp(x, y, z, -ux * 0.08, -uy * 0.08, 0.21, 0.019, palette.bone, opts);
+  brush.stamp(x, y, z, ux * 0.11, uy * 0.11, 0.067, 0.034, palette.silver, opts);
+  for (const side of [-1, 1]) {
+    brush.stamp(x, y, z, -ux * 0.24 - uy * 0.025 * side, -uy * 0.24 + ux * 0.025 * side, 0.062, 0.022, palette.linen, {
+      ...opts,
+      angle: angle - side * 0.45,
+    });
+  }
+}
+function shaleFx(brush, fx, t) {
+  const p = clamp((t - fx.time) / fx.life);
+  const opts = { soft: 0.09, opacity: 1 - p, bias: 0.07 };
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2 + 0.53;
+    const radius = 0.035 + 0.3 * p;
+    brush.splat(
+      fx.x + Math.cos(angle) * radius,
+      0.06 + 0.19 * Math.sin(p * Math.PI),
+      fx.z + Math.sin(angle) * radius,
+      0.043,
+      0.037,
+      0.041,
+      i % 2 ? palette.iron : palette.linen,
+      opts,
+    );
+  }
+}
 export function createSplatActors() {
   const tracks = new Map();
   let kit = emptyGear,
-    effects = [];
+    effects = [],
+    lastTurn = null;
   function update(state, events = [], changed = false, t = 0) {
-    if (changed) {
+    if (!state.run) return;
+    // A save restored by another tab has authoritative positions and intents,
+    // but no local animation events for the intervening turn.
+    if (changed || (!events.length && lastTurn !== state.run.turn)) {
       tracks.clear();
       effects = [];
     }
-    if (!state.run) return;
+    lastTurn = state.run.turn;
     kit = kitOf(state);
     const source = [["hero", "hero", state.run.player], ...state.run.enemies.map((e) => [e.id, e.kind, e])];
     const liveIds = new Set();
@@ -232,22 +228,11 @@ export function createSplatActors() {
           hurt: -100,
           walk: 0,
           flip: 1,
-          dead: null,
+          dead: id === "hero" && state.mode === "defeat" && !events.length ? t - 1 : null,
+          enemyAttack: null,
+          preparingSince: -Infinity,
         };
         tracks.set(id, a);
-      }
-      if (a.intent && !v.intent && !changed && events.length > 0) {
-        a.attack = t;
-        if (a.intent.kind === "shot")
-          effects.push({
-            kind: "arrow",
-            x: a.x,
-            z: a.z,
-            tx: a.intent.x,
-            tz: a.intent.y,
-            time: t,
-            life: 0.25,
-          });
       }
       if (v.x !== a.x || v.y !== a.z) {
         const start = position(a, t);
@@ -257,9 +242,15 @@ export function createSplatActors() {
         a.z = v.y;
         a.moved = t;
         if (id === "hero") a.attack = -100;
+        else a.enemyAttack = null;
         a.walk++;
       }
-      Object.assign(a, id === "hero" ? wayfarerHeading(v.facing) : direction(v.facing, a.flip), {
+      const aimed = v.intent?.tiles?.[0];
+      const heading =
+        id === "hero"
+          ? wayfarerHeading(v.facing)
+          : enemyHeading(aimed ? { dx: aimed.x - v.x, dy: aimed.y - v.y } : v.facing);
+      Object.assign(a, heading, {
         elite: v.elite,
         hp: v.hp,
         maxHp: v.maxHp,
@@ -270,17 +261,62 @@ export function createSplatActors() {
     // Keep defeated enemies only for their brief collapse.
     for (const [id, a] of tracks) {
       if (!liveIds.has(id) && a.dead === null) {
-        if (events.some((e) => e.type === "kill" && e.targetId === id)) a.dead = t;
-        else tracks.delete(id);
+        if (events.some((e) => e.type === "kill" && e.targetId === id)) {
+          a.dead = t;
+          a.hp = 0;
+          a.intent = null;
+          a.enemyAttack = null;
+        } else tracks.delete(id);
       }
     }
     const stacks = new Map();
+    let responses = 0;
+    let lastEnemyImpact = t;
+    const playerActed = events.some((e) => e.actorId === "hero" || e.type === "skill");
     for (const e of events) {
-      if (e.type === "hit" || e.type === "heal") {
+      if (e.type === "enemyAttack") {
+        const actor = tracks.get(e.actorId);
+        if (actor && actor.dead === null) {
+          const start = t + (playerActed ? 0.1 : 0) + Math.min(responses++, 3) * 0.055;
+          const motion = beginEnemyAttack(e, start);
+          Object.assign(actor, enemyHeading({ dx: e.target.x - e.from.x, dy: e.target.y - e.from.y }));
+          actor.enemyAttack = motion;
+          if (e.kind === "shot") {
+            effects.push({
+              kind: "arrow",
+              x: e.from.x,
+              z: e.from.y,
+              time: motion.releaseAt,
+              life: motion.impactAt - motion.releaseAt + (motion.hit ? 0.04 : 0.22),
+              motion,
+              face: actor.face,
+              flip: actor.flip,
+            });
+          } else if (e.kind === "slam") {
+            e.tiles.forEach((tile, i) =>
+              effects.push({
+                kind: "shale",
+                x: tile.x,
+                z: tile.y,
+                time: start + motion.beat.duration * (slamContact[i] ?? slamContact[0]),
+                life: 0.24,
+              }),
+            );
+          }
+        }
+      } else if (e.type === "intent") {
+        const actor = tracks.get(e.actorId);
+        if (actor) {
+          actor.preparingSince = t;
+          actor.enemyAttack = null;
+        }
+      } else if (e.type === "hit" || e.type === "heal") {
         const a = tracks.get(e.actorId),
           target = tracks.get(e.targetId);
-        if (a) a.attack = t;
-        if (target) target.hurt = t;
+        if (a?.id === "hero") a.attack = t;
+        const contact = e.targetId === "hero" && a?.enemyAttack ? a.enemyAttack.impactAt : t;
+        if (e.targetId === "hero") lastEnemyImpact = Math.max(lastEnemyImpact, contact);
+        if (target) target.hurt = contact;
         const heal = e.type === "heal",
           key = e.x + "," + e.y,
           stack = stacks.get(key) || 0;
@@ -293,7 +329,7 @@ export function createSplatActors() {
           kind: "number",
           x: e.x,
           z: e.y,
-          time: t,
+          time: contact,
           life: 0.79,
           text: (heal ? "+" : "") + e.amount,
           color,
@@ -307,7 +343,7 @@ export function createSplatActors() {
             kind: "impact",
             x: e.x,
             z: e.y,
-            time: t,
+            time: contact,
             life: 0.25,
             color,
           });
@@ -329,9 +365,11 @@ export function createSplatActors() {
           });
       } else if (e.type === "defeat") {
         const hero = tracks.get("hero");
-        if (hero) hero.dead = t;
+        if (hero) hero.dead = lastEnemyImpact;
       }
     }
+    const fallStart = tracks.get("hero")?.dead;
+    return state.mode === "defeat" && fallStart != null ? Math.max(0, fallStart + 0.39 - t) : 0;
   }
   function draw(brush, state, view, t) {
     effects = effects.filter((e) => t - e.time < e.life);
@@ -346,28 +384,25 @@ export function createSplatActors() {
       const hero = id === "hero";
       const duration = hero ? { sword: 0.31, axe: 0.38, hammer: 0.45 }[kit.weapon] || 0.34 : 0.32;
       const walk = clamp((t - a.moved) / 0.21),
-        attack = clamp((t - a.attack) / duration),
-        swing = Math.sin(attack * Math.PI);
+        attack = clamp((t - a.attack) / duration);
       const stepping = walk > 0 && walk < 1;
-      let pose = "idle";
+      const movingPose = stepping ? (a.walk % 2 === 0 ? "left" : "right") : "idle";
+      const enemy = hero ? null : enemyFrame(a.enemyAttack, a.intent, a.preparingSince, t, movingPose);
+      let pose = enemy?.pose ?? "idle";
       if (hero) {
         if (attack < 0.23) pose = "lift";
         else if (attack < 0.61) pose = "strike";
         else if (attack < 1) pose = "recover";
-        else if (t - a.hurt < 0.18) pose = "stagger";
+        else if (t >= a.hurt && t - a.hurt < 0.18) pose = "stagger";
         else if (stepping) {
           const foot = a.walk % 2 === 0 ? "Left" : "Right";
           pose = (walk > 0.22 && walk < 0.68 ? "stride" : "pass") + foot;
         }
-      } else if (swing > 0.4) pose = "strike";
-      else if (a.intent) pose = "lift";
-      else if (stepping) pose = a.walk % 2 === 0 ? "left" : "right";
+      }
       const kitHere = a.kind === "hero" ? kit : emptyGear,
         boss = a.kind === "warden";
-      const hit = clamp(1 - (t - a.hurt) / 0.13),
+      const hit = t < a.hurt ? 0 : clamp(1 - (t - a.hurt) / 0.13),
         dy = (stepping ? 0.034 * Math.sin(walk * Math.PI) : 0) - fall * 0.035;
-      const facing = a.face === "back" ? -1 : 1;
-      const reach = swing * (boss ? 0.075 : 0.1) * a.flip;
       const stride =
         hero && attack < 1
           ? attack < 0.23
@@ -375,8 +410,9 @@ export function createSplatActors() {
             : 0.16 * Math.sin(((attack - 0.23) / 0.77) * Math.PI)
           : 0;
       const len = Math.hypot(a.dx, a.dz) || 1;
-      const ax = hero ? x + (stride * a.dx) / len : x + reach * 0.71 + facing * swing * 0.018;
-      const az = hero ? z + (stride * a.dz) / len : z - reach * 0.71 + facing * swing * 0.018;
+      const advance = hero ? stride : enemy.travel;
+      const ax = x + (advance * a.dx) / len,
+        az = z + (advance * a.dz) / len;
       brush.splat(x, 0.027, z, boss ? 0.68 : 0.34, 0.018, boss ? 0.45 : 0.25, palette.ink, {
         layer: 1.84,
         opacity: 0.57,
@@ -391,7 +427,20 @@ export function createSplatActors() {
       }
       if (boss) {
         const tail = position(a, t - 0.095);
-        drawChains(brush, ax, az, a.flip, pose, t, swing, 1 - fall, { x: tail.x - x, z: tail.z - z });
+        const action = a.intent ?? a.enemyAttack;
+        drawWardenChains(brush, {
+          x: ax,
+          z: az,
+          face: a.face,
+          flip: a.flip,
+          pose,
+          time: t,
+          progress: enemy.progress,
+          opacity: 1 - fall,
+          trailing: { x: tail.x - x, z: tail.z - z },
+          target: a.intent?.tiles?.[0] ?? a.enemyAttack?.target,
+          tiles: action?.tiles,
+        });
       }
       body(
         brush,
@@ -412,27 +461,12 @@ export function createSplatActors() {
       if (id !== "hero" && a.hp > 0 && (boss || a.hp < a.maxHp) && !fall) bar(brush, a, ax, az);
     }
     for (const fx of effects) {
-      if (!view.known.has(fx.x + "," + fx.z) || !view.contains(fx.x, fx.z, 3)) continue;
+      if (t < fx.time || !view.known.has(fx.x + "," + fx.z) || !view.contains(fx.x, fx.z, 3)) continue;
       if (fx.kind === "number") damage(brush, fx, t);
       else if (fx.kind === "impact") hitFx(brush, fx, t);
-      else if (fx.kind === "arrow") {
-        const p = clamp((t - fx.time) / fx.life),
-          end = Math.min(1, p * 1.3),
-          start = Math.max(0, end - 0.15);
-        const dx = fx.tx - fx.x,
-          dz = fx.tz - fx.z;
-        brush.stroke(
-          fx.x + dx * start,
-          1.0,
-          fx.z + dz * start,
-          fx.x + dx * end,
-          0.94,
-          fx.z + dz * end,
-          0.024,
-          palette.bone,
-          { soft: 0.08 },
-        );
-      } else if (fx.kind === "echo") {
+      else if (fx.kind === "arrow") arrowFx(brush, fx, t);
+      else if (fx.kind === "shale") shaleFx(brush, fx, t);
+      else if (fx.kind === "echo") {
         const p = clamp((t - fx.time) / fx.life),
           fade = Math.sin(Math.PI * p);
         if (p <= 0) continue;

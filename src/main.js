@@ -61,6 +61,7 @@ let tier = state.run?.tier || state.unlockedTier,
   selected = null,
   previewHeading = 1,
   walkTimer = 0,
+  resultTimer = 0,
   toastTimer = 0,
   lastLoot = null;
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -146,7 +147,7 @@ function sync(events = []) {
   $("#camp").hidden = !!underground;
   $("#field").hidden = !underground;
   if (underground) ensureScene();
-  scene?.update(state, events);
+  const defeatDelay = scene?.update(state, events);
   if (!underground) $("#camp").innerHTML = campView(state, tier);
   else {
     const obj = questLabels(state);
@@ -175,7 +176,10 @@ function sync(events = []) {
     $("#turn-notice").classList.add("visible");
   }
   if (state.mode === "victory" || state.mode === "defeat") modal = "result";
-  if (modal) drawDialog();
+  clearTimeout(resultTimer);
+  if (defeatDelay > 0 && modal === "result")
+    resultTimer = setTimeout(drawDialog, defeatDelay * 1000);
+  else if (modal) drawDialog();
 }
 function drawHud() {
   $("#hud").innerHTML = hudView(state, storageOk, aiming);
@@ -325,7 +329,12 @@ function updateHover() {
         foe.hp +
         "/" +
         foe.maxHp +
-        " HP";
+        " HP" +
+        (foe.intent?.kind === "shot"
+          ? " · Bow drawn"
+          : foe.intent?.kind === "slam"
+            ? " · Chain raised"
+            : "");
     else if (device)
       hint =
         { winch: "Chain winch", lift: "Lower lift", chest: "Supply cache" }[
@@ -416,6 +425,7 @@ function tileClick(x, y) {
   step();
 }
 function openDialog(name) {
+  if (modal === "result") return;
   stopWalk();
   aiming = false;
   modal = name;

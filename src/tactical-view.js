@@ -67,7 +67,11 @@ export function createTacticalView(container, { onTileClick, onTileHover }) {
     for (const enemy of run.enemies) {
       for (const marked of enemy.intent?.tiles || []) {
         if (known.has(marked.x + "," + marked.y))
-          tile(marked.x, marked.y, "#9e4b3c");
+          tile(
+            marked.x,
+            marked.y,
+            enemy.intent.kind === "slam" ? "#ab663f" : "#9e4b3c",
+          );
       }
     }
     for (const p of skill.map(coords)) tile(p.x, p.y, "#897247");
@@ -91,7 +95,7 @@ export function createTacticalView(container, { onTileClick, onTileHover }) {
         label(
           e.x,
           e.y,
-          e.kind === "warden" ? "W" : e.kind === "archer" ? "A" : "D",
+          e.kind === "warden" ? "W" : e.kind === "archer" ? "A" : "M",
           "#e39578",
         );
     label(run.player.x, run.player.y, "ᛏ", "#e9e4c8");
