@@ -64,13 +64,15 @@ void main(){
   float radius=dot(gaussian,gaussian);
   if(radius>=1.) discard;
   float density=(exp(-4.2*radius)-.0149956)/.9850044;
-  float alpha=(1.-exp(-mix(74.,3.6,softness)*density))*ink.a;
+  float spread=softness<0. ? -softness-1. : softness;
+  float alpha=(1.-exp(-mix(74.,3.6,spread)*density))*ink.a;
   // Stipple the translucent fringes on the native pixel grid. Opaque marks
   // keep their authored color and soft light still blends into the floor.
   ivec2 cell=ivec2(gl_FragCoord.xy)&3;
   const float grain[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
   float rank=(grain[cell.x+4*cell.y]+.5)/16.;
-  alpha=mix(alpha,floor(alpha*8.+rank)/8.,.64);
+  // Diffuse lamplight blends over the already stippled surface below it.
+  if(softness>=0.) alpha=mix(alpha,floor(alpha*8.+rank)/8.,.64);
   pixel=vec4(ink.rgb*alpha,alpha);
 }`;
 
@@ -168,7 +170,8 @@ export function createSplatBrush(gl, camera) {
     data[i + 6] = ((n >> 8) & 255) / 255;
     data[i + 7] = (n & 255) / 255;
     data[i + 8] = options.opacity ?? 1;
-    data[i + 9] = options.soft ?? 0.28;
+    const soft = options.soft ?? 0.28;
+    data[i + 9] = options.diffuse ? -1 - soft : soft;
     depths[count] =
       (options.layer ?? 2) * 1024 +
       (x + z) * forward +

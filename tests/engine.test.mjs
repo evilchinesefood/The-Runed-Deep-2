@@ -267,7 +267,17 @@ test("aiming and equipment previews spend no turns; a marked archer shot can be 
     p = run.player;
   const archer = run.enemies.find((e) => e.kind === "archer");
   assert.ok(archer);
-  Object.assign(archer, { x: p.x + 2, y: p.y, alert: true });
+  const [dx, dy] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ].find(
+    ([x, y]) =>
+      run.tiles[p.y + 2 * y]?.[p.x + 2 * x] === "." &&
+      skillTiles(state, p.x + 2 * x, p.y + 2 * y).length,
+  );
+  Object.assign(archer, { x: p.x + 2 * dx, y: p.y + 2 * dy, alert: true });
   run.enemies = [archer];
   const hp = p.hp;
   assert.ok(skillTiles(state, archer.x, archer.y).length);
@@ -278,7 +288,7 @@ test("aiming and equipment previews spend no turns; a marked archer shot can be 
   assert.ok(nock.some((e) => e.type === "intent"));
   assert.ok(!nock.some((e) => e.type === "enemyAttack"));
   assert.equal(p.hp, hp);
-  const dodge = act(state, { type: "move", dx: 0, dy: 1 });
+  const dodge = act(state, { type: "move", dx: -dy, dy: dx });
   const shot = dodge.find((e) => e.type === "enemyAttack");
   assert.equal(shot.kind, "shot");
   assert.equal(shot.hit, false);

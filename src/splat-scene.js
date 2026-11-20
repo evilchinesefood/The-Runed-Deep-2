@@ -257,13 +257,13 @@ export function createScene(
     const y = ((e.clientY - rect.top) * camera.height) / rect.height;
     let best = null,
       front = -Infinity;
-    function hit(obj, wx, wz, width, height) {
+    function hit(obj, wx, wz, width, height, taper = false, bottom = -0.09) {
       const base = camera.screen(wx, 0, wz),
         side = (x - base.x) / camera.scale,
         up = (base.y - y) / camera.scale;
-      if (up < -0.09 || up > height || Math.abs(side) > width * 0.5) return;
+      if (up < bottom || up > height || Math.abs(side) > width * 0.5) return;
       // Taper the upper hit area to the head; keep the adjacent floor clickable.
-      if (up > height * 0.8 && Math.abs(side) > width * 0.32) return;
+      if (taper && up > height * 0.8 && Math.abs(side) > width * 0.32) return;
       const depth = wx + wz;
       if (depth > front) {
         best = obj;
@@ -272,14 +272,20 @@ export function createScene(
     }
     for (const en of state.run.enemies) {
       if (en.hp <= 0 || !view.known.has(en.x + "," + en.y)) continue;
-      hit(en, en.x, en.y, ...enemyBounds[en.kind]);
+      hit(en, en.x, en.y, ...enemyBounds[en.kind], true);
     }
     if (best) return { x: best.x, y: best.y };
     for (const d of state.run.devices) {
       if (!view.known.has(d.x + "," + d.y)) continue;
       const lift = mine.liftPick;
-      if (d.kind === "lift" && lift)
+      if (d.kind === "lift" && lift && view.known.has(lift.x + "," + lift.z))
         hit(d, lift.x, lift.z, lift.width, Math.min(2.9, lift.height));
+      if (d.kind === "winch") {
+        hit(d, d.x, d.y, 1.12, 0.88);
+        const lamp = mine.lanterns.find((f) => f.id === d.id);
+        if (lamp) hit(d, lamp.x, lamp.z, 0.35, 1.17, false, 0.55);
+        continue;
+      }
       hit(
         d,
         d.x,

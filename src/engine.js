@@ -353,6 +353,34 @@ function grantDrop(state, source, loc, events) {
   return gear;
 }
 
+function carveChamber(map, room, profile, turn) {
+  const { x, y, w, h, cx, cy } = room;
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      // Orient the working face independently of the tunnel that reaches it.
+      const a = turn & 1 ? j : i,
+        b = turn & 1 ? i : j;
+      const wide = turn & 1 ? h : w,
+        deep = turn & 1 ? w : h;
+      const u = turn & 2 ? wide - 1 - a : a;
+      const v = turn & 2 ? deep - 1 - b : b;
+      const side = Math.min(u, wide - 1 - u);
+      const corner = side + Math.min(v, deep - 1 - v);
+      let rock = false;
+      if (profile === 0) rock = corner < (wide >= 6 ? 2 : 1); // faceted ore pocket
+      if (profile === 1)
+        rock = u < Math.ceil(wide / 3) && v < Math.ceil(deep / 2); // dogleg
+      if (profile === 2)
+        rock = v < Math.ceil(deep / 2) && side < Math.floor(wide / 3); // T gallery
+      if (profile === 3) rock = u + v < 3 || wide - 1 - u + (deep - 1 - v) < 2; // diagonal stope
+      // A square loading floor is the fifth profile. Keep each central work area
+      // big enough for a pair of miners, the supply cache or the Warden's spawn.
+      if (!rock || (Math.abs(x + i - cx) <= 1 && Math.abs(y + j - cy) <= 1))
+        map[y + j][x + i] = ".";
+    }
+  }
+}
+
 function carveMine(run) {
   const cellWidth = 11,
     cellHeight = 10,
@@ -376,18 +404,8 @@ function carveMine(run) {
         cy: y + Math.floor(h / 2),
       };
       run.rooms.push(room);
-      const cutCorner = integer(run, 0, 2);
-      for (let yy = y; yy < y + h; yy++) {
-        for (let xx = x; xx < x + w; xx++) {
-          if (
-            cutCorner &&
-            (xx === x || xx === x + w - 1) &&
-            (yy === y || yy === y + h - 1)
-          )
-            continue;
-          map[yy][xx] = ".";
-        }
-      }
+      const profile = (run.seed + col + row * columns) % 5;
+      carveChamber(map, room, profile, integer(run, 0, 3));
     }
   }
   const edges = [];

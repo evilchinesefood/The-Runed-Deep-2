@@ -8,6 +8,8 @@ Double-click **Play Rune Deep.command**. It serves the built game on this Mac an
 
 Click **Enter the mine**, press **F** beside the supply cache, then click the recovered axe to compare it with your sword. Equip it to gain Rune Cleave. Find both chain winches, raise the lower lift, and defeat the Chain Warden.
 
+Each expedition passes through a timber store, flooded sump, ore face, loading bay, and collapsed shoring. Look for amber lanterns beside the winding drums. Engaging a winch opens its lantern shutter, seats the brake, and lights its matching lamp on the lift. Two bright lamps mean the cage is ready to raise.
+
 At close range, the Oathless Miner lifts its pick and chops in the same turn. A Hollow Archer holds its bow at full draw over a marked tile. The Chain Warden raises a weighted chain and marks a band across the floor. You have one action to move clear before a drawn bow or raised chain releases.
 
 | Input                 | Action                                                               |
