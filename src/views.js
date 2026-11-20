@@ -56,7 +56,12 @@ function stat(label, value) {
   );
 }
 const diamond = '<span class="small-diamond" aria-hidden="true"></span>';
-export function campView(state, tier) {
+export function campView(tier) {
+  return `<h1 class="camp-name">Ironvein Camp</h1>
+    <button class="camp-place smithy" data-cmd="forge"><span class="camp-plaque"><strong>Camp forge</strong><small>Tune equipment</small></span></button>
+    <button class="camp-place portal" data-cmd="enter"><span class="camp-plaque"><strong>Enter the mine</strong><small>The Broken Lift · Tier <span data-camp-tier>${roman[tier]}</span></small></span></button>`;
+}
+function campTiers(state, tier) {
   const buttons = roman
     .slice(1)
     .map((r, i) => {
@@ -85,14 +90,12 @@ export function campView(state, tier) {
     })
     .join("");
   return (
-    '<div class="camp-copy"><div class="eyebrow gold">' +
-    diamond +
-    ' Ironvein Mine <span class="eyeline"></span></div><h1>The Broken<br>Lift</h1><p class="story">Something beneath the mountain pulls the chains. Restart the old lift and face what rises with it.</p><div class="tier-label">Expedition tier</div><div class="tiers">' +
+    '<div class="camp-tiers" role="group" aria-label="Expedition tier"><span class="tier-label">Expedition tier</span><div class="tiers">' +
     buttons +
-    '</div><button class="primary enter" data-cmd="enter">Enter the mine <span aria-hidden="true">⟶</span></button></div>'
+    "</div></div>"
   );
 }
-export function hudView(state, storageOk, aiming) {
+export function hudView(state, storageOk, aiming, tier = state.unlockedTier) {
   const s = getStats(state),
     run = state.run,
     playing = state.mode === "run" && run,
@@ -170,9 +173,9 @@ export function hudView(state, storageOk, aiming) {
     ? '<div class="turn"><span class="small-diamond"></span> Turn ' +
       run.turn +
       ' <button data-cmd="journal" title="Field journal (J)" aria-label="Open field journal">☰</button></div>'
-    : '<button class="forge-shortcut" data-cmd="inventory">' +
-      icon("rune") +
-      '<span>Camp forge</span><span aria-hidden="true">›</span></button>';
+    : state.mode === "camp"
+      ? campTiers(state, tier)
+      : "";
   return (
     left +
     middle +
@@ -324,8 +327,8 @@ export function inventoryView(state, selected) {
   }
   return (
     '<div class="eyebrow gold">' +
-    (camp ? "Camp forge" : "Field pack") +
-    '</div><h2>Equipment</h2><div class="sheet-stats">' +
+    (camp ? "Equipment</div><h2>Camp forge" : "Field pack</div><h2>Equipment") +
+    '</h2><div class="sheet-stats">' +
     stat("Attack", stats.attack) +
     stat("Armor", stats.armor) +
     stat("Max HP", stats.maxHp) +

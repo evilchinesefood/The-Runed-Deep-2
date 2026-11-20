@@ -28,6 +28,7 @@ import {
 import { drawMap } from "./map.js";
 import { drawFitting, drawHeroBust } from "./hero-fitting.js";
 import { createSound } from "./sound.js";
+import { createCampScene } from "./splat-camp.js";
 import { createScene } from "./splat-scene.js";
 
 const $ = (s) => document.querySelector(s);
@@ -54,6 +55,7 @@ state ||= newGame();
 const sound = createSound(soundEnabled);
 let tier = state.run?.tier || state.unlockedTier,
   scene = null,
+  campScene = null,
   sceneFault = "",
   aiming = false,
   hover = null,
@@ -148,8 +150,13 @@ function sync(events = []) {
   $("#field").hidden = !underground;
   if (underground) ensureScene();
   const defeatDelay = scene?.update(state, events);
-  if (!underground) $("#camp").innerHTML = campView(state, tier);
-  else {
+  if (!underground) {
+    if (!campScene) {
+      $("#camp").innerHTML = campView(tier);
+      campScene = createCampScene($("#camp-art"), $("#camp"));
+    }
+    $("[data-camp-tier]").textContent = roman[tier];
+  } else {
     const obj = questLabels(state);
     $("#quest-location").textContent =
       "The Broken Lift  /  Tier " + roman[state.run.tier];
@@ -161,6 +168,7 @@ function sync(events = []) {
     fieldFeed();
     updateHover();
   }
+  campScene?.update(state, Boolean(modal));
   drawHud();
   $("#audio-btn").innerHTML =
     '<span class="sound-bars ' +
@@ -182,7 +190,12 @@ function sync(events = []) {
   else if (modal) drawDialog();
 }
 function drawHud() {
-  $("#hud").innerHTML = hudView(state, storageOk, aiming);
+  const focusedTier =
+    document.activeElement?.matches('[data-cmd="tier"]') &&
+    document.activeElement.dataset.id;
+  $("#hud").innerHTML = hudView(state, storageOk, aiming, tier);
+  if (focusedTier)
+    $('#hud [data-id="' + focusedTier + '"]')?.focus({ preventScroll: true });
   drawHeroBust($("#hud .vital-emblem canvas"), state);
 }
 function fieldFeed() {
@@ -429,6 +442,7 @@ function openDialog(name) {
   stopWalk();
   aiming = false;
   modal = name;
+  campScene?.setPaused(true);
   scene?.preview([], []);
   drawDialog();
 }
@@ -438,6 +452,7 @@ function closeDialog() {
   $("#dialog-layer dialog")?.close();
   $("#dialog-layer").innerHTML = "";
   if (state.mode === "run") updateHover();
+  campScene?.setPaused(false);
   drawHud();
 }
 function drawDialog() {
@@ -454,6 +469,7 @@ function drawDialog() {
     });
   }
   const focused = document.activeElement?.dataset;
+  const runeFocused = document.activeElement?.id === "rune-select";
   let html;
   if (modal === "inventory") html = inventoryView(state, selected);
   else if (modal === "journal") html = journalView(state);
@@ -491,6 +507,8 @@ function drawDialog() {
       : '<button class="dialog-x" data-cmd="close" aria-label="Close dialog">×</button>') +
     html;
   if (!dialog.open) dialog.showModal();
+  else if (runeFocused)
+    dialog.querySelector("#rune-select")?.focus({ preventScroll: true });
   else if (focused?.cmd) {
     const buttons = [...dialog.querySelectorAll("[data-cmd]")];
     buttons
@@ -532,6 +550,11 @@ function handleCommand(name, id) {
       localStorage.setItem(SAVE + ".audio", soundEnabled ? "on" : "off");
     } catch {}
     sync();
+    return;
+  }
+  if (name === "forge" && state.mode === "camp") {
+    selected = state.equipped.weapon;
+    openDialog("inventory");
     return;
   }
   if (name === "return") {

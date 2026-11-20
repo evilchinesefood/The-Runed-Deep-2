@@ -6,7 +6,7 @@ A desktop browser dungeon crawler with a fixed isometric 3D camera and eight-dir
 
 Double-click **Play Rune Deep.command**. It serves the built game on this Mac and opens http://127.0.0.1:4319/. Leave its terminal window open while playing. Using the same browser profile and address restores your gear, progression, and exact turn.
 
-Click **Enter the mine**, press **F** beside the supply cache, then click the recovered axe to compare it with your sword. Equip it to gain Rune Cleave. Find both chain winches, raise the lower lift, and defeat the Chain Warden.
+At Ironvein Camp, click the anvil or hearth to open the forge with your equipped weapon selected. Choose an unlocked expedition tier in the lower right, then click the timber entrance or **Enter the mine** to descend. Press **F** beside the supply cache, then click the recovered axe to compare it with your sword. Equip it to gain Rune Cleave. Find both chain winches, raise the lower lift, and defeat the Chain Warden.
 
 Each expedition passes through a timber store, flooded sump, ore face, loading bay, and collapsed shoring. Look for amber lanterns beside the winding drums. Engaging a winch opens its lantern shutter, seats the brake, and lights its matching lamp on the lift. Two bright lamps mean the cage is ready to raise.
 
@@ -43,4 +43,4 @@ All assets ship with the static build. Save data is stored in the player's local
 
 The isometric mine is painted with authored Gaussian splats. `src/splat-brush.js` projects colored ellipsoids, sorts them by depth and composites them onto a small WebGL 2 canvas. The browser enlarges those pixels with nearest-neighbor sampling. `src/splat-mine.js` builds the cavern and machinery from seeded arrangements of these marks. The Wayfarer’s directional poses live in `src/splat-hero-art.js`. Combat and the equipment preview use the same drawings. `src/item-art.js` supplies the equipment icons and the matching splats for newly found loot.
 
-The camp panorama and inventory symbols use matching pixel artwork. The tactical map is available when WebGL is disabled. Cinzel and Barlow are bundled locally under the SIL Open Font License.
+Ironvein Camp uses the same splat brush, mine materials, and equipped Wayfarer. The forge and timber entrance have clickable silhouettes and keyboard-focusable signs. With WebGL disabled, the camp draws a still of the same clearing. The tactical map is available when WebGL is disabled. Cinzel and Barlow are bundled locally under the SIL Open Font License.

@@ -135,7 +135,7 @@ function boxFaces(brush, x, y, z, w, d, h, top, front, side) {
   brushFace([c, b, p(1, -1, 0), p(1, 1, 0)], side, put, {}, 0.032);
   brushFace([a, b, c, e], top, put, {}, 0.032);
 }
-function painted(draw) {
+export function painted(draw) {
   const marks = [];
   draw({ splat: (...mark) => marks.push(mark) });
   return marks;
@@ -651,13 +651,15 @@ function wallHeight(wall, target) {
   return clamp(clearance / Math.max(0.2, wall.h * 1.12) + Math.max(0, across - 0.68) * 0.8, 0.12, 1);
 }
 
+export const minePaint = { P, beam, timber, boxFaces, feet, mix, brushFace };
+
 export function createSplatMine(run) {
   const rng = mineRandom(run.seed + "|painted-mine");
   const plan = planMineRooms(run);
   const { rooms, well, bay, site } = plan;
   const lampSites = rooms.flatMap((room) => (room.lamp ? [room.lamp] : []));
   const lanterns = planLanterns(run, well, rng, mix);
-  const tools = { P, beam, timber, boxFaces, feet, mix, brushFace };
+  const tools = minePaint;
   const buckets = new Map(),
     walls = [];
   function put(ownerX, ownerZ, ...mark) {

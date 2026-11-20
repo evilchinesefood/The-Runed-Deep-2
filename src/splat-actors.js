@@ -93,6 +93,11 @@ function body(brush, kind, face, flip, pose, kit, elite, x, z, dy, opacity, tone
     }
   }
 }
+export function drawCampWayfarer(brush, kit, x, z) {
+  brush.splat(x + 0.04, 0.024, z + 0.015, 0.37, 0.017, 0.24, palette.ink, { layer: 1.82, soft: 0.48, opacity: 0.57 });
+  body(brush, "hero", "quarter", 1, "idle", kit, false, x, z, 0, 1, 0, 0);
+}
+
 function bar(brush, track, x, z) {
   const w = track.kind === "warden" ? 0.47 : 0.27;
   const dy = track.kind === "warden" ? 2.55 : track.kind === "archer" ? 1.78 : 1.42;

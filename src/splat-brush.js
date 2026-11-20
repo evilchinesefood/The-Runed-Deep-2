@@ -96,7 +96,7 @@ function programFor(gl) {
   return program;
 }
 
-export function createSplatBrush(gl, camera) {
+function webglSurface(gl) {
   const program = programFor(gl);
   const viewport = gl.getUniformLocation(program, "viewport");
   const vao = gl.createVertexArray(),
@@ -112,6 +112,36 @@ export function createSplatBrush(gl, camera) {
     gl.vertexAttribPointer(slot, size, gl.FLOAT, false, stride * 4, offset * 4);
     gl.vertexAttribDivisor(slot, 1);
   }
+  return {
+    paint(camera, data, count) {
+      gl.viewport(0, 0, camera.width, camera.height);
+      gl.clearColor(0.043, 0.063, 0.098, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (!count) return;
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      gl.uniform2f(viewport, camera.width, camera.height);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    },
+    dispose() {
+      gl.deleteBuffer(buffer);
+      gl.deleteVertexArray(vao);
+      gl.deleteProgram(program);
+    },
+  };
+}
+
+export function createSplatBrush(gl, camera) {
+  return createProjectedBrush(camera, webglSurface(gl));
+}
+
+// The camp can also paint a still frame on a 2D canvas. Both surfaces receive
+// the same depth-sorted colours and ellipses, including the equipped Wayfarer.
+export function createProjectedBrush(camera, surface) {
   let capacity = 8192,
     count = 0;
   let data = new Float32Array(capacity * stride),
@@ -257,10 +287,6 @@ export function createSplatBrush(gl, camera) {
     }
   }
   function flush() {
-    gl.viewport(0, 0, camera.width, camera.height);
-    gl.clearColor(0.043, 0.063, 0.098, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    if (!count) return;
     order.length = count;
     order.sort((a, b) => depths[a] - depths[b]);
     let out = 0;
@@ -268,27 +294,18 @@ export function createSplatBrush(gl, camera) {
       const from = id * stride;
       for (let k = 0; k < stride; k++) sorted[out++] = data[from + k];
     }
-    gl.useProgram(program);
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, sorted.subarray(0, out), gl.DYNAMIC_DRAW);
-    gl.uniform2f(viewport, camera.width, camera.height);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    surface.paint(camera, sorted.subarray(0, out), count, stride);
   }
   return {
     splat,
     stamp,
     stroke,
+    flush,
     begin() {
       count = 0;
     },
-    flush,
     dispose() {
-      gl.deleteBuffer(buffer);
-      gl.deleteVertexArray(vao);
-      gl.deleteProgram(program);
+      surface.dispose?.();
     },
   };
 }
