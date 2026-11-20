@@ -1,10 +1,10 @@
-# Rune Deep 2
+# The Runed Deep 2
 
 A desktop browser dungeon crawler with a fixed isometric 3D camera and eight-direction, turn-based combat. The first playable expedition is **The Broken Lift**, set in Ironvein Mine.
 
 ## Play on this Mac
 
-Double-click **Play Rune Deep 2.command**. It serves the built game on this Mac and opens http://127.0.0.1:4319/. Leave its terminal window open while playing. Using the same browser profile and address restores your gear, progression, and exact turn.
+Double-click **Play The Runed Deep 2.command**. It serves the built game on this Mac and opens http://127.0.0.1:4319/. Leave its terminal window open while playing. Using the same browser profile and address restores your gear, progression, and exact turn.
 
 At Ironvein Camp, click the anvil or hearth to open the forge with your equipped weapon selected. Choose an unlocked expedition tier in the lower right, then click the timber entrance or **Enter the mine** to descend. Press **F** beside the supply cache, then click the recovered axe to compare it with your sword. Equip it to gain Rune Cleave. Find both chain winches, raise the lower lift, and defeat the Chain Warden.
 
