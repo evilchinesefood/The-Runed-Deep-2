@@ -28,7 +28,7 @@ function openGame() {
 try {
   await stat(index);
 } catch {
-  console.error("Build Rune Deep first with npm run build.");
+  console.error("Build Rune Deep 2 first with npm run build.");
   process.exit(1);
 }
 const server = createServer(async (req, res) => {
@@ -68,19 +68,19 @@ server.on("error", async (e) => {
       if (
         page.ok &&
         (await page.text()).includes(
-          "<title>Rune Deep · The Broken Lift</title>",
+          "<title>Rune Deep 2 · The Broken Lift</title>",
         )
       ) {
-        console.log("Rune Deep is running at " + origin);
+        console.log("Rune Deep 2 is running at " + origin);
         openGame();
         return;
       }
     } catch {}
   }
-  console.error("Could not serve Rune Deep at " + origin + ". " + e.message);
+  console.error("Could not serve Rune Deep 2 at " + origin + ". " + e.message);
   process.exitCode = 1;
 });
 server.listen(port, "127.0.0.1", () => {
-  console.log("Play Rune Deep at " + origin + "  (Ctrl-C to stop)");
+  console.log("Play Rune Deep 2 at " + origin + "  (Ctrl-C to stop)");
   openGame();
 });
