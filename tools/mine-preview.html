@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mine preview · The Runed Deep 2</title>
+    <link rel="icon" href="data:," />
+    <style>
+      @font-face { font-family: Barlow; src: url("../node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2"); }
+      :root { color-scheme: dark; font: 17px Barlow, sans-serif; background: #141b1b; color: #e8dec7; }
+      body { max-width: 1200px; margin: 0 auto; padding: 14px; }
+      form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 14px; }
+      label { display: grid; gap: 5px; }
+      input, select, button { font: inherit; background: #273030; color: inherit; border: 1px solid #65675b; padding: 6px 10px; border-radius: 4px; }
+      input { width: 8em; }
+      canvas { display: block; width: auto; max-width: 100%; max-height: 82vh; margin: 0 auto; }
+    </style>
+  </head>
+  <body>
+    <form>
+      <label>Expedition seed <input id="seed" type="number" min="0" max="4294967295" step="1" required /></label>
+      <label>Floor <select id="floor"></select></label>
+      <button type="submit">View floor</button>
+      <button id="roll" type="button">Roll new expedition</button>
+    </form>
+    <canvas id="map" aria-label="Complete generated mine floor"></canvas>
+    <script type="module">
+      import { createGame, useCurrentStairs } from "../src/descent/game.js";
+      import { getMineTheme } from "../src/descent/mine-themes.js";
+      import { drawTerrain } from "../src/descent/terrain.js";
+      import { roomArtRevision } from "../src/descent/room-terrain.js";
+
+      const seed = document.querySelector("#seed");
+      const floor = document.querySelector("#floor");
+      const canvas = document.querySelector("#map");
+      const context = canvas.getContext("2d");
+      const params = new URLSearchParams(location.search);
+      seed.value = String(Number(params.get("seed") ?? 320184) >>> 0);
+      let state, lastRevision;
+
+      function showFloor(requested) {
+        state = createGame(Number(seed.value));
+        state.area = "mine";
+        floor.replaceChildren();
+        let depth = 0;
+        state.descent.styles.forEach((id, i) => {
+          for (let j = 0; j < state.descent.lengths[i]; j++) {
+            depth++;
+            floor.add(new Option(depth + " · " + getMineTheme(id).title, depth));
+          }
+        });
+        const target = Math.max(1, Math.min(depth, Number(requested) || 1));
+        while (state.floor < target) {
+          Object.assign(state.hero, state.mine.exit);
+          useCurrentStairs(state);
+        }
+        floor.value = String(state.floor);
+        canvas.width = state.mine.map[0].length * 32;
+        canvas.height = state.mine.map.length * 32;
+        history.replaceState(null, "", "?seed=" + seed.value + "&floor=" + state.floor);
+        lastRevision = -1;
+      }
+      document.querySelector("form").onsubmit = (event) => {
+        event.preventDefault();
+        showFloor(floor.value);
+      };
+      floor.onchange = () => showFloor(floor.value);
+      document.querySelector("#roll").onclick = () => {
+        seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0]);
+        showFloor(1);
+      };
+      showFloor(params.get("floor"));
+      function paint() {
+        const revision = roomArtRevision();
+        if (revision !== lastRevision) {
+          drawTerrain(context, state.mine.map, "mine", 600, state.mine);
+          lastRevision = revision;
+        }
+        requestAnimationFrame(paint);
+      }
+      paint();
+    </script>
+  </body>
+</html>

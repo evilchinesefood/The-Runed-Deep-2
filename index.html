@@ -2,71 +2,58 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#111516" />
-    <title>The Runed Deep 2 · Ironvein Camp</title>
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#151d1b" />
+    <title>The Runed Deep 2 · First Descent</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <main id="game">
-      <div id="camp-art" aria-hidden="true"></div>
-      <div id="world" aria-label="Isometric mine"></div>
-      <div class="shade" aria-hidden="true"></div>
+    <main class="shell">
       <header class="mast">
-        <div class="wordmark">
-          <span class="brand-rune" aria-hidden="true">ᛟ</span
-          ><span>The Runed Deep 2</span>
-        </div>
-        <nav aria-label="Game tools">
-          <button data-cmd="inventory" title="Equipment and forge (I)">
-            <span class="nav-symbol" aria-hidden="true">◇</span> Equipment
-            <kbd>I</kbd>
-          </button>
-          <button
-            data-cmd="audio"
-            id="audio-btn"
-            aria-label="Mute sound"
-          ></button>
-          <button
-            class="field-menu"
-            data-cmd="menu"
-            aria-label="Expedition menu"
-            title="Expedition menu (Esc)"
-          >
-            ☰
-          </button>
-          <button
-            data-cmd="help"
-            aria-label="Controls and help"
-            title="Controls and help (?)"
-          >
-            ?
-          </button>
-        </nav>
+        <div class="crest" aria-hidden="true">ᛟ</div>
+        <h1>The Runed Deep <small>II</small></h1>
+        <button id="map-toggle" hidden aria-label="Open explored floor map">Map</button>
+        <button id="menu" title="Game menu" aria-label="Game menu">☰</button>
       </header>
-      <section id="camp" aria-label="Ironvein Camp"></section>
-      <section id="field" hidden aria-label="Expedition">
-        <div class="quest">
-          <div class="eyebrow" id="quest-location"></div>
-          <h2 id="objective"></h2>
-          <p id="objective-detail"></p>
+      <section class="world" aria-label="Dungeon view">
+        <canvas
+          id="board"
+          tabindex="0"
+          aria-label="Playable map. Tap a tile to walk or an enemy to attack. Arrow keys also move."
+        ></canvas>
+        <div class="placard">
+          <small id="region"></small>
+          <h2 id="place"></h2>
         </div>
-        <button class="radar" data-cmd="map" title="Open mine map (M)">
-          <canvas
-            id="radar"
-            width="164"
-            height="112"
-            aria-hidden="true"
-          ></canvas
-          ><span>Mine map <kbd>M</kbd></span>
-        </button>
-        <div id="turn-notice" role="status"></div>
-        <div id="field-feed" aria-live="polite"></div>
+        <div class="compass" aria-hidden="true">N<i></i></div>
       </section>
-      <footer id="hud"></footer>
-      <div id="dialog-layer"></div>
-      <div id="toast" role="status" hidden></div>
+      <section class="console" aria-label="Hero controls">
+        <div class="message" role="status" id="message"></div>
+        <div class="vitals">
+          <div class="meter hp"><span>Life</span><b id="hp"></b><i></i></div>
+          <div class="meter mp"><span>Mana</span><b id="mp"></b><i></i></div>
+          <div class="coins">
+            <span aria-hidden="true">◈</span> <b id="gold"></b>
+          </div>
+        </div>
+        <nav class="actions">
+          <button id="pack"><canvas></canvas>Pack</button
+          ><button id="heal"><canvas></canvas>Heal</button
+          ><button id="portal"><canvas></canvas>Portal</button>
+        </nav>
+      </section>
     </main>
-    <script type="module" src="/src/main.js"></script>
+    <dialog id="sheet">
+      <div class="sheet-top">
+        <small id="sheet-tag"></small
+        ><button id="dismiss" aria-label="Close panel">×</button>
+      </div>
+      <h2 id="sheet-title"></h2>
+      <div id="sheet-body"></div>
+    </dialog>
+    <script type="module" src="/src/descent/play.js"></script>
   </body>
 </html>

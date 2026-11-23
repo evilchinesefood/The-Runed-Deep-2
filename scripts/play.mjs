@@ -2,11 +2,34 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { networkInterfaces, homedir } from "node:os";
+import { sharedCampaign } from "./shared-campaign.mjs";
 import { spawn } from "node:child_process";
 
 const root = fileURLToPath(new URL("../dist/", import.meta.url));
 const index = path.join(root, "index.html");
-const port = 4319;
+const paired = process.argv.includes("--phone");
+const port = Number(process.env.RUNED_PORT || (paired ? 4320 : 4319));
+const session = paired
+  ? await sharedCampaign(
+      process.env.RUNED_SAVE_DIR ||
+        path.join(
+          homedir(),
+          "Library",
+          "Application Support",
+          "The Runed Deep 2",
+          "First Descent",
+        ),
+    )
+  : null;
+const privateAddress = Object.values(networkInterfaces())
+  .flat()
+  .find(
+    (entry) =>
+      !entry.internal &&
+      entry.family === "IPv4" &&
+      /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(entry.address),
+  )?.address;
 const origin = "http://127.0.0.1:" + port;
 const mime = {
   ".html": "text/html; charset=utf-8",
@@ -21,9 +44,11 @@ const mime = {
   ".json": "application/json",
 };
 const launchBrowser = process.argv.includes("--open");
+const fragment = session ? "/#pair=" + session.token : "";
+const playURL = session ? origin + "/?phone=1" + fragment.slice(1) : origin;
 function openGame() {
   if (launchBrowser && process.platform === "darwin")
-    spawn("open", [origin], { stdio: "ignore" }).unref();
+    spawn("open", [playURL], { stdio: "ignore" }).unref();
 }
 try {
   await stat(index);
@@ -33,6 +58,27 @@ try {
 }
 const server = createServer(async (req, res) => {
   try {
+    if (req.url === "/session/save" && session) {
+      await session.handle(req, res);
+      return;
+    }
+    if (
+      req.url === "/session/link" &&
+      session &&
+      privateAddress &&
+      req.headers.authorization === "Bearer " + session.token
+    ) {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      res.end(
+        JSON.stringify({
+          link: "http://" + privateAddress + ":" + port + fragment,
+        }),
+      );
+      return;
+    }
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405);
       res.end();
@@ -68,7 +114,7 @@ server.on("error", async (e) => {
       if (
         page.ok &&
         (await page.text()).includes(
-          "<title>The Runed Deep 2 · Ironvein Camp</title>",
+          "<title>The Runed Deep 2 · First Descent</title>",
         )
       ) {
         console.log("The Runed Deep 2 is running at " + origin);
@@ -77,10 +123,14 @@ server.on("error", async (e) => {
       }
     } catch {}
   }
-  console.error("Could not serve The Runed Deep 2 at " + origin + ". " + e.message);
+  console.error(
+    "Could not serve The Runed Deep 2 at " + origin + ". " + e.message,
+  );
   process.exitCode = 1;
 });
-server.listen(port, "127.0.0.1", () => {
+server.listen(port, paired ? "0.0.0.0" : "127.0.0.1", () => {
   console.log("Play The Runed Deep 2 at " + origin + "  (Ctrl-C to stop)");
+  if (paired && privateAddress)
+    console.log("Open the game menu on this Mac for your private phone link.");
   openGame();
 });

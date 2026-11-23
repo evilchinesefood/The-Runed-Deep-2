@@ -1,48 +1,34 @@
 # The Runed Deep 2
 
-A desktop browser dungeon crawler with a fixed isometric 3D camera and eight-direction, turn-based combat. Both **The Broken Lift** and **The Trapped Bell** leave from Ironvein Camp.
+A phone-first, turn-based dungeon crawler. Walk out of the Resting Stag, find a weapon worth equipping, and bring your haul back to the blacksmith. The desktop browser and phone can share a campaign hosted on your Mac.
 
-## Play on this Mac
+## Play on your Mac and phone
 
-Double-click **Play The Runed Deep 2.command**. It serves the built game on this Mac and opens http://127.0.0.1:4319/. Leave its terminal window open while playing. Using the same browser profile and address restores your gear, progression, and exact turn.
+Open [Play The Runed Deep 2.command](Play%20The%20Runed%20Deep%202.command) on the Mac. Scan the pairing code with your phone on the same trusted Wi-Fi. You can reopen the code from **Menu → Pair phone on this Wi-Fi**. Keep the launcher running and play on one device at a time. Reload when switching back to an already-open tab.
 
-At Ironvein Camp, click the anvil or hearth to open the forge with your equipped weapon selected. Choose an expedition and one of its unlocked tiers in the camp footer. Click the timber entrance or **Enter the mine** to descend. Press **F** beside the supply cache, then click the recovered axe to compare it with your sword. Equip it to gain Rune Cleave.
-
-**The Broken Lift.** Work through a timber store, flooded sump, ore face, loading bay, and collapsed shoring. Look for amber lanterns beside the winding drums. Engaging a winch opens its lantern shutter, seats the brake, and lights its matching lamp on the lift. Two bright lamps mean the cage is ready to raise.
-
-**The Trapped Bell.** Trace the toll through the old foundry galleries. Watch the suspended chains and falling dust for the direction of the belfry. Ring the great bell to summon its Keeper. When he raises the clapper, step inside or outside the marked ring before his next turn. The Keeper can drop the **Cracked Clapper**, a legendary socketable hammer whose direct strikes send a shockwave through nearby enemies.
-
-At close range, the Oathless Miner lifts its pick and chops in the same turn. A Hollow Archer holds its bow at full draw over a marked tile. The Chain Warden raises a weighted chain and marks a band across the floor. You have one action to move clear before a drawn bow or raised chain releases.
-
-| Input                 | Action                                                               |
-| --------------------- | -------------------------------------------------------------------- |
-| Click a tile or enemy | Walk or bump-attack. Travel stops for nearby combat and discoveries. |
-| Arrows or WASD        | Step in screen directions. Q, E, Z, C cover the diagonals.           |
-| 1, then click         | Preview and use the equipped weapon skill.                           |
-| F / H / Space         | Interact / drink a healing flask / wait one turn.                    |
-| I / M / J             | Equipment and forge / explored map / field journal.                  |
-| Scroll wheel / Esc    | Zoom / cancel targeting or open the expedition menu.                 |
-
-## Progression
-
-Each trip rolls a new layout. Each expedition has its own Tier I–V ladder. A victory unlocks the next tier on that route. Higher tiers increase health, damage, elite frequency, and loot quality. Level-ups raise your base stats. Gear stays with you after death or retreat. A win earns a boss drop.
-
-Any hero can equip any item. Weapon families grant different active skills. At camp, socket or swap a weapon rune for free, salvage spare gear, and use four salvage to reroll a rolled bonus. Legendary signatures stay on their items. Try combining a frost strike with Stormglass Coil and the Lantern of Echoes.
-
-Select an item in Equipment to try it on and inspect the stat changes. Use the arrows below the Wayfarer to see the outfit from eight directions, then choose **Equip item** to wear it. Loot appears above the cache or enemy that dropped it and goes straight into the pack. The victory screen identifies the boss reward.
-
-Your pack, forge and stats carry across both expeditions.
+The launcher serves port 4320. The Mac stores the shared campaign and private pairing key under `~/Library/Application Support/The Runed Deep 2/First Descent/`. The pairing link grants access to that campaign. Standalone browser play uses the browser’s local storage.
 
 ## Develop
 
-Install dependencies with `npm ci`. Use `npm run dev` for development, `npm test` for the simulation checks, and `npm run build` to produce the static site in `dist/`. The local launcher and development server use the same loopback address so switching between them preserves a browser save. Stop the running server before switching.
+Use Node 22.12 or newer in the Node 22 line (`nvm use` picks the project version). From the repo root:
 
-The simulation in `src/engine.js` owns turns, loot rolls and per-expedition progression. The scene in `src/splat-scene.js` consumes action events for visual timing. Add a future expedition under a new stable ID so its tiers progress independently.
+```sh
+npm ci
+npm run dev
+```
 
-All assets ship with the static build. Save data is stored in the player's local browser. Clearing site data removes its save.
+Open the [local game](http://127.0.0.1:4319/) or the [seeded floor preview](http://127.0.0.1:4319/tools/mine-preview.html). Development uses a browser-local campaign. Run `npm run check` to execute the test suite and build `dist/`. To serve the built game on loopback, run `node scripts/play.mjs`. GitHub runs the same test and build checks for pull requests and pushes to main.
 
-## Artwork
+## Where to continue
 
-The isometric mine is painted with authored Gaussian splats. `src/splat-brush.js` projects colored ellipsoids, sorts them by depth and composites them onto a small WebGL 2 canvas. The browser enlarges those pixels with nearest-neighbor sampling. `src/splat-mine.js` builds the cavern and machinery from seeded arrangements of these marks. The Wayfarer’s directional poses live in `src/splat-hero-art.js`. Combat and the equipment preview use the same drawings. `src/item-art.js` supplies the equipment icons and the matching splats for newly found loot.
+| Work | Start here |
+| --- | --- |
+| Turns, combat, stairs and portals | [Game simulation](src/descent/game.js) |
+| Rooms, routes, traps and landmarks | [Floor generator](src/descent/mine-layout.js) · [Adding a theme](docs/adding-a-mine-theme.md) |
+| Loot, worn artwork and smithing | [Loot and blacksmith guide](docs/loot-progression.md) · [Gear catalog](src/descent/gear-catalog.js) |
+| Phone controls and canvas rendering | [Game entry point](src/descent/play.js) · [Terrain](src/descent/terrain.js) · [Figures](src/descent/figures.js) |
+| Save compatibility and device pairing | [Browser save](src/descent/save.js) · [Host save](scripts/shared-campaign.mjs) · [Tests](tests/) |
 
-Ironvein Camp uses the same splat brush, mine materials, and equipped Wayfarer. The forge and timber entrance have clickable silhouettes and keyboard-focusable signs. With WebGL disabled, the camp draws a still of the same clearing. The tactical map is available when WebGL is disabled. Cinzel and Barlow are bundled locally under the SIL Open Font License.
+The baseline includes Cinder Winch, Drowned Cut, Barrow Breach and Frostbound Cloister, each lasting three to five seeded floors. The explored map remembers your route. Gear changes the hero’s silhouette, and earned loot survives an early death. See the [map studies](public/mine-maps/index.html) and [equipment screenshots](public/gear-studies/index.html).
+
+Continue development on `main`. The tag `baseline/phone-first-v1` marks this starting point. The tag `archive/3d-prototype` preserves the previous splat-based expedition game, including its artwork and tests.
