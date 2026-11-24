@@ -50,7 +50,7 @@ export function retraceRoute(state, x, y) {
 
 const inks = { "#": "#474b41", ".": "#928b72", r: "#a09378", "=": "#b29c76", w: "#48696e", ":": "#f4dfab", "+": "#a97744", "/": "#aa9979", "<": "#bedad3", ">": "#f4bf72" };
 
-export function drawExploredMap(canvas, mine, position, selected) {
+export function drawExploredMap(canvas, mine, position) {
   const cells = [];
   for (const [row, tiles] of Object.entries(mine.survey ?? {})) {
     for (let x = 0; x < tiles.length; x++) {
@@ -60,16 +60,18 @@ export function drawExploredMap(canvas, mine, position, selected) {
   const xs = [position.x, ...cells.map(p => p.x)], ys = [position.y, ...cells.map(p => p.y)];
   const left = Math.min(...xs), top = Math.min(...ys);
   const columns = Math.max(...xs) - left + 1, rows = Math.max(...ys) - top + 1;
-  const w = canvas.width = 760, h = canvas.height = 600;
-  const size = Math.min(36, Math.floor(Math.min((w - 42) / columns, (h - 42) / rows)));
-  const ox = (w - columns * size) / 2 - left * size;
-  const oy = (h - rows * size) / 2 - top * size;
+  // Keep a tile finger-sized even on a fully explored floor. The viewport
+  // scrolls the chart, so discovering distant rooms never shrinks the targets.
+  const size = 24, margin = 12;
+  const w = canvas.width = columns * size + margin * 2;
+  const h = canvas.height = rows * size + margin * 2;
+  const ox = margin - left * size, oy = margin - top * size;
   const c = canvas.getContext("2d");
   c.fillStyle = "#141d1b";
   c.fillRect(0, 0, w, h);
   for (const {x, y, tile} of cells) {
     c.fillStyle = inks[tile];
-    c.fillRect(Math.floor(ox+x*size), Math.floor(oy+y*size), size, size);
+    c.fillRect(Math.floor(ox+x*size), Math.floor(oy+y*size), size - 1, size - 1);
   }
   // Keep known stairs legible even after a whole floor has been surveyed.
   for (const {x, y, tile} of cells.filter(p => p.tile === "<" || p.tile === ">")) {
@@ -83,22 +85,21 @@ export function drawExploredMap(canvas, mine, position, selected) {
     c.beginPath(); c.moveTo(cx,cy-r); c.lineTo(cx+r,cy); c.lineTo(cx,cy+r); c.lineTo(cx-r,cy); c.closePath();
     c.fillStyle = "#f4ad76"; c.fill(); c.lineWidth = 2; c.strokeStyle = "#452f28"; c.stroke();
   }
-  if (selected) {
-    c.strokeStyle = "#fff7bb"; c.lineWidth = 3;
-    c.strokeRect(ox+selected.x*size, oy+selected.y*size, size, size);
-  }
   c.beginPath();
-  c.arc(ox+(position.x+.5)*size, oy+(position.y+.5)*size, Math.max(10,size*.31), 0, Math.PI*2);
+  c.arc(ox+(position.x+.5)*size, oy+(position.y+.5)*size, size*.32, 0, Math.PI*2);
   c.fillStyle = "#79e3e0";
   c.fill();
   c.lineWidth = 3;
   c.strokeStyle = "#153436";
   c.stroke();
-  return (clientX, clientY) => {
-    const rect = canvas.getBoundingClientRect();
-    const scale = Math.min(canvas.clientWidth / w, canvas.clientHeight / h);
-    const px = (clientX - rect.left - (rect.width - w * scale) / 2) / scale;
-    const py = (clientY - rect.top - (rect.height - h * scale) / 2) / scale;
-    return {x: Math.floor((px-ox)/size), y: Math.floor((py-oy)/size)};
+  return {
+    heroX: ox + (position.x + .5) * size,
+    heroY: oy + (position.y + .5) * size,
+    tileAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const px = (clientX - rect.left) * w / rect.width;
+      const py = (clientY - rect.top) * h / rect.height;
+      return {x: Math.floor((px - ox) / size), y: Math.floor((py - oy) / size)};
+    },
   };
 }

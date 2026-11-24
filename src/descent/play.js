@@ -1,6 +1,8 @@
 import "./style.css";
 import qrcode from "qrcode-generator";
 import * as game from "./game.js";
+import { corridorNext, decisionAt, isCorridorTile } from "./corridor-travel.js";
+import { travelSights, travelInterruption } from "./travel-sights.js";
 import { smithPreview, workGear } from "./blacksmith.js";
 import { createTownUI } from "./town-qol-ui.js";
 import { recordTurn } from "./turn-history.js";
@@ -91,6 +93,9 @@ function hud() {
   const town = state.area === "town",
     h = state.hero;
   $("map-toggle").hidden = town && !state.returnTile;
+  const exit = state.mine?.exit;
+  $("run-exit").hidden = town || !exit || state.mine.survey?.[exit.y]?.[exit.x] !== ">";
+  $("run-exit").disabled = !town && game.visibleEnemies(state).length > 0;
   if (town) {
     $("region").textContent = "Midgard · Town";
     $("place").textContent = "The Resting Stag";
@@ -372,11 +377,16 @@ function floorMap() {
   if (blocked || sheet.open || (state.area === "town" && !state.returnTile)) return;
   const inTown = state.area === "town";
   const position = inTown ? state.returnTile : state.hero;
+  let centerMap;
   show(getMineTheme(state.mine.style).title + " · Floor " + state.floor, state.mine.plan ?? "Explored floor", () => {
-    const canvas = add("canvas", "", "survey-map");
+    const viewport = add("div", "", "survey-viewport");
+    const canvas = document.createElement("canvas");
+    viewport.append(canvas);
+    canvas.className = "survey-map";
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "Explored passages and known stairs on floor " + state.floor);
-    const tileAt = drawExploredMap(canvas, state.mine, position);
+    const chart = drawExploredMap(canvas, state.mine, position);
+    centerMap = () => viewport.scrollTo(chart.heroX - viewport.clientWidth / 2, chart.heroY - viewport.clientHeight / 2);
     const key = add("div", "", "survey-key");
     for (const label of [inTown ? "● Portal return" : "● You", "━ Walked", "▲ Up", "▼ Down", ...(rememberedFinds(state.mine).length ? ["◆ Loot"] : [])]) {
       const item = document.createElement("span");
@@ -394,41 +404,38 @@ function floorMap() {
     picker.add(new Option("Known stairs and finds", ""));
     landmarks.forEach(({name}, i) => picker.add(new Option(name, String(i))));
     if (landmarks.length) $("sheet-body").append(picker);
-    const status = add("p", "Tap an explored tile or choose a landmark.", "sheet-note");
-    let target, route;
-    const travel = inTown ? null : choice("Walk here", () => {
-      if (!route?.length) return;
-      sheet.close();
-      walk(target.x, target.y, undefined, route);
-    }, true, true);
+    const status = add("p", inTown ? "Drag to look around. Return through the portal to travel." :
+      "Tap explored ground to walk there. Drag to look around.", "sheet-note");
+    status.setAttribute("role", "status");
     function select(point) {
-      target = point;
-      drawExploredMap(canvas, state.mine, position, point);
-      const names = landmarks.filter(p => p.x === point.x && p.y === point.y).map(p => p.name);
-      const title = names.join(" · ") || "Explored tile";
       if (inTown) {
-        status.textContent = names.length ? title : "Return through the portal to walk here.";
+        const mark = landmarks.find(p => p.x === point.x && p.y === point.y);
+        if (mark) status.textContent = mark.name + " · Return through the portal to travel.";
         return;
       }
-      route = retraceRoute(state, point.x, point.y);
-      travel.disabled = !route?.length;
-      status.textContent = game.visibleEnemies(state).length ? "Clear nearby enemies to retrace a route." :
-        !route ? "Choose a reachable, explored tile." :
-        route.length ? title + " · " + route.length + " steps" : title + " · Already here";
+      if (game.visibleEnemies(state).length) {
+        status.textContent = "Clear nearby enemies to travel.";
+        return;
+      }
+      const route = retraceRoute(state, point.x, point.y);
+      if (!route) {
+        status.textContent = "Choose a reachable, explored tile.";
+        return;
+      }
+      sheet.close();
+      startExploredTravel(point, route);
     }
-    canvas.onclick = event => {
-      picker.value = "";
-      select(tileAt(event.clientX, event.clientY));
-    };
+    canvas.onclick = event => select(chart.tileAt(event.clientX, event.clientY));
     picker.onchange = () => {
       if (picker.value !== "") select(landmarks[Number(picker.value)]);
     };
   });
+  centerMap();
 }
 function menu() {
   show("The Runed Deep II", "Field guide", () => {
     para(
-      "Tap a destination to walk. Movement stops when a monster appears. Tap a nearby enemy once per attack.",
+      "Tap a passage to follow it to the next choice. Travel pauses for enemies and new finds. Tap a nearby enemy once per attack.",
     );
     if (state.area === "mine") {
       const progress = game.mineProgress(state);
@@ -453,42 +460,76 @@ function menu() {
     choice("Resume", () => sheet.close(), true);
   });
 }
-async function walk(x, y, after, knownRoute) {
+function startExploredTravel(target, mappedRoute) {
+  if (blocked || state.area !== "mine") return;
+  const route = mappedRoute ?? retraceRoute(state, target.x, target.y);
+  if (!route) {
+    tell(game.visibleEnemies(state).length ? "Enemy in sight. Travel stopped." : "No explored route to that tile.");
+    return;
+  }
+  walk(target.x, target.y, { knownRoute: route });
+}
+
+async function walk(x, y, { after, knownRoute, followCorridor = false } = {}) {
   const ticket = ++walking;
   const route = knownRoute ?? game.pathTo(state, x, y);
-  if (!route.length && (state.hero.x !== x || state.hero.y !== y)) {
+  const stair = knownRoute && ["<", ">"].includes(state.mine.map[y]?.[x]);
+  trail = route.slice();
+  if (!knownRoute && !route.length && (state.hero.x !== x || state.hero.y !== y)) {
     tell("No clear path to that tile.");
     return;
   }
-  trail = route.slice();
-  for (const tile of route) {
-    if (ticket !== walking || blocked) return;
-    if (knownRoute && game.visibleEnemies(state).length) {
-      trail = [];
-      tell("Enemy in sight. Travel stopped.");
-      return;
-    }
-    const old = state.area,
-      floor = state.floor;
-    facing = { x: tile.x - state.hero.x, y: tile.y - state.hero.y };
-    const r = apply(game.step(state, tile.x, tile.y));
-    trail.shift();
-    if (
-      !r.ok ||
-      r.stop ||
-      r.interaction ||
-      old !== state.area ||
-      floor !== state.floor
-    ) {
-      trail = [];
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 105));
+  const mine = state.area === "mine";
+  const inCombat = mine && game.visibleEnemies(state).length > 0;
+  if (knownRoute && inCombat) {
+    trail = [];
+    tell("Enemy in sight. Travel stopped.");
+    return;
   }
-  trail = [];
-  if (ticket === walking && after) after();
+  let corridor = followCorridor && isCorridorTile(state, state.hero);
+  const visited = new Set([state.hero.x + "," + state.hero.y]);
+  if (trail.length) tell("Walking…");
+  while (trail.length) {
+    const tile = trail[0];
+    if (corridor && decisionAt(state.mine, tile.x, tile.y) && (tile.x !== x || tile.y !== y)) {
+      trail = [];
+      tell("Choose your next move.");
+      return;
+    }
+    const previous = { x: state.hero.x, y: state.hero.y };
+    const before = mine ? travelSights(state) : null;
+    const area = state.area, floor = state.floor;
+    facing = { x: tile.x - previous.x, y: tile.y - previous.y };
+    const result = apply(game.step(state, tile.x, tile.y));
+    if (ticket !== walking || blocked) return;
+    if (!result.ok || result.interaction || state.area !== area || state.floor !== floor) {
+      trail = [];
+      return;
+    }
+    const opened = result.events?.some(event => event.type === "door");
+    const interruption = mine && travelInterruption(state, before, knownRoute ? { x, y } : null);
+    if (interruption || inCombat || (result.stop && !(opened && knownRoute))) {
+      trail = [];
+      if (interruption && !result.message?.includes(interruption)) tell([result.message, interruption].filter(Boolean).join(" "));
+      else if (!result.message) tell("Travel stopped.");
+      return;
+    }
+    // Opening a mapped door costs a turn. Keep its tile queued until entered.
+    if (!opened) trail.shift();
+    if (followCorridor && !opened && (corridor || isCorridorTile(state, state.hero))) {
+      corridor = true;
+      visited.add(state.hero.x + "," + state.hero.y);
+      const next = corridorNext(state, previous);
+      trail = next && !visited.has(next.x + "," + next.y) ? [next] : [];
+    }
+    await new Promise(resolve => setTimeout(resolve, 105));
+    if (ticket !== walking || blocked) return;
+  }
+  if (after) after();
+  else if (mine) tell(stair ? "At the stairs. Tap them to use them." : corridor ? "Choose your next move." : "Arrived.");
+  else tell("Arrived.");
 }
-function act(x, y) {
+function act(x, y, tap = true) {
   if (blocked || sheet.open) return;
   walking++;
   trail = [];
@@ -510,7 +551,7 @@ function act(x, y) {
     const drop = state.mine.drops.find((d) => d.x === x && d.y === y);
     if (drop && game.visibleAt(state, x, y)) {
       if (chebyshev(h, drop) <= 1) inspectPile(x, y);
-      else walk(x, y, () => inspectPile(x, y));
+      else walk(x, y, { after: () => inspectPile(x, y) });
       return;
     }
     if (x === h.x && y === h.y && ["<", ">"].includes(state.mine.map[y][x])) {
@@ -529,7 +570,8 @@ function act(x, y) {
       return;
     }
   }
-  walk(x, y);
+  const terrain = game.mapOf(state)[y]?.[x];
+  walk(x, y, { followCorridor: tap && state.area === "mine" && [".", "r", "="].includes(terrain) });
 }
 function geometry() {
   const map = game.mapOf(state),
@@ -786,6 +828,7 @@ function setup() {
   $("pack").onclick = pack;
   $("menu").onclick = menu;
   $("map-toggle").onclick = floorMap;
+  $("run-exit").onclick = () => startExploredTravel(state.mine.exit);
   $("dismiss").onclick = () => sheet.close();
   for (const [id, action] of [
     ["heal", game.heal],
@@ -815,7 +858,7 @@ function setup() {
     };
     if (offsets[e.key]) {
       e.preventDefault();
-      act(state.hero.x + offsets[e.key][0], state.hero.y + offsets[e.key][1]);
+      act(state.hero.x + offsets[e.key][0], state.hero.y + offsets[e.key][1], false);
     }
     if (e.key === "i") pack();
     if (e.key === "m") floorMap();

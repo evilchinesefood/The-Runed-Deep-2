@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rememberFind, rememberedFinds, retraceRoute, surveyFloor } from "../src/descent/explored-map.js";
+import { drawExploredMap, rememberFind, rememberedFinds, retraceRoute, surveyFloor } from "../src/descent/explored-map.js";
 import { step } from "../src/descent/game.js";
 
 test("a survey remembers footsteps, reveals a stair only after opening the door, and survives serialization", () => {
@@ -50,4 +50,20 @@ test("an inspected floor drop stays marked until collected and survives save/loa
   assert.equal(rememberedFinds(loaded.mine)[0].item.name, "Glaive");
   loaded.mine.drops.pop();
   assert.deepEqual(rememberedFinds(loaded.mine), []);
+});
+
+test("a scrolled phone chart maps touches to the same explored tiles as a fresh chart", () => {
+  const position = {x: 21, y: 3};
+  let left = 10;
+  const canvas = {
+    getContext: () => ({
+      fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
+    }),
+    getBoundingClientRect: () => ({left, top: 50, width: canvas.width, height: canvas.height}),
+  };
+  const mine = { survey: {3: " ".repeat(20) + ":".repeat(52)} };
+  const chart = drawExploredMap(canvas, mine, position);
+  assert.deepEqual(chart.tileAt(left + chart.heroX, 50 + chart.heroY), position);
+  left -= 300;
+  assert.deepEqual(chart.tileAt(left + chart.heroX + 24 * 16, 50 + chart.heroY), {x: 37, y: 3});
 });
