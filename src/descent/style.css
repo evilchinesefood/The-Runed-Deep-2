@@ -429,3 +429,26 @@ dialog input {
 .loadout strong, .loadout small { display: block; }
 .loadout small + strong { margin-top: 10px; }
 .worn-preview canvas { width: 96px; height: 96px; }
+
+.notice-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+button.message { border: 0; background: none; text-align: left; flex: 1; font-family: inherit; }
+button.message::after { content: "›"; margin-left: 5px; color: #a7aa90; }
+#save-status { font-size: 11px; color: #b6c3ab; white-space: nowrap; }
+
+.worn-item {
+  display: block;
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  min-height: 32px;
+  font-weight: 700;
+  color: #f1dfb7;
+  text-align: left;
+}
+.loadout small + .worn-item { margin-top: 4px; }
+.pack-tabs { margin: 12px 0 6px; }
+.pack-group {
+  font: 600 15px Cinzel, Georgia, serif;
+  color: #d9caac;
+  margin: 12px 0 2px;
+}

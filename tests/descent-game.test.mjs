@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createGame,
+  enterFromTown,
   TOWN_MAP,
   pathTo,
   step,
@@ -30,7 +31,8 @@ function walkTo(state, x, y) {
   return last;
 }
 function enter(state) {
-  walkTo(state, 10, 4);
+  assert.equal(walkTo(state, 10, 4).interaction, "entrance");
+  assert.ok(enterFromTown(state).ok);
   assert.equal(state.area, "mine");
 }
 function firstFight(state) {

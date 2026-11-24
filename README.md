@@ -32,3 +32,9 @@ Open the [local game](http://127.0.0.1:4319/) or the [seeded floor preview](http
 The baseline includes Cinder Winch, Drowned Cut, Barrow Breach and Frostbound Cloister, each lasting three to five seeded floors. The explored map remembers your route. Gear changes the hero’s silhouette, and earned loot survives an early death. See the [map studies](public/mine-maps/index.html) and [equipment screenshots](public/gear-studies/index.html).
 
 Continue development on `main`. The tag `baseline/phone-first-v1` marks this starting point. The tag `archive/3d-prototype` preserves the previous splat-based expedition game, including its artwork and tests.
+
+## Between runs
+
+The mine entrance offers **Continue** or a fresh floor-one descent on Normal or Hard. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.
+
+Review the latest haul from the pack. The pack groups weapons and armor, remembers starred items, and counts down to the next guaranteed find. On the explored map, select a known passage, stair or inspected drop to walk there. Travel stops for danger and beside stairs. Tap the latest message for recent turns. When using a paired campaign, wait for **Saved to host** before switching devices.

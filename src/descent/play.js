@@ -2,7 +2,9 @@ import "./style.css";
 import qrcode from "qrcode-generator";
 import * as game from "./game.js";
 import { smithPreview, workGear } from "./blacksmith.js";
-import { surveyFloor, drawExploredMap } from "./explored-map.js";
+import { createTownUI } from "./town-qol-ui.js";
+import { recordTurn } from "./turn-history.js";
+import { surveyFloor, drawExploredMap, rememberedFinds, rememberFind, retraceRoute } from "./explored-map.js";
 import { getMineTheme } from "./mine-themes.js";
 import { drawTerrain } from "./terrain.js";
 import { drawFigure, drawMarker } from "./figures.js";
@@ -15,6 +17,7 @@ import {
   dropFigure,
   ensureEarlyGear,
 } from "./gear.js";
+import { compareGear, nextLoot, packItems, recentGearIds } from "./pack.js";
 import { openSave } from "./save.js";
 
 const $ = (id) => document.getElementById(id);
@@ -31,6 +34,7 @@ let shade = null,
   shadeMap = null,
   shadeX,
   shadeY;
+let townUI, previousTurn;
 let walking = 0,
   blocked = false,
   save,
@@ -41,7 +45,7 @@ let walking = 0,
   trail = [],
   lastScene = "";
 function tell(message, lock = false) {
-  $("message").textContent = message;
+  $("notice").textContent = message;
   if (lock) {
     $("dismiss").hidden = true;
     blocked = true;
@@ -94,7 +98,7 @@ function hud() {
     const progress = game.mineProgress(state);
     const theme = getMineTheme(progress.style);
     $("region").textContent =
-      (theme.region ?? "Mines") + " · Floor " +
+      (theme.region ?? "Mines") + (state.descent.difficulty === "hard" ? " · Hard" : "") + " · Floor " +
       state.floor +
       " / " +
       (state.descent.firstFloor + progress.totalFloors - 1);
@@ -127,9 +131,17 @@ function apply(result) {
     for (const event of events) frames.push({ ...event, start: now });
   }
   if (result.ok) {
+    recordTurn(state, previousTurn, result);
+    previousTurn = state.turn;
     surveyFloor(state);
     save.store();
     hud();
+  }
+  if (result.interaction === "entrance") townUI.entrance();
+  const haul = state.lastHaul;
+  if (events.some(event => event.type === "haul") && haul &&
+      (haul.itemIds.length || haul.ordinary || haul.gold || events.some(event => event.type === "death"))) {
+    townUI.recap();
   }
   if (result.interaction === "forge") smith();
   if (result.interaction === "inn") inn();
@@ -225,6 +237,34 @@ function itemStat(item) {
     ? protection(item) + " armor"
     : game.damage(item) + " damage";
 }
+let packView = "All";
+function compareItem(item) {
+  wornPreview(item);
+  stat("Wearing", equippedItem(state, item).name);
+  for (const [label, value] of compareGear(state, item)) stat(label, value);
+  if (item.locked) stat("Finish", "Permanently sealed");
+}
+function inspectStored(item) {
+  const equipped = equippedItem(state, item).id === item.id;
+  show(equipped ? "Equipped" : "From your pack", item.name, () => {
+    if (equipped) {
+      stat("Equipped", itemStat(item));
+      if (item.effect) stat("Effect", item.effect);
+    } else {
+      compareItem(item);
+      choice("Equip " + item.name, () => {
+        apply(game.equipStored(state, item.id));
+        pack();
+      }, true);
+    }
+    choice(item.favorite ? "Remove star" : "Star this item", () => {
+      item.favorite = !item.favorite;
+      save.store();
+      inspectStored(item);
+    });
+    choice("Back to pack", pack);
+  });
+}
 function pack() {
   show("Inventory", "Your pack", () => {
     const loadout = add("div", "", "loadout");
@@ -232,8 +272,10 @@ function pack() {
     const stats = document.createElement("div");
     loadout.append(stats);
     for (const item of [state.weapon, state.torso]) {
-      const name = document.createElement("strong");
-      name.textContent = item.name;
+      const name = document.createElement("button");
+      name.className = "worn-item";
+      name.textContent = (item.favorite ? "★ " : "") + item.name;
+      name.onclick = () => inspectStored(item);
       const detail = document.createElement("small");
       detail.textContent = itemStat(item) + (item.locked ? " · Sealed" : "");
       stats.append(name, detail);
@@ -241,49 +283,39 @@ function pack() {
     stat("Total armor", protection(state.torso) + protection(state.weapon));
     if (state.weapon.effect) stat("Effect", state.weapon.effect);
     stat("Ordinary gear", state.ordinary);
-    state.pack.forEach((item) =>
-      choice(item.name + " · " + itemStat(item), () => {
-        show("From your pack", item.name, () => {
-          wornPreview(item);
-          stat("Wearing", equippedItem(state, item).name);
-          stat("On equip", itemStat(equippedItem(state, item)) + " → " + itemStat(item));
-          if (item.effect) stat("Rare effect", item.effect);
-          if (item.locked) stat("Finish", "Permanently sealed");
-          choice("Equip " + item.name, () => {
-            apply(game.equipStored(state, item.id));
-            pack();
-          }, true);
-          choice("Back to pack", pack);
-        });
-      }),
-    );
+    stat("Next find", nextLoot(state.kills));
+    if (state.lastHaul) choice("Review last haul", () => townUI.recap());
+    const filters = add("div", "", "smith-tabs pack-tabs");
+    for (const view of ["All", "Since town", "Starred"]) {
+      const btn = document.createElement("button");
+      btn.textContent = view;
+      btn.setAttribute("aria-pressed", String(packView === view));
+      btn.onclick = () => { packView = view; pack(); };
+      filters.append(btn);
+    }
+    const items = packItems(state, packView);
+    const recent = new Set(recentGearIds(state));
+    if (!items.length) para(packView === "Starred" ? "Open an item to star it." :
+      packView === "Since town" ? "No new items in your pack." : "Your pack is empty.");
+    for (const [slot, label] of [["weapon", "Weapons"], ["torso", "Armor"]]) {
+      const group = items.filter(item => equipmentSlot(item) === slot);
+      if (!group.length) continue;
+      add("h3", label, "pack-group");
+      for (const item of group)
+        choice((item.favorite ? "★ " : "") + item.name + " · " + itemStat(item) +
+          (packView === "All" && recent.has(item.id) ? " · New" : ""), () => inspectStored(item));
+    }
   });
 }
 function inspect(drop) {
-  const item = drop.item,
-    current = equippedItem(state, item);
+  if (rememberFind(state, drop)) save.store();
+  const item = drop.item;
   show("On the ground", item.name, () => {
-    wornPreview(item);
-    stat("Wearing", current.name);
-    if (equipmentSlot(item) === "torso") {
-      stat("Armor", protection(current) + " → " + protection(item));
-      if (current.armor !== protection(current) || item.armor !== protection(item))
-        stat("Base armor", (current.armor ?? 0) + " → " + (item.armor ?? 0));
-    } else {
-      stat("Damage now", game.damage(current) + " → " + game.damage(item));
-      stat("Base damage", current.base + " → " + item.base);
-      if (protection(item) || protection(current))
-        stat("Off-hand armor", protection(current) + " → " + protection(item));
-    }
-    if (item.effect) stat("Rare effect", item.effect);
-    choice(
-      "Equip here",
-      () => {
-        sheet.close();
-        apply(game.equipDrop(state, drop.id));
-      },
-      true,
-    );
+    compareItem(item);
+    choice("Equip here", () => {
+      sheet.close();
+      apply(game.equipDrop(state, drop.id));
+    }, true);
     choice("Keep in pack", () => {
       sheet.close();
       apply(game.takeDrop(state, drop.id));
@@ -344,13 +376,53 @@ function floorMap() {
     const canvas = add("canvas", "", "survey-map");
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "Explored passages and known stairs on floor " + state.floor);
-    drawExploredMap(canvas, state.mine, position);
+    const tileAt = drawExploredMap(canvas, state.mine, position);
     const key = add("div", "", "survey-key");
-    for (const label of [inTown ? "● Portal return" : "● You", "━ Walked", "▲ Up", "▼ Down"]) {
+    for (const label of [inTown ? "● Portal return" : "● You", "━ Walked", "▲ Up", "▼ Down", ...(rememberedFinds(state.mine).length ? ["◆ Loot"] : [])]) {
       const item = document.createElement("span");
       item.textContent = label;
       key.append(item);
     }
+    const finds = rememberedFinds(state.mine);
+    const landmarks = [...finds.map(d => ({ x:d.x, y:d.y, name:d.item.name })), ...[
+      [state.mine.entry, "Upstairs"], [state.mine.exit, "Downstairs"],
+    ].filter(([p]) => p && ["<", ">"].includes(state.mine.survey?.[p.y]?.[p.x]))
+      .map(([p,name]) => ({...p,name}))];
+    const picker = document.createElement("select");
+    picker.setAttribute("aria-label", "Known landmarks and loot");
+    picker.style.cssText = "width:100%;min-height:44px;margin-top:8px;font:inherit";
+    picker.add(new Option("Known stairs and finds", ""));
+    landmarks.forEach(({name}, i) => picker.add(new Option(name, String(i))));
+    if (landmarks.length) $("sheet-body").append(picker);
+    const status = add("p", "Tap an explored tile or choose a landmark.", "sheet-note");
+    let target, route;
+    const travel = inTown ? null : choice("Walk here", () => {
+      if (!route?.length) return;
+      sheet.close();
+      walk(target.x, target.y, undefined, route);
+    }, true, true);
+    function select(point) {
+      target = point;
+      drawExploredMap(canvas, state.mine, position, point);
+      const names = landmarks.filter(p => p.x === point.x && p.y === point.y).map(p => p.name);
+      const title = names.join(" · ") || "Explored tile";
+      if (inTown) {
+        status.textContent = names.length ? title : "Return through the portal to walk here.";
+        return;
+      }
+      route = retraceRoute(state, point.x, point.y);
+      travel.disabled = !route?.length;
+      status.textContent = game.visibleEnemies(state).length ? "Clear nearby enemies to retrace a route." :
+        !route ? "Choose a reachable, explored tile." :
+        route.length ? title + " · " + route.length + " steps" : title + " · Already here";
+    }
+    canvas.onclick = event => {
+      picker.value = "";
+      select(tileAt(event.clientX, event.clientY));
+    };
+    picker.onchange = () => {
+      if (picker.value !== "") select(landmarks[Number(picker.value)]);
+    };
   });
 }
 function menu() {
@@ -381,9 +453,9 @@ function menu() {
     choice("Resume", () => sheet.close(), true);
   });
 }
-async function walk(x, y, after) {
+async function walk(x, y, after, knownRoute) {
   const ticket = ++walking;
-  let route = game.pathTo(state, x, y);
+  const route = knownRoute ?? game.pathTo(state, x, y);
   if (!route.length && (state.hero.x !== x || state.hero.y !== y)) {
     tell("No clear path to that tile.");
     return;
@@ -391,6 +463,11 @@ async function walk(x, y, after) {
   trail = route.slice();
   for (const tile of route) {
     if (ticket !== walking || blocked) return;
+    if (knownRoute && game.visibleEnemies(state).length) {
+      trail = [];
+      tell("Enemy in sight. Travel stopped.");
+      return;
+    }
     const old = state.area,
       floor = state.floor;
     facing = { x: tile.x - state.hero.x, y: tile.y - state.hero.y };
@@ -442,6 +519,7 @@ function act(x, y) {
     }
   } else {
     const symbol = game.mapOf(state)[y]?.[x];
+    if (h.x === x && h.y === y && symbol === "E") { townUI.entrance(); return; }
     if (h.x === x && h.y === y && symbol === "F") {
       smith();
       return;
@@ -679,13 +757,27 @@ function draw(time) {
   landmarks(v);
   requestAnimationFrame(draw);
 }
+function resumeMessage() {
+  return "Shared campaign resumed · " + (state.area === "town" ? "Midgard town" : "Floor " + state.floor + " · " + getMineTheme(state.mine.style).title);
+}
 function setup() {
+  previousTurn = state.turn;
+  townUI = createTownUI({state,show,stat,para,choice,apply,close: () => sheet.close(),inspectStored});
+  $("save-status").textContent = save.shared ? (save.resumed ? "Saved to host" : "Paired") : "Local";
+  $("message").onclick = () => {
+    if (blocked) return;
+    show("Field journal", "Recent turns", () => {
+      const history = state.turnHistory ?? [];
+      if (!history.length) para("Your next turns will appear here.");
+      for (const entry of history.slice().reverse()) stat("Turn " + entry.turn, entry.text);
+    });
+  };
   sheet.addEventListener("cancel", (e) => {
     if (blocked) e.preventDefault();
   });
   hud();
   tell(
-    state.area === "town"
+    save.resumed ? resumeMessage() : state.area === "town"
       ? "Follow the path to the mine entrance."
       : "Tap the stone floor to explore.",
   );
@@ -739,7 +831,7 @@ function prepareCampaign(campaign) {
   ensureEarlyGear(campaign);
   surveyFloor(campaign);
 }
-openSave(game.createGame, tell, prepareCampaign)
+openSave(game.createGame, tell, prepareCampaign, text => { $("save-status").textContent = text; })
   .then((s) => {
     save = s;
     state = s.state;
@@ -753,9 +845,11 @@ openSave(game.createGame, tell, prepareCampaign)
           frames = [];
           if (sheet.open) sheet.close();
           hud();
-          tell("Resumed your shared campaign.");
+          previousTurn = state.turn;
+          tell(resumeMessage());
         }
       } catch {
+        $("save-status").textContent = "Sync paused";
         tell(
           "Could not resume the paired campaign. Reconnect and reload.",
           true,

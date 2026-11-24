@@ -11,7 +11,7 @@ function read(key) {
 function write(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
-export async function openSave(createGame, notify, prepareCampaign) {
+export async function openSave(createGame, notify, prepareCampaign, status = () => {}) {
   const incoming = new URLSearchParams(location.hash.slice(1)).get("pair");
   const token = incoming || read(pairingKey);
   if (incoming) {
@@ -35,13 +35,14 @@ export async function openSave(createGame, notify, prepareCampaign) {
       body: data && JSON.stringify(data),
     });
   }
+  let resumed = false;
   if (token) {
     try {
       const response = await remote("GET");
       if (!response.ok) throw Error();
       const latest = await response.json();
       rev = latest.revision;
-      if (latest.state) state = latest.state;
+      if (latest.state) { state = latest.state; resumed = true; }
     } catch {
       throw Error(
         "Your paired save is unavailable. Reconnect to the host and reload to resume.",
@@ -53,6 +54,7 @@ export async function openSave(createGame, notify, prepareCampaign) {
   async function flush() {
     if (saving || stopped || !pending || !token) return;
     saving = true;
+    status("Saving…");
     try {
       while (pending) {
         const snapshot = pending;
@@ -80,11 +82,13 @@ export async function openSave(createGame, notify, prepareCampaign) {
       );
     } finally {
       saving = false;
+      status(stopped ? "Sync paused" : "Saved to host");
     }
   }
   return {
     state,
     shared: !!token,
+    resumed,
     async refresh() {
       if (saving || pending || stopped) return false;
       const localRevision = rev;
@@ -101,9 +105,11 @@ export async function openSave(createGame, notify, prepareCampaign) {
       )
         return false;
       prepareCampaign(latest.state);
+      for (const key of Object.keys(state)) if (!(key in latest.state)) delete state[key];
       Object.assign(state, latest.state);
       rev = latest.revision;
       write(localKey, state);
+      status("Saved to host");
       return true;
     },
     async phoneLink() {
@@ -120,7 +126,9 @@ export async function openSave(createGame, notify, prepareCampaign) {
     store() {
       try {
         write(localKey, state);
+        if (!token) status("Saved here");
       } catch {
+        status("Save failed");
         notify("This browser could not write its save. Keep this tab open.");
       }
       if (token) {

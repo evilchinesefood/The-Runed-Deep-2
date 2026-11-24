@@ -62,7 +62,7 @@ test("a lethal trap ends the turn immediately, rerolls this floor and retains pr
   state.gold = 30;
   const weapon = state.weapon, mine = state.mine;
   const action = step(state, 2, 1);
-  assert.deepEqual(action.events.map((e) => e.type), ["move", "trap", "death"]);
+  assert.deepEqual(action.events.map((e) => e.type), ["move", "trap", "haul", "death"]);
   assert.equal(state.turn, 1);
   assert.equal(state.area, "town");
   assert.equal(state.hero.hp, state.hero.maxHp);
