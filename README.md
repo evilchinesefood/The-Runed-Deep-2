@@ -26,12 +26,23 @@ Open the [local game](http://127.0.0.1:4319/) or the [seeded floor preview](http
 | Turns, combat, stairs and portals | [Game simulation](src/descent/game.js) |
 | Rooms, routes, traps and landmarks | [Floor generator](src/descent/mine-layout.js) · [Adding a theme](docs/adding-a-mine-theme.md) |
 | Loot, worn artwork and smithing | [Loot and blacksmith guide](docs/loot-progression.md) · [Gear families](src/descent/gear-families.js) |
+| Character creation, spells and talents | [Hero progression](docs/hero-progression.md) · [Progression backlog](docs/todo.md) |
 | Phone controls and canvas rendering | [Game entry point](src/descent/play.js) · [Terrain](src/descent/terrain.js) · [Figures](src/descent/figures.js) |
 | Save compatibility and device pairing | [Browser save](src/descent/save.js) · [Host save](scripts/shared-campaign.mjs) · [Tests](tests/) |
 
 The baseline includes Cinder Winch, Drowned Cut, Barrow Breach and Frostbound Cloister, each lasting three to five seeded floors. The explored map remembers your route. Gear changes the hero’s silhouette, and earned loot survives an early death. See the [map studies](public/mine-maps/index.html) and [equipment screenshots](public/gear-studies/index.html).
 
 Continue development on `main`. The tag `baseline/phone-first-v1` marks this starting point. The tag `archive/3d-prototype` preserves the previous splat-based expedition game, including its artwork and tests.
+
+## Create and level a hero
+
+Might, Finesse, Vitality and Spirit each start at 5 on the creation screen, with 5 more points available. Spend all 25 in any combination before entering town. Lower any attribute to zero to free points for another. Spirit is the magic attribute. For example, a brute can start with 15 Might, 5 Finesse, 5 Vitality and 0 Spirit.
+
+Kills grant XP, including kills from secondary gear effects. The first level takes 12 XP (three Floor 1 rats or two kobolds on Normal). Each level grants one permanent attribute point. Open the pack to preview and spend it when convenient. Death and fresh mine descents preserve your hero’s XP, attributes and unspent points.
+
+Brute, Deadeye and Mystic each suggest stats, gear and a starting spell in one tap. Every third level earns a permanent talent pick. Choose from nine five-rank trees in the pack. Four spell paths teach attack, protection, exploration and control magic. [See all ranks and Spirit requirements](docs/hero-progression.md).
+
+Existing heroes keep their stats and start earning XP. To create a replacement, choose **New hero** in the field guide and confirm. In a paired campaign this replaces the shared hero for both devices.
 
 ## Between runs
 

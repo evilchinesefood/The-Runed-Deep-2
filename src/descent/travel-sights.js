@@ -1,4 +1,4 @@
-import { visibleAt, visibleEnemies } from "./game.js";
+import { sightRadius, visibleAt, visibleEnemies } from "./game.js";
 
 // Plain terrain streams into view as the hero walks. Interrupt for things the
 // player can act on, even when a previously explored route brings them back into view.
@@ -17,8 +17,9 @@ export function travelSights(state) {
   for (const trap of mine.traps ?? []) {
     if (!trap.spent) add("trap", trap, "Trap");
   }
-  for (let y = hero.y - 5; y <= hero.y + 5; y++) {
-    for (let x = hero.x - 5; x <= hero.x + 5; x++) {
+  const radius = sightRadius(state);
+  for (let y = hero.y - radius; y <= hero.y + radius; y++) {
+    for (let x = hero.x - radius; x <= hero.x + radius; x++) {
       const tile = mine.map[y]?.[x];
       if (tile === "+") add("door", {x, y}, "Closed door");
       if (tile === ">") add("stairs", {x, y}, "Downstairs");

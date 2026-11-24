@@ -6,7 +6,7 @@ export const ATTRIBUTES = {
   might: { name: "Might", description: "+1 weapon damage per point." },
   finesse: { name: "Finesse", description: "+2% critical strike chance per point." },
   vitality: { name: "Vitality", description: "+3 maximum Life per point." },
-  spirit: { name: "Spirit", description: "+1 maximum mana and +1 healing per point." },
+  spirit: { name: "Spirit", description: "+1 maximum mana, spell damage and healing per point." },
 };
 
 export const STAT_LABELS = {

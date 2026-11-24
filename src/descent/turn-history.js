@@ -1,3 +1,5 @@
+import { SPELLS } from "./spells.js";
+
 const names = { rat: "Giant rat", kobold: "Kobold", tripwire: "Tripwire", "pressure-plate": "Pressure plate", "ice-thorns": "Ice thorns", "rune-seal": "Rune seal" };
 
 const hitLabels = {shard: "Ice shard dealt ", lightning: "Chain Lightning dealt ", thorns: "Thorns returned ", cleave: "Cleave dealt ", critical: "Critical hit dealt "};
@@ -6,6 +8,9 @@ export function recordTurn(state, previousTurn, result) {
   if (!result.ok || previousTurn === state.turn) return;
   const lines = [];
   for (const e of result.events ?? []) {
+    if (e.type === "spell") lines.push("Cast " + SPELLS[e.spellId].name + ".");
+    if (e.type === "spell-hold") lines.push((names[e.kind] ?? "Foe") + " lost a turn to " + (SPELLS[e.spellId]?.name ?? "magic") + ".");
+    if (e.type === "heal") lines.push("Restored " + e.amount + " Life.");
     if (e.type === "hit") lines.push(e.target === "hero"
       ? (names[e.kind] ?? "Enemy") + " hit you for " + e.amount + "."
       : (e.via === "shatter" && e.kind === "lightning" ? "Shard lightning dealt " : hitLabels[e.kind] ?? "You dealt ") + e.amount + " damage.");
@@ -17,6 +22,8 @@ export function recordTurn(state, previousTurn, result) {
     if (e.type === "siphon") lines.push("Siphon restored 1 mana.");
     if (e.type === "leech") lines.push("Drained " + e.amount + " life.");
     if (e.type === "kill") lines.push((names[e.kind] ?? "Enemy") + " slain.");
+    if (e.type === "xp") lines.push("Gained " + e.amount + " XP.");
+    if (e.type === "level") lines.push("Level " + e.level + " reached. Attribute point earned." + (e.talent ? " Talent ready in Pack." : ""));
     if (e.type === "death") lines.push("You fell.");
   }
   // Multi-target bursts can repeat the same hit or freeze dozens of times.

@@ -13,6 +13,17 @@ const patterns = {
     "  baaaaaaaab",
     "   bbbbbbbb",
   ],
+  spells: [
+    "  ggg   ggg",
+    " gwccg gwccg",
+    " gwccwgwccwg",
+    " gwccwgwccwg",
+    " gwwwwgwwwwg",
+    " gwccwgwccwg",
+    " gwwwwgwwwwg",
+    " gggggGggggg",
+    "     gGg",
+  ],
   heal: [
     "     cc",
     "    cwwc",

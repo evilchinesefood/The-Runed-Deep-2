@@ -1,5 +1,6 @@
 import { GEAR_CATALOG } from "./gear-families.js";
 import { addPower, AFFIXES, ATTRIBUTES, RUNES, SETS, STAT_LABELS, UNIQUES } from "./loot-rules.js";
+import { addTalentPowers } from "./talents.js";
 
 const copperKitName = "Copper Pick & Buckler";
 const cobaltMantleId = "cobalt-watch-mantle";
@@ -102,6 +103,7 @@ export function buildStats(state) {
       if (pieces.size >= bonus.count) addPower(stats, abilities, bonus);
     }
   }
+  addTalentPowers(state, stats, abilities);
   stats.damage = Math.max(1, stats.damage + stats.might);
   stats.crit = Math.max(0, Math.min(100, stats.crit + 2 * stats.finesse));
   stats.life += 3 * stats.vitality;

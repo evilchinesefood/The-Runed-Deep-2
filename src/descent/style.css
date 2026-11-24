@@ -492,3 +492,47 @@ button.message::after { content: "›"; margin-left: 5px; color: #a7aa90; }
 .choice[data-rarity="rare"] { border-left: 3px solid #e8c678; }
 .choice[data-rarity="unique"] { border-left: 3px solid #e19a60; }
 .choice[data-rarity="set"] { border-left: 3px solid #8abb84; }
+
+.point-balance { display: block; color: #e9ce94; margin: 12px 0 4px; }
+.attribute-stepper { display: grid; grid-template-columns: minmax(0,1fr) 44px 30px 44px; gap: 3px; align-items: center; padding: 5px 0; border-top: 1px solid #435142; }
+.attribute-stepper strong, .attribute-stepper small { display: block; }
+.attribute-stepper small { color: #c4caba; font-size: 14px; }
+.attribute-stepper b { text-align: center; font-variant-numeric: tabular-nums; }
+.attribute-stepper button { min-height: 44px; border: 1px solid #66705c; border-radius: 3px; background: #364536; font-size: 20px; }
+.attribute-stepper button:disabled { opacity: .45; }
+
+.creation-presets { display: flex; gap: 5px; }
+.creation-presets button, .creation-picker select {
+  min-height: 44px; border: 1px solid #66705c; border-radius: 4px; background: #29392f;
+  color: #efe7d2; font: inherit;
+}
+.creation-presets button { flex: 1; }
+.creation-presets button[aria-pressed="true"] { border-color: #e9c77e; color: #f4dc9e; background: #46503b; }
+.creation-picker { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
+.creation-picker select { min-width: 56%; max-width: 68%; padding: 0 6px; }
+.creation-preview { display: block; color: #c4caba; margin: 4px 0 6px; }
+@media (max-width: 580px) {
+  dialog:has(.creation-presets) { max-height: 92dvh; }
+}
+
+.spell-choice small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  color: #c8d0bd;
+}
+#cancel-aim {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: #262638ef;
+  border: 1px solid #aaa2be;
+  border-radius: 4px;
+  padding: 7px 12px;
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .actions { gap: 4px; }
+  .actions button { flex-direction: column; gap: 0; padding: 3px 2px; font-size: 14px; }
+  .actions canvas { width: 20px; height: 20px; }
+}

@@ -1,21 +1,22 @@
 // Sparse rows contain only the terrain the hero has seen. A colon is a
 // footprint, so the player can distinguish a walked passage from a glimpse.
-import { pathTo, visibleAt, visibleEnemies } from "./game.js";
+import { pathTo, sightRadius, visibleAt, visibleEnemies } from "./game.js";
+
+import { mapSignals, revealTerrain } from "./mine-survey.js";
 
 export function surveyFloor(state) {
   if (state.area !== "mine") return;
   const { hero, mine } = state;
-  mine.survey ??= {};
-  for (let y = Math.max(0, hero.y - 5); y <= Math.min(mine.map.length - 1, hero.y + 5); y++) {
-    const row = Array.from(mine.survey[y] ?? "");
-    for (let x = Math.max(0, hero.x - 5); x <= Math.min(mine.map[y].length - 1, hero.x + 5); x++) {
-      if (!visibleAt(state, x, y)) continue;
-      const tile = mine.map[y][x];
-      if (".r=".includes(tile) && (row[x] === ":" || (x === hero.x && y === hero.y))) {
-        row[x] = ":";
-      } else row[x] = tile;
-    }
-    if (row.length) mine.survey[y] = Array.from(row, (tile) => tile || " ").join("");
+  revealTerrain(mine, hero, sightRadius(state), (x, y) => visibleAt(state, x, y));
+  if (mine.sensedFoes) {
+    // Keep the original signal in darkness. Clear it when the hero can see
+    // the marked tile is empty, or update it when the foe is visible again.
+    mine.sensedFoes = mine.sensedFoes.flatMap(signal => {
+      const foe = mine.enemies.find(enemy => enemy.id === signal.id);
+      if (!foe) return [];
+      if (visibleAt(state, foe.x, foe.y)) return [{id:foe.id, x:foe.x, y:foe.y}];
+      return visibleAt(state, signal.x, signal.y) ? [] : [signal];
+    });
   }
 }
 
@@ -26,7 +27,7 @@ export function rememberFind(state, drop) {
 }
 
 export function rememberedFinds(mine) {
-  return (mine.drops ?? []).filter(drop => drop.inspected);
+  return (mine.drops ?? []).filter(drop => drop.inspected || drop.detected);
 }
 
 // Mask unknown ground before using the same pathfinder and corner rules as
@@ -57,7 +58,9 @@ export function drawExploredMap(canvas, mine, position) {
       if (inks[tiles[x]]) cells.push({ x, y: Number(row), tile: tiles[x] });
     }
   }
-  const xs = [position.x, ...cells.map(p => p.x)], ys = [position.y, ...cells.map(p => p.y)];
+  const signals = mapSignals(mine);
+  const bounds = [position, ...cells, ...signals, ...rememberedFinds(mine)];
+  const xs = bounds.map(p => p.x), ys = bounds.map(p => p.y);
   const left = Math.min(...xs), top = Math.min(...ys);
   const columns = Math.max(...xs) - left + 1, rows = Math.max(...ys) - top + 1;
   // Keep a tile finger-sized even on a fully explored floor. The viewport
@@ -84,6 +87,18 @@ export function drawExploredMap(canvas, mine, position) {
     const cx = ox+(find.x+.5)*size, cy = oy+(find.y+.5)*size, r = Math.max(7,size*.34);
     c.beginPath(); c.moveTo(cx,cy-r); c.lineTo(cx+r,cy); c.lineTo(cx,cy+r); c.lineTo(cx-r,cy); c.closePath();
     c.fillStyle = "#f4ad76"; c.fill(); c.lineWidth = 2; c.strokeStyle = "#452f28"; c.stroke();
+  }
+  for (const signal of signals) {
+    const cx = ox + (signal.x + .5) * size, cy = oy + (signal.y + .5) * size;
+    const glyph = {foe:["!", "#ff8e87"], trap:["×", "#ffd281"], cache:["◆", "#f4ad76"]}[signal.kind];
+    c.font = "bold 18px sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.strokeStyle = "#251c19";
+    c.fillStyle = glyph[1];
+    c.lineWidth = 3;
+    c.strokeText(glyph[0], cx, cy);
+    c.fillText(glyph[0], cx, cy);
   }
   c.beginPath();
   c.arc(ox+(position.x+.5)*size, oy+(position.y+.5)*size, size*.32, 0, Math.PI*2);

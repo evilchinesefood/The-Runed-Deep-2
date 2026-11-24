@@ -1,7 +1,13 @@
 import "./style.css";
 import qrcode from "qrcode-generator";
 import * as game from "./game.js";
+import { openSpellbook, drawSpellEffects } from "./spellbook-ui.js";
+import { mapSignals } from "./mine-survey.js";
+import { createHeroSheet, spendSheet } from "./attributes-ui.js";
+import { ensureProgression, xpNeeded } from "./progression.js";
 import { syncVitals } from "./hero-vitals.js";
+import { availableTalents } from "./talents.js";
+import { talentSheet } from "./talents-ui.js";
 import { corridorNext, decisionAt, isCorridorTile } from "./corridor-travel.js";
 import { travelSights, travelInterruption } from "./travel-sights.js";
 import { showWorkshop } from "./workshop-ui.js";
@@ -36,7 +42,9 @@ let lastPins = "",
 let shade = null,
   shadeMap = null,
   shadeX,
-  shadeY;
+  shadeY,
+  shadeRadius;
+let aimedSpell;
 let townUI, previousTurn;
 let walking = 0,
   blocked = false,
@@ -59,7 +67,12 @@ function tell(message, lock = false) {
     });
   }
 }
+function clearAim() {
+  aimedSpell = undefined;
+  $("cancel-aim").hidden = true;
+}
 function show(tag, title, body) {
+  clearAim();
   walking++;
   trail = [];
   $("sheet-tag").textContent = tag;
@@ -122,7 +135,7 @@ function hud() {
     );
   }
   $("gold").textContent = state.gold;
-  $("heal").disabled = h.hp === h.maxHp || h.mp < 2;
+  $("heal").disabled = Boolean(game.spellUnavailable(state, "heal-minor-wounds"));
   $("portal").disabled = town
     ? !state.returnTile
     : game.visibleEnemies(state).length > 0;
@@ -136,6 +149,11 @@ function apply(result) {
     lastScene = map;
   }
   const events = result.events ?? [];
+  const level = events.findLast(e => e.type === "level");
+  if (level) {
+    const talent = events.some(event => event.type === "level" && event.talent);
+    tell("Level " + level.level + "! " + (talent ? "Talent and attribute point ready in Pack." : "Attribute point ready in Pack."));
+  }
   if (!events.some((event) => event.type === "death")) {
     for (const event of events) frames.push({ ...event, start: now });
   }
@@ -155,6 +173,19 @@ function apply(result) {
   if (result.interaction === "forge") smith();
   if (result.interaction === "inn") inn();
   return result;
+}
+function spells() {
+  openSpellbook(state, {show, add, choice, cast(spell) {
+    sheet.close();
+    if (spell.target === "self") {
+      apply(game.castSpell(state, spell.id));
+      return;
+    }
+    aimedSpell = spell;
+    $("cancel-aim").textContent = "Cancel " + spell.name;
+    $("cancel-aim").hidden = false;
+    tell(spell.name + (spell.target === "enemy" ? " · Tap a visible enemy." : " · Tap a visible tile."));
+  }});
 }
 function smith() {
   showWorkshop(state, { show, add, choice, stat, para, apply });
@@ -282,6 +313,8 @@ function characterSheet() {
     choice("Back to pack", pack);
   });
 }
+const pointUI = {show, para, stat, choice, add, apply};
+
 function pack() {
   const totals = buildStats(state);
   show("Inventory", "Your pack", () => {
@@ -299,6 +332,12 @@ function pack() {
       summary.append(button);
     }
     loadout.append(summary);
+    const progress = state.hero.progression;
+    stat("Level " + progress.level, progress.xp + " / " + xpNeeded(progress.level) + " XP");
+    if (progress.points) choice("Spend point · " + progress.points + " available", () => spendSheet(state, pointUI, pack), true);
+    const talentPicks = availableTalents(state);
+    choice(talentPicks ? "Choose talent · " + talentPicks + " available" : "Talent trees",
+      () => talentSheet(state, pointUI, pack), talentPicks > 0);
     stat("Ordinary gear", state.ordinary);
     stat("Next find", nextLoot(state.kills));
     if (state.lastHaul) choice("Review last haul", () => townUI.recap());
@@ -408,7 +447,10 @@ function floorMap() {
     const chart = drawExploredMap(canvas, state.mine, position);
     centerMap = () => viewport.scrollTo(chart.heroX - viewport.clientWidth / 2, chart.heroY - viewport.clientHeight / 2);
     const key = add("div", "", "survey-key");
-    for (const label of [inTown ? "● Portal return" : "● You", "━ Walked", "▲ Up", "▼ Down", ...(rememberedFinds(state.mine).length ? ["◆ Loot"] : [])]) {
+    const signals = new Set(mapSignals(state.mine).map(signal => signal.kind));
+    const signalKey = Object.entries({trap:"× Trap", foe:"! Last sensed foe", cache:"◆ Cache"})
+      .filter(([kind]) => signals.has(kind)).map(([,label]) => label);
+    for (const label of [inTown ? "● Portal return" : "● You", "━ Walked", "▲ Up", "▼ Down", ...(rememberedFinds(state.mine).length ? ["◆ Loot"] : []), ...signalKey]) {
       const item = document.createElement("span");
       item.textContent = label;
       key.append(item);
@@ -479,6 +521,25 @@ function menu() {
     );
     if (save.shared) choice("Pair phone on this Wi-Fi", pairPhone);
     choice("Resume", () => sheet.close(), true);
+    choice("New hero", () => {
+      show("New campaign", "Replace this hero?", () => {
+        para(save.shared ? "Starting over replaces the hero, gear and mine progress on both paired devices." :
+          "Starting over replaces this browser’s hero, gear and mine progress.");
+        choice("Keep current hero", menu, true);
+        choice("Replace hero and start over", () => {
+          const fresh = game.createGame();
+          prepareCampaign(fresh);
+          for (const key of Object.keys(state)) delete state[key];
+          Object.assign(state, fresh);
+          previousTurn = state.turn;
+          frames = [];
+          packView = "All";
+          save.store();
+          hud();
+          showStartScreen();
+        });
+      });
+    });
   });
 }
 function startExploredTravel(target, mappedRoute) {
@@ -555,6 +616,16 @@ function act(x, y, tap = true) {
   walking++;
   trail = [];
   const h = state.hero;
+  if (aimedSpell) {
+    const direction = {x:x - h.x, y:y - h.y};
+    const outcome = game.castSpell(state, aimedSpell.id, {x, y});
+    if (outcome.ok) {
+      clearAim();
+      facing = direction;
+    }
+    apply(outcome);
+    return;
+  }
   if (state.area === "mine") {
     const enemy = game
       .visibleEnemies(state)
@@ -680,11 +751,13 @@ function draw(time) {
     if (
       shadeMap !== v.map ||
       shadeX !== state.hero.x ||
-      shadeY !== state.hero.y
+      shadeY !== state.hero.y ||
+      shadeRadius !== game.sightRadius(state)
     ) {
       shadeMap = v.map;
       shadeX = state.hero.x;
       shadeY = state.hero.y;
+      shadeRadius = game.sightRadius(state);
       shade ||= document.createElement("canvas");
       shade.width = v.map[0].length;
       shade.height = v.map.length;
@@ -692,13 +765,13 @@ function draw(time) {
       pen.fillStyle = "#0b101a55";
       pen.fillRect(0, 0, shade.width, shade.height);
       for (
-        let y = Math.max(0, shadeY - 5);
-        y <= Math.min(v.map.length - 1, shadeY + 5);
+        let y = Math.max(0, shadeY - shadeRadius);
+        y <= Math.min(v.map.length - 1, shadeY + shadeRadius);
         y++
       )
         for (
-          let x = Math.max(0, shadeX - 5);
-          x <= Math.min(v.map[y].length - 1, shadeX + 5);
+          let x = Math.max(0, shadeX - shadeRadius);
+          x <= Math.min(v.map[y].length - 1, shadeX + shadeRadius);
           x++
         )
           if (game.visibleAt(state, x, y)) pen.clearRect(x, y, 1, 1);
@@ -749,7 +822,21 @@ function draw(time) {
         hit: at(hit, 230),
         swing: at(blow, 240),
       });
+      if (aimedSpell && (aimedSpell.target === "enemy" || aimedSpell.burst)) {
+        ctx.strokeStyle = "#dfc5fc";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(ex * 32 + 2, ey * 32 + 2, 28, 28);
+      }
       if (e.frozen || e.chilled) drawFrost(ctx, ex, ey);
+      if (e.sleepUntil > state.turn || e.slowUntil > state.turn) {
+        ctx.save();
+        ctx.font = "bold 9px monospace";
+        ctx.fillStyle = "#241f2e";
+        ctx.fillRect(ex * 32 + 24, ey * 32 + 3, 8, 10);
+        ctx.fillStyle = "#ead1fa";
+        ctx.fillText(e.sleepUntil > state.turn ? "z" : "↓", ex * 32 + 25, ey * 32 + 11);
+        ctx.restore();
+      }
       if (e.hp < e.maxHp) {
         ctx.fillStyle = "#211820";
         ctx.fillRect(e.x * 32 + 6, e.y * 32 + 1, 20, 2);
@@ -805,6 +892,7 @@ function draw(time) {
       220,
     ),
   });
+  drawSpellEffects(ctx, frames, time);
   for (const e of frames.filter(f => ["hit", "trap", "cache"].includes(f.type))) {
     const shard = e.kind === "shard";
     const shardArc = e.via === "shatter";
@@ -842,7 +930,7 @@ function setup() {
     });
   };
   sheet.addEventListener("cancel", (e) => {
-    if (blocked) e.preventDefault();
+    if (blocked || state.hero.progression.creating) e.preventDefault();
   });
   hud();
   tell(
@@ -850,12 +938,15 @@ function setup() {
       ? "Follow the path to the mine entrance."
       : "Tap the stone floor to explore.",
   );
-  for (const id of ["pack", "heal", "portal"])
+  for (const id of ["pack", "spells", "heal", "portal"])
     paintIcon($(id).querySelector("canvas"), id);
   $("pack").onclick = pack;
+  $("spells").onclick = spells;
+  const cancelCast = () => { clearAim(); tell("Cast canceled."); };
+  $("cancel-aim").onclick = cancelCast;
   $("menu").onclick = menu;
   $("map-toggle").onclick = floorMap;
-  $("run-exit").onclick = () => startExploredTravel(state.mine.exit);
+  $("run-exit").onclick = () => { clearAim(); startExploredTravel(state.mine.exit); };
   $("dismiss").onclick = () => sheet.close();
   for (const [id, action] of [
     ["heal", game.heal],
@@ -865,6 +956,7 @@ function setup() {
       if (!blocked) {
         walking++;
         trail = [];
+        clearAim();
         apply(action(state));
       }
     };
@@ -887,10 +979,25 @@ function setup() {
       e.preventDefault();
       act(state.hero.x + offsets[e.key][0], state.hero.y + offsets[e.key][1], false);
     }
+    if (e.key === "Escape" && aimedSpell) cancelCast();
+    if (e.key === "s") spells();
     if (e.key === "i") pack();
     if (e.key === "m") floorMap();
   });
   requestAnimationFrame(draw);
+  showStartScreen();
+}
+function showStartScreen() {
+  if (state.hero.progression.creating) {
+    $("dismiss").hidden = true;
+    createHeroSheet(state, pointUI, () => {
+      $("dismiss").hidden = false;
+      sheet.close();
+      showStartScreen();
+    });
+    return;
+  }
+  $("dismiss").hidden = blocked;
   if (save.shared && new URLSearchParams(location.search).has("phone")) {
     history.replaceState(null, "", location.pathname);
     void pairPhone();
@@ -899,6 +1006,7 @@ function setup() {
 function prepareCampaign(campaign) {
   game.upgradeMineLayout(campaign);
   ensureEarlyGear(campaign);
+  ensureProgression(campaign);
   syncVitals(campaign);
   surveyFloor(campaign);
 }
@@ -914,10 +1022,12 @@ openSave(game.createGame, tell, prepareCampaign, text => { $("save-status").text
           walking++;
           trail = [];
           frames = [];
+          clearAim();
           if (sheet.open) sheet.close();
           hud();
           previousTurn = state.turn;
           tell(resumeMessage());
+          showStartScreen();
         }
       } catch {
         $("save-status").textContent = "Sync paused";
