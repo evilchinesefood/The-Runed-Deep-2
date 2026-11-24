@@ -1,9 +1,14 @@
+import {isFloodAttack} from "./enemy-attacks.js";
+
 // One warning per threatened tile, even when several attacks overlap.
 export function warningTiles(enemies, canSee) {
   const tiles = new Map();
   for (const enemy of enemies) {
     for (const tile of enemy.intent?.tiles ?? []) {
-      if (canSee(tile.x, tile.y)) tiles.set(tile.x + "," + tile.y, tile);
+      if (!canSee(tile.x, tile.y)) continue;
+      const key = tile.x + "," + tile.y;
+      if (isFloodAttack(enemy.intent.attack)) tiles.set(key, {...tile, flood:true});
+      else if (!tiles.has(key)) tiles.set(key, tile);
     }
   }
   return [...tiles.values()];
@@ -12,12 +17,14 @@ export function warningTiles(enemies, canSee) {
 export function warningText(enemies, hero) {
   const ready = enemies.filter(e => e.intent);
   if (!ready.length) {
+    if (enemies.some(e => e.kind === "sluice-warden" && e.recovering))
+      return {title:"Sluice Warden · Recovering", hint:"The gate is draining for one turn"};
     const keeper = enemies.find(e => e.kind === "bell-keeper" && e.recovering);
     return keeper ? {title:"Bell Keeper · Recovering", hint:"The clapper is down for one turn"} : null;
   }
   const incoming = ready.find(e => e.intent.tiles.some(t => t.x === hero.x && t.y === hero.y));
   const first = incoming ?? ready[0];
-  const cue = {"bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
+  const cue = {"flood-lane":"Step sideways off the arrows", "twin-flood":"Step clear of both flood lanes", "bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
   return {
     title: first.name + " · " + first.intent.label,
     hint: (incoming ? (cue ?? "Move off the marked tiles") : "Keep clear of marked tiles") +
@@ -29,6 +36,22 @@ export function drawWarningTiles(ctx, tiles) {
   ctx.save();
   for (const tile of tiles) {
     const x = tile.x * 32, y = tile.y * 32;
+    if (tile.flood) {
+      ctx.fillStyle = "#239eae77";
+      ctx.fillRect(x + 1,y,30,32);
+      ctx.fillStyle = "#a0fff4";
+      ctx.fillRect(x + 1,y,2,32);
+      ctx.fillRect(x + 29,y,2,32);
+      ctx.beginPath();
+      for (const top of [6,16]) {
+        ctx.moveTo(x + 8,y + top);
+        ctx.lineTo(x + 16,y + top + 6);
+        ctx.lineTo(x + 24,y + top);
+      }
+      ctx.strokeStyle = "#10333f"; ctx.lineWidth = 5; ctx.stroke();
+      ctx.strokeStyle = "#d8ffef"; ctx.lineWidth = 2; ctx.stroke();
+      continue;
+    }
     ctx.fillStyle = "#de5b2952";
     ctx.fillRect(x + 1, y + 1, 30, 30);
     ctx.strokeStyle = "#ffd79695";
@@ -94,6 +117,17 @@ export function drawEnemyReleases(ctx, frames, time) {
     }
     for (const tile of frame.tiles) {
       const x = tile.x * 32 + 16, y = tile.y * 32 + 16;
+      if (isFloodAttack(frame.attack)) {
+        ctx.fillStyle = "#39b3b9aa";
+        ctx.fillRect(x - 15,y - 16,30,32);
+        ctx.strokeStyle = "#d1fff0";
+        ctx.lineWidth = 3;
+        const crest = y - 13 + t * 22;
+        ctx.beginPath(); ctx.moveTo(x - 14, crest); ctx.lineTo(x - 6, crest + 2);
+        ctx.lineTo(x + 1,crest - 1); ctx.lineTo(x + 7,crest + 2); ctx.lineTo(x + 14,crest);
+        ctx.stroke();
+        continue;
+      }
       if (frame.attack === "bell-toll") {
         ctx.strokeStyle = "#ffe6a1";
         ctx.lineWidth = 1.5;

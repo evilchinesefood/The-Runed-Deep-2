@@ -1,3 +1,4 @@
+import { drawSluiceGate } from "./sluice-gate.js";
 import { drawFoundryBell } from "./foundry-bell.js";
 import { drawDiscovery } from "./discovery-art.js";
 // Every outline comes from the simulation grid. The authored paintings supply small
@@ -495,7 +496,8 @@ export function paintMine(c, map, mine, lights, tracks) {
     const kind = skin.sprites[feature.kind]
       ? feature.kind
       : theme.setPieces[i % theme.setPieces.length];
-    if (feature.kind === "foundry-bell") drawFoundryBell(c, px, py);
+    if (feature.kind === "sluice-gate") drawSluiceGate(c, px, py);
+    else if (feature.kind === "foundry-bell") drawFoundryBell(c, px, py);
     else drawSprite(c, skin, kind, px, py);
     lamp(c, px + 4, py + 55);
     lights.push([px + 4, py + 42, 65]);

@@ -59,9 +59,14 @@ Each of the four sections has ten non-boss inhabitants. The first floor introduc
 
 A guard's chest contains double cache gold and a top-base item with at least two affixes, always rare or better. See the [strongbox reward rules](docs/loot-progression.md). Visit the Resting Stag to preview and retrain your attributes. The first change is free, then each visit costs four gold per hero level when you confirm a change.
 
-## Cinder Winch Rift
+## Mine rifts
 
-Reach mine floor 4, take a portal to town, and choose **Cinder Winch Rift** at the mine entrance. Start on Tier 1. Defeating the Bell Keeper unlocks the next tier, up to Tier 5. Pick an unlocked tier at the entrance. Reopening the entrance selects the tier you last entered. You can farm it for as long as you like.
+Portal to town and visit the mine entrance to choose a rift. Each has three fights and its own five tiers. Choose when to move up. Clearing a tier opens the next one for that rift and the entrance remembers the last tier you entered there.
+
+| Rift | Unlock | Encounters |
+| --- | --- | --- |
+| Cinder Winch | Reach mine floor 4 | Clear Chain Yard and Slag Crossing, then face the Bell Keeper in The Toll House. Escape its marked band and punish the clapper swing during recovery. |
+| Drowned Cut | Reach the Drowned Cut in the mine | Fight an elite Eel Spearfisher in Reed Landing and an elite Breakwater Boar on Breakwater Bridge. In The Sluice Works, watch the Sluice Warden’s flood warning and step sideways into dry ground before the water hits. |
 
 | Rift tier | Enemy Life multiplier | Extra enemy hit damage | Drop item level |
 | --- | --- | --- | --- |
@@ -73,9 +78,9 @@ Reach mine floor 4, take a portal to town, and choose **Cinder Winch Rift** at t
 
 The entrance previews the base damage a weapon can drop with on your selected tier and the next tier. Blacksmith upgrades and your hero’s attributes apply separately.
 
-Defeat the two elites in **Chain Yard** and **Slag Crossing** to open each room’s downstairs. In **The Toll House**, step off the Bell Keeper’s marked band when it rings. Dodge the clapper swing and use its recovery turn to attack. The elites give extra gear rolls and the Keeper awards a rare-or-better item from the existing Cinder Winch loot pool.
+Each elite opens the route forward and gives an extra gear roll. Each boss awards a rare-or-better item from its mine section’s existing pool. Drowned Cut favors bows and frostbound gear.
 
-After victory, tap **Claim** to bring your haul back to town. The recap compares the turns you spent in the Keeper’s chamber through the killing blow with your previous clear on that same tier. The recap also shows your fewest recorded turns on that tier. Older campaigns use the fastest clear still present in their saved records. Visit the blacksmith or choose **Return to mine** in the recap to resume at your saved tile. Leaving early or dying also returns you to town with the gear you earned. Your mine checkpoint stays available through the town portal.
+After victory, tap **Claim**. The haul recap shows turns spent in the boss chamber through the killing blow, your previous clear, and your personal best for that rift and tier. Existing Bell Keeper records stay with Cinder Winch. Choose **Return to mine** to resume at your saved tile, or visit the blacksmith first. If you retreat or die, you keep earned gear and can resume the mine through the town portal.
 
 ## Between runs
 

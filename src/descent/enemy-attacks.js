@@ -1,6 +1,7 @@
 // Threatened cells are captured when an enemy raises its weapon. The same
 // cells drive the board overlay, saved campaign and eventual damage check.
 const labels = {
+  "flood-lane": "Flood Lane", "twin-flood": "Twin Flood", "valve-bash": "Valve Bash",
   "bell-toll": "Bell Toll", "clapper-swing": "Clapper Swing",
   slinger: "Aimed Shot", keeper: "Overhead Swing", lancer: "Spear Thrust",
   bombardier: "Fuse Bomb", charger: "Bull Rush", chanter: "Rune Cross",
@@ -12,7 +13,47 @@ const cardinal = compass.filter(([x,y]) => !x || !y);
 const diagonal = compass.filter(([x,y]) => x && y);
 const same = (a, b) => a.x === b.x && a.y === b.y;
 
-export function planEnemyAttack(role, enemy, hero, canStep, occupied) {
+export function isFloodAttack(attack) {
+  return attack === "flood-lane" || attack === "twin-flood";
+}
+
+// The north gate feeds each channel from its upstream edge. Rock, water pockets
+// and closed doors break a lane. Never offer a flood without a one-step escape.
+function planFlood(enemy, hero, map, canStep, occupied) {
+  if (!map || Math.max(Math.abs(hero.x - enemy.x), Math.abs(hero.y - enemy.y)) > 6) return null;
+  function channel(x) {
+    const tiles = [];
+    for (let y = 1; y < map.length; y++) {
+      const tile = {x, y};
+      if (canStep({x,y:y-1}, tile)) tiles.push(tile);
+      else if (tiles.length) break;
+    }
+    return tiles;
+  }
+  const target = {x:hero.x, y:hero.y};
+  const primary = channel(hero.x);
+  if (!primary.some(t => same(t, hero))) return null;
+  const escapes = compass.map(([dx,dy]) => ({x:hero.x+dx,y:hero.y+dy})).filter(t =>
+    t.x !== hero.x && canStep(hero,t) && !occupied(t) && !same(t,enemy) && !"<>".includes(map[t.y][t.x]));
+  if (!escapes.length) return null;
+  if (enemy.twinFlood) {
+    const side = Math.sign(enemy.x - hero.x) || 1;
+    for (const offset of [side, -side]) {
+      const secondary = channel(hero.x + offset);
+      if (secondary.some(t => t.y === hero.y) && escapes.some(t => t.x !== hero.x + offset))
+        return {attack:"twin-flood", label:labels["twin-flood"], target, tiles:[...primary,...secondary]};
+    }
+  }
+  return {attack:"flood-lane", label:labels["flood-lane"], target, tiles:primary};
+}
+
+export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
+  if (role === "sluice-warden") {
+    const flood = planFlood(enemy, hero, map, canStep, occupied);
+    if (flood || !canStep(enemy,hero)) return flood;
+    const target = {x:hero.x,y:hero.y};
+    return {attack:"valve-bash",label:labels["valve-bash"],target,tiles:[target]};
+  }
   const attack = role === "bell-keeper" ? enemy.nextBellAttack ?? "bell-toll" : role;
   if (!Object.hasOwn(labels, attack)) return null;
   const dx = hero.x - enemy.x, dy = hero.y - enemy.y;
@@ -72,5 +113,5 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied) {
 }
 
 export function recoversAfter(attack) {
-  return attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
+  return isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
 }

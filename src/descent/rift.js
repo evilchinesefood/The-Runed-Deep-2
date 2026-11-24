@@ -10,25 +10,57 @@ export const RIFT_TIERS = [
   { tier:5, healthMultiplier:4.5, damageBonus:14, itemLevel:20 },
 ];
 
+export const RIFTS = {
+  winch: {
+    title:"Cinder Winch Rift", bossName:"Bell Keeper", bossLabel:"Keeper", unlockHint:"Reach floor 4",
+    bossHint:"Step off the ringing band. Attack while the clapper is down.",
+    encounters:[
+      {kind:"kobold-slinger", name:"Elite Winch Slinger"},
+      {kind:"winch-bombardier", name:"Elite Powder Sapper"},
+      {kind:"bell-keeper", name:"Bell Keeper"},
+    ],
+  },
+  cut: {
+    title:"Drowned Cut Rift", bossName:"Sluice Warden", bossLabel:"Warden", unlockHint:"Reach Drowned Cut",
+    bossHint:"Step sideways off the arrows. Attack while the gates drain.",
+    encounters:[
+      {kind:"cut-lancer", name:"Elite Eel Spearfisher"},
+      {kind:"cut-charger", name:"Elite Breakwater Boar"},
+      {kind:"sluice-warden", name:"Sluice Warden"},
+    ],
+  },
+};
+
+export const activeRiftId = state => state.rift?.id ?? "winch";
+
+// Original campaigns store Cinder progress directly on the campaign object.
+export function riftCampaign(state, id) {
+  if (id === "winch") return state;
+  state.riftsById ??= {};
+  return state.riftsById[id] ??= {};
+}
+
 const oldTier = difficulty => difficulty === "hard" ? 2 : 1;
 export function activeRiftTier(state) {
   return state.rift.tier ?? oldTier(state.rift.difficulty);
 }
 
-export function riftAccess(state) {
+export function riftAccess(state, id = "winch") {
+  if (id !== "winch") return state.riftsById?.[id]?.riftProgress ?? {unlocked:1, selected:1};
   if (state.riftProgress) return state.riftProgress;
   // The old save retained its latest haul and difficulty. An active run
   // overwrote that difficulty, so only its own victory identifies its tier.
   let cleared = 0;
-  if (state.rift?.cleared) cleared = activeRiftTier(state);
-  else if (state.lastHaul?.rift === "cleared")
+  if (state.rift?.cleared && activeRiftId(state) === "winch") cleared = activeRiftTier(state);
+  else if (state.lastHaul?.rift === "cleared" && (state.lastHaul.riftId ?? "winch") === "winch")
     cleared = state.rift ? 1 : oldTier(state.riftDifficulty);
   const unlocked = Math.min(RIFT_TIERS.length, cleared + 1);
   return {unlocked, selected:Math.min(unlocked, oldTier(state.riftDifficulty))};
 }
 
 export function unlockNextRiftTier(state) {
-  const progress = state.riftProgress ??= {...riftAccess(state)};
+  const id = activeRiftId(state);
+  const progress = riftCampaign(state, id).riftProgress ??= {...riftAccess(state, id)};
   const cleared = activeRiftTier(state);
   const next = Math.min(RIFT_TIERS.length, cleared + 1);
   // An in-flight legacy Hard run can earn its first recorded victory here.
@@ -47,7 +79,7 @@ export function restoreKeeperBests(state) {
     if (Number.isInteger(turns) && turns > 0) bests[tier] = turns;
   }
   const haul = state.lastHaul;
-  if (haul?.rift === "cleared" && Number.isInteger(haul.riftTier) && haul.keeperTurns > 0) {
+  if (haul?.rift === "cleared" && (haul.riftId ?? "winch") === "winch" && Number.isInteger(haul.riftTier) && haul.keeperTurns > 0) {
     const tier = haul.riftTier;
     for (const turns of [haul.keeperTurns, haul.previousKeeperTurns]) {
       if (Number.isInteger(turns) && turns > 0) bests[tier] = Math.min(bests[tier] ?? turns, turns);
@@ -57,14 +89,9 @@ export function restoreKeeperBests(state) {
   state.keeperBestTurnsByTier = bests;
 }
 
-const encounters = [
-  {kind:"kobold-slinger", name:"Elite Winch Slinger"},
-  {kind:"winch-bombardier", name:"Elite Powder Sapper"},
-  {kind:"bell-keeper", name:"Bell Keeper"},
-];
-
-export function makeRiftMine(stage, tier) {
-  const mine = createRiftRoom(stage);
+export function makeRiftMine(stage, tier, id = "winch") {
+  const mine = createRiftRoom(stage, id);
+  const {encounters} = RIFTS[id];
   const {kind, name} = encounters[stage];
   const boss = stage === encounters.length - 1;
   const base = enemyDefinition(kind).hp + 3 * (RIFT_DEPTH - 1);

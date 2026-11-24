@@ -1,6 +1,6 @@
 // Hand-cut arenas use the ordinary mine terrain and movement rules. The
 // approach, exit and elite spawn are kept in the same sketch as the walls.
-const chambers = [
+const winch = [
   {
     title: "Chain Yard",
     rows: [
@@ -36,15 +36,53 @@ const chambers = [
   },
 ];
 
-export function createRiftRoom(stage) {
-  const chamber = chambers[stage];
+const cut = [
+  {
+    title: "Reed Landing",
+    rows: [
+      "###############", "###############", "###...#########",
+      "##..>.......w##", "#ww.....@...ww#", "#www..=.....ww#",
+      "##wwww=ww...w##", "##ww..=......##", "###...<....####",
+      "#####.....#####", "######...######", "###############",
+    ],
+    feature: {x:8, y:2, kind:"bucket-crane"},
+    props: [{x:4,y:9,kind:"mooring"}],
+  },
+  {
+    title: "Breakwater Bridge",
+    rows: [
+      "###############", "###############", "######...######",
+      "###.......>..##", "##....@......##", "#ww.....ww...##",
+      "#www==w=www...#", "##....w=ww...##", "##...<.......##",
+      "####.......####", "#####....######", "###############",
+    ],
+    feature: {x:4, y:2, kind:"pump-wheel"},
+    props: [{x:12,y:9,kind:"barrel"}],
+  },
+  {
+    title: "The Sluice Works",
+    rows: [
+      "###############", "###############", "###############",
+      "###w.......w###", "##ww...@...ww##", "#ww.........ww#",
+      "#w...........w#", "#w...........w#", "##.....<....>##",
+      "###.........###", "#####.....#####", "###############",
+    ],
+    feature: {x:7, y:2, kind:"sluice-gate"},
+    props: [{x:2,y:3,kind:"mooring"},{x:12,y:3,kind:"mooring"}],
+  },
+];
+
+const chambers = {winch, cut};
+
+export function createRiftRoom(stage, id = "winch") {
+  const chamber = chambers[id]?.[stage];
   if (!chamber) throw new RangeError("Unknown Rift chamber " + stage);
   function position(mark) {
     const y = chamber.rows.findIndex(row => row.includes(mark));
     return {x:chamber.rows[y].indexOf(mark), y};
   }
   return {
-    layoutVersion:3, style:"winch", plan:chamber.title, planId:stage,
+    layoutVersion:3, style:id, plan:chamber.title, planId:stage,
     map:chamber.rows.map(row => row.replace("@", ".")),
     entry:position("<"), exit:position(">"), spawn:position("@"),
     rooms:[{cx:7,cy:6,w:9,h:6}],

@@ -1,7 +1,7 @@
 import "./style.css";
 import qrcode from "qrcode-generator";
 import * as game from "./game.js";
-import { activeRiftTier, restoreKeeperBests } from "./rift.js";
+import { RIFTS, activeRiftId, activeRiftTier, restoreKeeperBests } from "./rift.js";
 import { openSpellbook, drawSpellEffects } from "./spellbook-ui.js";
 import { mapSignals } from "./mine-survey.js";
 import { createHeroSheet, spendSheet, retrainSheet } from "./attributes-ui.js";
@@ -131,9 +131,10 @@ function hud() {
     $("place").textContent = "The Resting Stag";
   } else if (state.rift) {
     const rift = state.rift;
+    const destination = RIFTS[activeRiftId(state)];
     const gate = !rift.cleared && !state.mine.enemies.length ? " · Stairs open" : "";
-    $("region").textContent = "Cinder Winch Rift · Tier " + activeRiftTier(state) + gate;
-    $("place").textContent = rift.cleared ? "Bell Keeper defeated" : "Fight " + (rift.stage + 1) + "/3 · " + state.mine.plan;
+    $("region").textContent = destination.title + " · Tier " + activeRiftTier(state) + gate;
+    $("place").textContent = rift.cleared ? destination.bossName + " defeated" : "Fight " + (rift.stage + 1) + "/3 · " + state.mine.plan;
   } else {
     const progress = game.mineProgress(state);
     const theme = getMineTheme(progress.style);
@@ -462,7 +463,7 @@ function floorMap() {
   const inTown = state.area === "town";
   const position = inTown ? state.returnTile : state.hero;
   let centerMap;
-  show(state.rift ? "Cinder Winch Rift · Fight " + (state.rift.stage + 1) : getMineTheme(state.mine.style).title + " · Floor " + state.floor, state.mine.plan ?? "Explored floor", () => {
+  show(state.rift ? RIFTS[activeRiftId(state)].title + " · Fight " + (state.rift.stage + 1) : getMineTheme(state.mine.style).title + " · Floor " + state.floor, state.mine.plan ?? "Explored floor", () => {
     const viewport = add("div", "", "survey-viewport");
     const canvas = document.createElement("canvas");
     viewport.append(canvas);
@@ -525,8 +526,9 @@ function menu() {
       "Tap a passage to follow it to the next choice. Travel pauses for enemies and new finds. Tap an enemy once per attack. A bow reaches visible foes up to four tiles away.",
     );
     if (state.rift) {
-      stat("Cinder Winch Rift", "Fight " + (state.rift.stage + 1) + " of 3");
-      para("Clear each room to open its stairs. Watch the marked tiles when the bell rings. Claim your haul after the Keeper falls.");
+      const destination = RIFTS[activeRiftId(state)];
+      stat(destination.title, "Fight " + (state.rift.stage + 1) + " of 3");
+      para("Clear each room to open its stairs. " + destination.bossHint + " Claim your haul after the boss falls.");
     } else if (state.area === "mine") {
       const progress = game.mineProgress(state);
       stat(

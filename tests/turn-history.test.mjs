@@ -22,3 +22,11 @@ test("a Shatter kill records its ice shards, follow-up arc and Conduit freeze in
   ]});
   assert.equal(state.turnHistory[0].text, "Shatter burst from the frozen foe. Ice shard dealt 4 damage ×2. Shard lightning dealt 2 damage. Hoarfrost Conduit froze the arc target.");
 });
+
+test("each boss names its own reward in the turn log, including older Keeper rewards", () => {
+  for (const [riftId, boss] of [[undefined, "Bell Keeper"], ["winch", "Bell Keeper"], ["cut", "Sluice Warden"]]) {
+    const state = {turn: 2};
+    recordTurn(state, 1, {ok:true, events:[{type:"rift-reward", rank:"boss", riftId, name:"Iron Bow"}]});
+    assert.equal(state.turnHistory[0].text, boss + " reward: Iron Bow.");
+  }
+});

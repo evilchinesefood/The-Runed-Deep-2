@@ -314,11 +314,37 @@ function bellKeeperFigure(c, intent, swing, flash) {
   box(c,tipX-2,tipY,4,3,ink("#9a8375"));
 }
 
+function sluiceWardenFigure(c, intent, swing, flash) {
+  const ink = color => flash || color;
+  const metal = ink("#94694d"), rim = ink("#e5b676"), dark = ink("#172c33");
+  printBody(c,heavy,2,9,palettes.cut,flash);
+  // A riveted diving hood above a tarred canvas apron.
+  shape(c,[[4,14],[5,6],[9,2],[16,2],[21,6],[22,14],[18,17],[7,17]],dark);
+  shape(c,[[6,12],[7,6],[10,4],[16,4],[19,7],[20,13],[17,15],[8,15]],metal);
+  box(c,8,7,10,6,dark); box(c,9,8,8,3,ink("#91e3dc")); box(c,12,7,2,6,metal);
+  box(c,5,14,16,2,rim);
+  shape(c,[[6,17],[19,17],[17,27],[13,25],[7,28]],ink("#2a625e"));
+  stroke(c,8,18,16,22,rim,2);
+  // The Warden hoists the bronze valve wheel above one shoulder to open the gate.
+  const x = 24, y = intent ? 9 : 19 - swing;
+  handle(c,17,20,x,y,metal,flash);
+  const wheel = [[-5,-7],[3,-7],[7,-3],[7,4],[3,7],[-5,7],[-8,3],[-8,-3],[-5,-7]];
+  for (const [width,color] of [[4,dark],[2,rim]]) {
+    for (let n=1; n<wheel.length; n++) {
+      const [a,b]=wheel[n-1], [d,e]=wheel[n];
+      stroke(c,x+a-1,y+b,x+d-1,y+e,color,width);
+    }
+  }
+  stroke(c,x-6,y,x+5,y,metal,2); stroke(c,x,y-6,x,y+6,metal,2);
+  box(c,x-1,y-1,3,3,ink("#b4ffee"));
+}
+
 export function drawEnemyFigure(c, enemy, intent, swingPhase, flash) {
   const p = palettes[enemy.theme];
   const wind = Boolean(intent);
   const swing = swingPhase === null ? 0 : Math.round(3*Math.sin(swingPhase*Math.PI));
   const {role,theme} = enemy;
+  if (role === "sluice-warden") return sluiceWardenFigure(c,intent,swing,flash);
   if (role === "bell-keeper") return bellKeeperFigure(c,intent,swing,flash);
   if (role === "skitter" || role === "rat" || role === "charger") {
     beastFigure(c,enemy,p,wind,swing,flash);

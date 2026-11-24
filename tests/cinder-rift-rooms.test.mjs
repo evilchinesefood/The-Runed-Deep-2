@@ -4,15 +4,16 @@ import {createRiftRoom} from "../src/descent/rift-rooms.js";
 
 test("every Rift chamber connects its entry, elite and exit, with escape tiles beside the fight", () => {
   const plans = new Set();
-  for (let stage = 0; stage < 3; stage++) {
-    const room = createRiftRoom(stage);
+  for (const id of ["winch","cut"]) for (let stage = 0; stage < 3; stage++) {
+    const room = createRiftRoom(stage,id);
+    assert.equal(room.style,id);
     const {map,entry,spawn,exit} = room;
     plans.add(room.plan);
     assert.ok(map.every(row => row.length === map[0].length));
     assert.equal(map[entry.y][entry.x], "<");
     assert.equal(map[exit.y][exit.x], ">");
     const key = ({x,y}) => x + "," + y;
-    const open = (x,y) => ".r<>".includes(map[y]?.[x] ?? "#");
+    const open = (x,y) => ".r=<>".includes(map[y]?.[x] ?? "#");
     const walk = [entry], seen = new Set([key(entry)]);
     for (const p of walk) {
       for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
@@ -33,5 +34,5 @@ test("every Rift chamber connects its entry, elite and exit, with escape tiles b
     assert.ok(room.props.every(p => map[p.y][p.x] === "#"));
     assert.equal(map.flatMap(row => [...row]).filter(t => t === "@" || t === ">").length, 1);
   }
-  assert.equal(plans.size,3);
+  assert.equal(plans.size,6);
 });

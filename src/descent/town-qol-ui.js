@@ -1,10 +1,10 @@
-import { enterFromTown, enterRift, leaveRift, portal, reachedThemes, damage } from "./game.js";
+import { enterFromTown, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
 import { buildStats, dropFigure, equipPlan, equipmentSlot, projectEquipment, protection, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, RUNES, SETS, UNIQUES } from "./loot-rules.js";
 import { wornPosition } from "./pack.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
 import { drawFigure } from "./figures.js";
-import { RIFT_DEPTH, RIFT_TIERS, riftAccess } from "./rift.js";
+import { RIFTS, RIFT_TIERS, activeRiftId, riftAccess } from "./rift.js";
 import { riftWeaponRange } from "./gear-catalog.js";
 
 function haulItemRow(button, item, difference, equipped, blocked) {
@@ -78,12 +78,14 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
       choice("Back", entrance);
     });
   }
-  function startRift() {
-    const {unlocked, selected} = riftAccess(state);
+  function startRift(id) {
+    const destination = RIFTS[id];
+    const {unlocked, selected} = riftAccess(state, id);
     function preview(tier) {
       const range = riftWeaponRange(state, tier);
-      show("Mine entrance", "Cinder Winch Rift", () => {
-        para("Two elites, then the Bell Keeper. Each elite drops extra gear. The Keeper drops a rare or better item.");
+      show("Mine entrance", destination.title, () => {
+        para("Two elites, then the " + destination.bossName + ". Each elite drops extra gear. The boss drops a rare or better item.");
+        stat("Favored loot", getMineTheme(id).loot.hint);
         const row = add("div", "", "rift-tiers");
         row.setAttribute("role", "group");
         row.setAttribute("aria-label", "Rift difficulty");
@@ -106,11 +108,11 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
           stat("Tier " + (tier + 1) + " weapon preview", next.min + "–" + next.max);
         }
         if (unlocked < RIFT_TIERS.length) {
-          para("Defeat the Keeper on Tier " + unlocked + " to unlock Tier " + (unlocked + 1) + ".");
+          para("Defeat the " + destination.bossLabel + " on Tier " + unlocked + " to unlock Tier " + (unlocked + 1) + ".");
         }
         choice("Enter Tier " + tier, () => {
           close();
-          apply(enterRift(state, tier));
+          apply(enterRift(state, tier, id));
         }, true);
         choice("Back", entrance);
       });
@@ -119,7 +121,7 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
   }
   function exitRift() {
     if (state.rift.cleared) return apply(leaveRift(state));
-    show("Cinder Winch Rift", "Leave the Rift?", () => {
+    show(RIFTS[activeRiftId(state)].title, "Leave the Rift?", () => {
       para("Return to town with the gear you’ve earned. Your next Rift starts at the first fight.");
       choice("Stay in the Rift", close, true);
       choice("Leave for town", () => { close(); apply(leaveRift(state)); });
@@ -132,21 +134,25 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
       choice("Continue · Floor " + state.floor + " · " + difficulty, () => descend("continue"), true);
       if (theme.loot) para(theme.title + " · " + theme.loot.hint);
       choice("Start a fresh descent", hunts);
-      const unlocked = state.deepest >= RIFT_DEPTH;
-      choice(unlocked ? "Cinder Winch Rift" : "Cinder Winch Rift · Reach floor " + RIFT_DEPTH, startRift, false, !unlocked);
+      for (const [id, destination] of Object.entries(RIFTS)) {
+        const available = riftAvailable(state, id);
+        choice(destination.title + (available ? "" : " · " + destination.unlockHint),
+          () => startRift(id), false, !available);
+      }
     });
   }
   function recap() {
     const haul = state.lastHaul;
     if (!haul) return;
-    const outcome = {cleared:"Bell Keeper defeated", retreated:"Rift abandoned", defeated:"Fallen in the Rift"};
-    const riftTitle = "Cinder Winch Rift" + (haul.riftTier ? " · Tier " + haul.riftTier : "");
+    const destination = RIFTS[haul.riftId ?? "winch"];
+    const outcome = {cleared:destination.bossName + " defeated", retreated:"Rift abandoned", defeated:"Fallen in the Rift"};
+    const riftTitle = destination.title + (haul.riftTier ? " · Tier " + haul.riftTier : "");
     show(haul.rift ? riftTitle : "Last outing · Floor " + haul.floor, outcome[haul.rift] ?? "Your haul", () => {
       if (haul.rift === "cleared") {
         if (Number.isInteger(haul.keeperTurns)) {
           const turns = n => n + (n === 1 ? " turn" : " turns");
           const best = Number.isInteger(haul.bestKeeperTurns) ? " · Best " + haul.bestKeeperTurns : "";
-          stat("Keeper fight", turns(haul.keeperTurns) + best);
+          stat(destination.bossLabel + " fight", turns(haul.keeperTurns) + best);
           if (Number.isInteger(haul.previousKeeperTurns)) {
             const delta = haul.keeperTurns - haul.previousKeeperTurns;
             const pace = delta ? Math.abs(delta) + (delta < 0 ? " fewer" : " more") + " this time" : "Same pace";
