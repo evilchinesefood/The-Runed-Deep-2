@@ -52,3 +52,24 @@ test("a town haul stays reviewable while a new trip counts fresh gains", () => {
   assert.deepEqual(copy.haul.itemIds,[]);
   assert.deepEqual(copy.lastHaul,s.lastHaul);
 });
+
+test("hunt a previously visited theme in a fresh mine while unreached themes stay gated", () => {
+  const s = atEntrance(148);
+  const initial = structuredClone(s);
+  assert.equal(enterFromTown(s, "hard", "cloister").ok, false);
+  assert.deepEqual(s, initial);
+
+  // Existing saves already store these floors even without an unlock list.
+  s.descent.visited[6] = {style:"cut"};
+  assert.ok(enterFromTown(s, "hard", "cut").ok);
+  assert.equal(s.floor, 1 + s.descent.lengths[0]);
+  assert.equal(s.mine.style, "cut");
+  assert.equal(s.descent.difficulty, "hard");
+  assert.ok(s.reachedThemes.includes("cut"));
+  assert.deepEqual(s.descent.visited, {});
+  const loaded = JSON.parse(JSON.stringify(s));
+  loaded.area = "town";
+  Object.assign(loaded.hero, {x:10, y:4});
+  assert.ok(enterFromTown(loaded, "normal", "winch").ok);
+  assert.ok(loaded.reachedThemes.includes("cut"));
+});

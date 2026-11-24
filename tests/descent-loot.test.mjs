@@ -21,7 +21,9 @@ test("kills bank saleable goods and milestones continue after a death and reload
   const earned = state.mine.drops.filter((d) => d.earned);
   const ordinary = state.ordinary;
   assert.ok(ordinary >= 5);
-  assert.equal(earned.find((d) => d.id === "loot-5").item.style, "ember-maul");
+  const milestone = earned.find((d) => d.id === "loot-5").item;
+  assert.equal(milestone.slot, "weapon");
+  assert.equal(milestone.base, 8);
   const p = { x: state.hero.x + 1, y: state.hero.y };
   state.mine.traps = [{ ...p, kind: "tripwire", spent: false }];
   state.hero.hp = 1;
@@ -41,7 +43,7 @@ test("kills bank saleable goods and milestones continue after a death and reload
 
 test("the fourth-floor reward pool reaches every visual family and scales above the early bases", () => {
   const seen = new Set();
-  for (const slot of ["torso", "weapon"]) {
+  for (const slot of new Set(Object.values(GEAR_CATALOG).map(f => f.slot))) {
     for (let seed = 0; seed < 24; seed++) {
       const state = createGame(seed);
       const roll = (n) => seed % n;
@@ -50,12 +52,25 @@ test("the fourth-floor reward pool reaches every visual family and scales above 
       const family = GEAR_CATALOG[item.style];
       seen.add(item.style);
       assert.equal(dropFigure(item), family.visual);
-      state[slot] = item;
-      assert.equal(heroAppearance(state)[slot === "torso" ? "torsoStyle" : "weaponStyle"], family.visual);
+      state[slot === "ring" ? "ring1" : slot] = item;
+      const look = heroAppearance(state);
+      if (slot === "torso" || slot === "weapon") assert.equal(look[slot + "Style"], family.visual);
+      else assert.ok(look.gearStyles.includes(family.visual));
       const shallow = rollGear({...state, floor: 1}, "shallow", slot, roll);
       if (slot === "weapon") assert.ok(item.base > shallow.base);
       else assert.ok(protection(item) > protection(shallow));
     }
   }
   assert.deepEqual(seen, new Set(Object.keys(GEAR_CATALOG)));
+});
+
+test("Floor 1 rolls the maul, three mine weapons and bow with distinct worn and dropped art", () => {
+  const rolled = new Set();
+  for (let pick = 0; pick < 5; pick++) {
+    const item = rollGear({floor: 1}, "test", "weapon", n => pick % n);
+    rolled.add(item.style);
+    assert.equal(dropFigure(item), GEAR_CATALOG[item.style].visual);
+    assert.equal(heroAppearance({weapon: item}).weaponStyle, GEAR_CATALOG[item.style].visual);
+  }
+  assert.deepEqual(rolled, new Set(["ember-maul", "watch-sword", "verdigris-axe", "cinder-flail", "shaft-bow"]));
 });

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame, damage, equipStored, forge, forgeCost, sellOrdinary } from "../src/descent/game.js";
+import { attack, createGame, damage, equipStored, forge, forgeCost, sellOrdinary } from "../src/descent/game.js";
+import { rollGear } from "../src/descent/gear-catalog.js";
 import { protection } from "../src/descent/gear.js";
 import { FORGE_TILE, smithPreview, workGear } from "../src/descent/blacksmith.js";
 
@@ -18,14 +19,14 @@ test("one ordinary sale's worth buys a persistent weapon temper; torso has an in
   assert.equal(price, 6);
   const before = damage(state.weapon);
   assert.ok(forge(state).ok);
-  assert.equal(damage(state.weapon), before + 1);
+  assert.equal(damage(state.weapon), before + 2);
   assert.equal(state.gold, 100 - price);
   assert.equal(forgeCost(state), price + 4);
   const armor = smithPreview(state, "torso");
   assert.equal(armor.temper.gold, 6);
   assert.ok(workGear(state, "torso", "temper").ok);
   assert.equal(protection(state.torso), armor.temper.after);
-  assert.equal(damage(state.weapon), before + 1);
+  assert.equal(damage(state.weapon), before + 2);
 });
 
 test("paid enchant choices stay with the item across inventory swaps and reloads", () => {
@@ -119,4 +120,104 @@ test("selling surplus gear keeps two pieces and funds the lightning rune in one 
   assert.ok(workGear(state, "weapon", "rune").ok);
   assert.equal(state.gold, 0);
   assert.equal(state.ordinary, 0);
+});
+
+test("one temper on a first-floor milestone weapon turns a two-hit rat into a one-hit kill", () => {
+  const state = atSmith();
+  state.weapon = rollGear(state, "fifth-kill", "weapon", () => 0, true);
+  const untempered = structuredClone(state.weapon);
+  assert.equal(damage(untempered), 8);
+  const quote = smithPreview(state).temper;
+  assert.ok(forge(state).ok);
+  assert.equal(damage(state.weapon), quote.after);
+  assert.equal(quote.after, 10);
+
+  function hitsToKill(weapon) {
+    const fight = structuredClone(state);
+    const rat = fight.mine.enemies.find(enemy => enemy.kind === "rat");
+    fight.mine.enemies = [rat];
+    fight.area = "mine";
+    fight.weapon = weapon;
+    fight.mine.map = ["#####", "#...#", "#####"];
+    Object.assign(fight.hero, {x:1, y:1});
+    Object.assign(rat, {x:2, y:1});
+    let swings = 0;
+    while (rat.hp > 0) {
+      assert.ok(attack(fight, rat.id).ok);
+      swings++;
+    }
+    return swings;
+  }
+  assert.equal(hitsToKill(untempered), 2);
+  assert.equal(hitsToKill(state.weapon), 1);
+});
+
+test("better weapon bases temper harder while old work retains its price and damage", () => {
+  const state = atSmith();
+  state.weapon = {id:"old", name:"Old Glaive", base:17, bonus:3, enchantment:2};
+  assert.equal(damage(state.weapon), 22);
+  const quote = smithPreview(state).temper;
+  assert.equal(quote.gold, 18);
+  assert.equal(quote.after, 27);
+  assert.ok(forge(state).ok);
+  const restored = JSON.parse(JSON.stringify(state));
+  assert.equal(damage(restored.weapon), 27);
+  assert.equal(forgeCost(restored), 22);
+  assert.equal(smithPreview(restored).temper.after, 32);
+});
+
+test("the rune pouch moves one crafted rune between slots and leaves permanent powers intact", () => {
+  const state = atSmith();
+  state.weapon.effect = "Chain Lightning";
+  state.backpack = {id:"ore-pack", slot:"backpack", armor:0, style:"ore-satchel"};
+  assert.equal(workGear(state, "backpack", "socket", "rime").ok, false);
+  assert.ok(workGear(state, "backpack", "craft", "rime").ok);
+  assert.equal(state.runes.rime, 1);
+  assert.equal(state.gold, 88);
+  assert.equal(state.ordinary, 1);
+  assert.ok(workGear(state, "backpack", "socket", "rime").ok);
+  const restored = JSON.parse(JSON.stringify(state));
+  restored.pack.push(restored.backpack);
+  delete restored.backpack;
+  assert.equal(restored.runes.rime, 0);
+  assert.ok(workGear(restored, "weapon", "recover-rune", "ore-pack").ok);
+  assert.ok(workGear(restored, "weapon", "socket", "rime").ok);
+  assert.equal(restored.pack.at(-1).rune, null);
+  assert.equal(restored.weapon.rune, "rime");
+  assert.equal(restored.weapon.effect, "Chain Lightning");
+  assert.equal(restored.gold, 88);
+  assert.ok(workGear(restored, "weapon", "seal").ok);
+  assert.equal(workGear(restored, "torso", "recover-rune", restored.weapon.id).ok, false);
+  assert.equal(workGear(restored, "weapon", "socket", null).ok, false);
+});
+
+test("one selected affix gets a persistent paid offer and cleansing keeps the item's blood pact", () => {
+  const state = atSmith();
+  state.ring2 = {
+    id:"bane", name:"Bane", slot:"ring", level:8, armor:1, cursed:true,
+    curse:{stat:"vitality",value:-2},
+    affixes:[{id:"mighty", value:2}, {id:"inspired", value:1}],
+  };
+  const item = state.ring2;
+  const original = structuredClone(item.affixes);
+  assert.equal(workGear(state, "ring2","reforge",22).ok,false);
+  assert.equal(state.gold,100);
+  assert.ok(workGear(state,"ring2","reforge",1).ok);
+  assert.deepEqual(item.affixes,original);
+  assert.equal(state.gold,92);
+  assert.equal(workGear(state,"ring2","reforge",0).ok,false);
+  assert.ok(workGear(state,"ring2","keep-affix").ok);
+  assert.deepEqual(item.affixes,original);
+  assert.ok(workGear(state,"ring2","reforge",1).ok);
+  const expected = structuredClone(item.affixOffer.replacement);
+  assert.notEqual(expected.id,"mighty");
+  const restored = JSON.parse(JSON.stringify(state));
+  assert.ok(workGear(restored,"ring2","accept-affix").ok);
+  assert.deepEqual(restored.ring2.affixes, [original[0],expected]);
+  assert.ok(workGear(restored,"ring2","cleanse").ok);
+  assert.equal(restored.ring2.cursed,false);
+  assert.deepEqual(restored.ring2.curse,item.curse);
+  assert.deepEqual(restored.ring2.affixes, [original[0],expected]);
+  assert.equal(workGear(restored,"ring2","cleanse").ok,false);
+  assert.equal(restored.gold,66);
 });

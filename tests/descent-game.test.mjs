@@ -74,12 +74,12 @@ test("walk from the inn to the mine, fight, compare, sell, forge, and return to 
   assert.equal(sellOrdinary(state).ok, false);
   assert.equal(walkTo(state, 15, 8).interaction, "forge");
   assert.equal(forge(state).ok, true);
-  assert.equal(damage(state.weapon), 6);
+  assert.equal(damage(state.weapon), 7);
   assert.equal(portal(state).ok, true);
   assert.deepEqual([state.hero.x, state.hero.y], returnTile);
   assert.equal(JSON.stringify(state.mine), originalMine);
   assert.equal(equipStored(state, "starting-knife").ok, true);
-  assert.equal(damage(state.pack[0]), 6);
+  assert.equal(damage(state.pack[0]), 7);
 });
 test("weaker rare weapons and stronger unfinished bases have distinct markers", () => {
   const state = createGame(10);

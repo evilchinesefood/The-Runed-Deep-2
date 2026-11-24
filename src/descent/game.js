@@ -1,15 +1,19 @@
 import { FORGE_TILE, smithPreview, weaponDamage, workGear } from "./blacksmith.js";
 import { roll } from "./random.js";
-import { rollGear } from "./gear-catalog.js";
+import { syncVitals } from "./hero-vitals.js";
+import { randomLootSlot, rollGear, rollStrongboxGear } from "./gear-catalog.js";
 import { mineLayout } from "./mine-layout.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
 import {
+  buildStats,
+  SLOT_LABELS,
+  equipItem,
+  projectEquipment,
   copperKit,
   dropFigure,
   ensureEarlyGear,
   equipmentSlot,
   equippedItem,
-  protection,
 } from "./gear.js";
 // All coordinates are in map tiles. The simulation is serializable between turns.
 const townStart = { x: 6, y: 8 };
@@ -351,14 +355,16 @@ export function pathTo(state, x, y) {
   );
 }
 export function markers(state, item) {
-  if (equipmentSlot(item) === "torso") {
-    if (protection(item) > protection(state.torso)) return ["upgrade"];
-    return item.armor > state.torso.armor ? ["base"] : [];
-  }
+  const wearing = equippedItem(state, item);
+  const weapon = equipmentSlot(item) === "weapon";
+  const projected = projectEquipment(state, item);
+  const before = buildStats(state);
+  const after = buildStats(projected);
   const tags = [];
-  if (damage(item) > damage(state.weapon)) tags.push("upgrade");
-  if (item.base > state.weapon.base) tags.push("base");
-  if (item.effect) tags.push("rare");
+  if (projected !== state && (!wearing || after.damage > before.damage || after.armor > before.armor)) tags.push("upgrade");
+  if (weapon && item.base > (wearing?.base ?? 0)) tags.push("base");
+  if (item.effect || item.rune || item.unique || item.set || item.cursed || item.affixes?.some(a => a.critical) ||
+      item.rarity === "rare") tags.push("rare");
   return tags;
 }
 
@@ -404,13 +410,26 @@ function returnAfterDeath(state, events) {
 
 function enemyTurn(state, events) {
   const map = mapOf(state);
+  const stats = buildStats(state);
+  for (const enemy of state.mine.enemies) delete enemy.chilled;
   for (const e of visibleEnemies(state)) {
+    if (e.hp === 0) continue; // A previous attacker may have died to thorns and shattered.
+    if (e.frozen) {
+      e.chilled = true;
+      delete e.frozen;
+      events.push({ type: "freeze", target: e.id, ...point(e) });
+      continue;
+    }
     if (clearStep(map, e, state.hero.x, state.hero.y)) {
+      if (stats.block > 0 && roll(state, 100) < stats.block) {
+        events.push({ type: "block", target: "hero", ...point(state.hero) });
+        continue;
+      }
       const baseDamage =
         (e.kind === "rat" ? 2 : 3) + Math.floor((state.floor - 1) / 2);
       const amount = Math.max(
         1,
-        baseDamage + (state.descent.difficulty === "hard" ? 2 : 0) - protection(state.weapon) - protection(state.torso),
+        baseDamage + (state.descent.difficulty === "hard" ? 2 : 0) - stats.armor,
       );
       state.hero.hp = Math.max(0, state.hero.hp - amount);
       events.push({
@@ -424,6 +443,7 @@ function enemyTurn(state, events) {
         kind: e.kind,
       });
       if (state.hero.hp === 0) return returnAfterDeath(state, events);
+      if (stats.thorns > 0) strike(state, e, stats.thorns, events, state.hero, "thorns", stats);
     } else {
       const occupied = new Set(
         state.mine.enemies
@@ -446,13 +466,25 @@ function enemyTurn(state, events) {
   }
   return "";
 }
-export function enterFromTown(state, mode = "continue") {
+// Legacy campaigns already know the themes of their active and visited floors.
+export function reachedThemes(state) {
+  return new Set([MINE_SEQUENCE[0], ...(state.reachedThemes ?? []), state.mine.style,
+    ...Object.values(state.descent.visited).map(mine => mine.style)]);
+}
+
+export function enterFromTown(state, mode = "continue", startTheme = MINE_SEQUENCE[0]) {
   if (state.area !== "town" || at(TOWN_MAP, state.hero.x, state.hero.y) !== "E")
     return result(false, "Walk to the mine entrance.");
   if (mode === "continue") return enterMine(state, true);
   if (!["normal", "hard"].includes(mode)) return result(false, "Choose a difficulty.");
-  state.floor = 1;
+  const reached = reachedThemes(state);
+  if (!MINE_SEQUENCE.includes(startTheme) || !reached.has(startTheme))
+    return result(false, "Reach that mine section before starting a hunt there.");
+  state.reachedThemes = [...reached];
   state.descent = newDescent(state, mode);
+  const section = state.descent.styles.indexOf(startTheme);
+  state.floor = state.descent.firstFloor + state.descent.lengths.slice(0, section).reduce((sum, n) => sum + n, 0);
+  state.deepest = Math.max(state.deepest, state.floor);
   state.mine = makeMine(state);
   state.returnTile = null;
   ensureEarlyGear(state);
@@ -497,6 +529,7 @@ function useStairs(state, down) {
     state.returnTile = null;
     Object.assign(state.hero, townStart);
     if (down) {
+      state.reachedThemes = [...reachedThemes(state)];
       state.floor = 1;
       state.descent = newDescent(state, descent.difficulty ?? "normal");
       state.mine = makeMine(state);
@@ -536,7 +569,7 @@ function resolveMineTile(state, x, y, approach, events) {
     trap.spent = true;
     const amount = Math.max(
       1,
-      4 + Math.floor((state.floor - 1) / 2) - protection(state.weapon) - protection(state.torso),
+      4 + Math.floor((state.floor - 1) / 2) - buildStats(state).armor,
     );
     state.hero.hp = Math.max(0, state.hero.hp - amount);
     events.push({ type: "trap", kind: trap.kind, target: "hero", amount, x, y });
@@ -563,7 +596,14 @@ function resolveMineTile(state, x, y, approach, events) {
     state.gold += gold;
     outing(state).gold += gold;
     events.push({ type: "cache", gold, x, y });
-    return (strongbox ? "Unlocked the strongbox. " : "Opened the cache. ") + "Found " + gold + " gold.";
+    if (strongbox) {
+      const id = "strongbox-" + state.turn;
+      const item = rollStrongboxGear(state, id, n => roll(state, n));
+      state.mine.drops.unshift({ ...approach, id, item, earned: true });
+      events.push({ type: "drop", ...approach, id, kind: dropFigure(item) });
+      return "Unlocked the strongbox. Found " + gold + " gold and " + item.name + ".";
+    }
+    return "Opened the cache. Found " + gold + " gold.";
   }
   return "";
 }
@@ -641,7 +681,7 @@ export function step(state, x, y) {
 
 function spoils(state, enemy, events) {
   state.kills++;
-  bankOrdinary(state, 1 + roll(state, 2));
+  bankOrdinary(state, 1 + roll(state, 2) + buildStats(state).fortune);
   const first = state.kills === 1;
   const milestone = state.kills % 5 === 0;
   if (!first && !milestone && roll(state, 3) !== 0) return;
@@ -651,61 +691,102 @@ function spoils(state, enemy, events) {
   if (first) {
     item = copperKit(id);
   } else {
-    const weaponDrop = milestone ? state.kills % 10 === 5 : roll(state, 2) === 1;
-    const slot = weaponDrop ? "weapon" : "torso";
+    const slot = milestone ? (state.kills % 10 === 5 ? "weapon" : "torso") : randomLootSlot(state, n => roll(state, n));
     item = rollGear(state, id, slot, (n) => roll(state, n), milestone);
   }
   const wearing = equippedItem(state, item);
-  const newStyle = wearing.style !== item.style &&
+  const newStyle = wearing?.style !== item.style &&
     !state.pack.some((stored) => stored.style === item.style) &&
     !state.mine.drops.some((drop) => drop.item.style === item.style);
-  if (first || milestone || newStyle || markers(state, item).length) {
+  if (first || milestone || newStyle || item.affixes?.length || markers(state, item).length) {
     state.mine.drops.unshift({ ...point(enemy), id, item, earned: true });
     events.push({ type: "drop", ...point(enemy), id, kind: dropFigure(item) });
   } else bankOrdinary(state, 1);
 }
-function strike(state, enemy, amount, events, from, kind) {
-  enemy.hp = Math.max(0, enemy.hp - amount);
-  events.push({
-    type: "hit",
-    target: enemy.id,
-    kind,
-    amount,
-    ...point(enemy),
-    fromX: from.x,
-    fromY: from.y,
-  });
-  if (enemy.hp === 0) {
-    state.mine.enemies = state.mine.enemies.filter((e) => e !== enemy);
-    events.push({
-      type: "kill",
-      target: enemy.id,
-      ...point(enemy),
-      kind: enemy.kind,
-    });
-    spoils(state, enemy, events);
+function awardKill(state, enemy, stats, events) {
+  state.mine.enemies = state.mine.enemies.filter(e => e !== enemy);
+  events.push({type: "kill", target: enemy.id, ...point(enemy), kind: enemy.kind});
+  spoils(state, enemy, events);
+  if (stats.abilities.includes("siphon") && state.hero.mp < state.hero.maxMp) {
+    state.hero.mp++;
+    events.push({type: "siphon", amount: 1, ...point(state.hero)});
   }
 }
+
+function arcTarget(state, from) {
+  return visibleEnemies(state).find(e => e !== from && distance(e, from) <= 3);
+}
+
+function strike(state, enemy, amount, events, from, kind, stats) {
+  const has = id => stats.abilities.includes(id);
+  const hits = [{enemy, amount, from, kind}];
+  // A death can release one volley; a shard can arc once. Arcs do not
+  // produce more arcs on hit. Processing the queue also handles room clears.
+  for (const hit of hits) {
+    const target = hit.enemy ?? arcTarget(state, hit.from);
+    if (!target?.hp) continue; // An earlier hit in this volley already killed it.
+    const primary = hit.kind === "weapon" || hit.kind === "critical";
+    const freeze = primary && has("frost") ? "frost" :
+      hit.kind === "lightning" && has("conduit") ? "conduit" : null;
+    if (freeze) {
+      target.frozen = true;
+      events.push({type: "chill", target: target.id, ...point(target), via: freeze});
+    }
+    target.hp = Math.max(0, target.hp - hit.amount);
+    events.push({
+      type: "hit", target: target.id, kind: hit.kind, amount: hit.amount,
+      ...point(target), fromX: hit.from.x, fromY: hit.from.y,
+      ...(hit.via ? {via: hit.via} : {}),
+    });
+    if (!target.hp) {
+      awardKill(state, target, stats, events);
+      if (has("shatter") && (target.frozen || target.chilled)) {
+        events.push({type: "shatter", target: target.id, ...point(target)});
+        for (const nearby of visibleEnemies(state)) {
+          if (distance(nearby, target) <= 2) {
+            hits.push({enemy: nearby, from: target, kind: "shard", amount: Math.ceil(stats.damage / 2)});
+          }
+        }
+      }
+    }
+    if (hit.kind === "shard" && has("chain")) {
+      hits.push({from: target, kind: "lightning",
+        amount: Math.ceil(hit.amount / 2), via: "shatter"});
+    }
+  }
+}
+export function canAttack(state, enemy) {
+  if (state.area !== "mine" || !visibleAt(state, enemy.x, enemy.y)) return false;
+  const range = buildStats(state).range;
+  return range > 1 ? distance(state.hero, enemy) <= range :
+    clearStep(state.mine.map, state.hero, enemy.x, enemy.y);
+}
+
 export function attack(state, id) {
-  const enemy = visibleEnemies(state).find((e) => e.id === id);
-  if (!enemy || !clearStep(state.mine.map, state.hero, enemy.x, enemy.y))
-    return result(false, "Move next to your target.");
+  const enemy = visibleEnemies(state).find(e => e.id === id);
+  if (!enemy || !canAttack(state, enemy)) return result(false, "Move within weapon range.");
   const events = [];
+  const stats = buildStats(state);
   state.turn++;
-  strike(state, enemy, damage(state.weapon), events, state.hero, "weapon");
-  if (state.weapon.effect === "Chain Lightning") {
-    const second = visibleEnemies(state).find(
-      (e) => e !== enemy && distance(e, enemy) <= 3,
-    );
-    if (second)
-      strike(
-        state,
-        second,
-        Math.max(1, Math.ceil(damage(state.weapon) / 2)),
-        events,
-        enemy,
-        "lightning",
-      );
+  const critical = stats.crit > 0 && roll(state, 100) < stats.crit;
+  const amount = stats.damage * (critical ? 2 : 1);
+  if (stats.range > 1) events.push({ type: "arrow", fromX: state.hero.x, fromY: state.hero.y, ...point(enemy) });
+  strike(state, enemy, amount, events, state.hero, critical ? "critical" : "weapon", stats);
+  if (stats.leech > 0 && state.hero.hp < state.hero.maxHp) {
+    const gained = Math.min(stats.leech, state.hero.maxHp - state.hero.hp);
+    state.hero.hp += gained;
+    events.push({type: "leech", amount: gained, ...point(state.hero)});
+  }
+  const secondary = Math.max(1, Math.ceil(amount / 2));
+  if (stats.abilities.includes("chain")) {
+    const second = arcTarget(state, enemy);
+    if (second) strike(state, second, secondary, events, enemy, "lightning", stats);
+  }
+  if (stats.abilities.includes("cleave")) {
+    for (const other of visibleEnemies(state)) {
+      if (other !== enemy && clearStep(state.mine.map, state.hero, other.x, other.y))
+        strike(state, other, secondary, events, state.hero, "cleave", stats);
+    }
   }
   const death = enemyTurn(state, events);
   return result(
@@ -719,7 +800,7 @@ export function heal(state) {
     return result(false, "Health is full.");
   if (state.hero.mp < 2)
     return result(false, "Rest at the Stag to restore magic.");
-  const amount = Math.min(8, state.hero.maxHp - state.hero.hp);
+  const amount = Math.min(Math.max(1, 8 + buildStats(state).heal), state.hero.maxHp - state.hero.hp);
   state.hero.mp -= 2;
   state.hero.hp += amount;
   state.turn++;
@@ -734,28 +815,53 @@ export function heal(state) {
   );
 }
 
-function claimDrop(state, id, equip) {
-  const drop =
-    state.area === "mine" && state.mine.drops.find((d) => d.id === id);
-  if (!drop || !visibleAt(state, drop.x, drop.y))
-    return result(false, "The item is out of sight.");
-  state.mine.drops = state.mine.drops.filter((d) => d !== drop);
-  outing(state).itemIds.push(drop.item.id);
+function claimDrop(state, id, equip, slot) {
+  const drop = state.area === "mine" && state.mine.drops.find(d => d.id === id);
+  if (!drop || !visibleAt(state, drop.x, drop.y)) return result(false, "The item is out of sight.");
   if (equip) {
-    state.pack.push(equippedItem(state, drop.item));
-    state[equipmentSlot(drop.item)] = drop.item;
+    const plan = equipItem(state, drop.item, slot);
+    if (plan.error) return result(false, plan.error);
+    syncVitals(state);
   } else state.pack.push(drop.item);
+  state.mine.drops = state.mine.drops.filter(d => d !== drop);
+  outing(state).itemIds.push(drop.item.id);
   return result(true, (equip ? "Equipped " : "Packed ") + drop.item.name + ".");
 }
-export const equipDrop = (state, id) => claimDrop(state, id, true);
+export const equipDrop = (state, id, slot) => claimDrop(state, id, true, slot);
 export const takeDrop = (state, id) => claimDrop(state, id, false);
-export function equipStored(state, id) {
-  const index = state.pack.findIndex((i) => i.id === id);
+
+export function equipStored(state, id, slot) {
+  const index = state.pack.findIndex(i => i.id === id);
   if (index < 0) return result(false, "Item unavailable.");
   const item = state.pack[index];
-  state.pack[index] = equippedItem(state, item);
-  state[equipmentSlot(item)] = item;
+  const plan = equipItem(state, item, slot);
+  if (plan.error) return result(false, plan.error);
+  state.pack.splice(index, 1);
+  syncVitals(state);
   return result(true, "Equipped " + item.name + ".");
+}
+
+export function unequipStored(state, slot) {
+  if (!Object.hasOwn(SLOT_LABELS, slot) || !state[slot] || slot === "weapon" || slot === "torso")
+    return result(false, "Choose a worn accessory or replace your weapon or coat.");
+  const item = state[slot];
+  state.pack.push(item);
+  delete state[slot];
+  syncVitals(state);
+  return result(true, "Packed " + item.name + ".");
+}
+
+export function salvageStored(state, id) {
+  const index = state.pack.findIndex(item => item.id === id);
+  if (state.area !== "town" || index < 0 || state.pack[index].favorite || state.pack[index].locked)
+    return result(false, "Choose an unsealed, unstarred item in your pack in town.");
+  const [item] = state.pack.splice(index, 1);
+  if (item.rune) {
+    state.runes ??= {};
+    state.runes[item.rune] = (state.runes[item.rune] ?? 0) + 1;
+  }
+  state.ordinary += 2;
+  return result(true, "Salvaged " + item.name + " for 2 ordinary pieces.");
 }
 export function sellOrdinary(state, reserve = 0) {
   if (state.area !== "town" || !Number.isSafeInteger(reserve) || reserve < 0)

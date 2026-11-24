@@ -1,0 +1,116 @@
+import { smithPreview, workGear } from "./blacksmith.js";
+import { SLOT_LABELS } from "./gear.js";
+import { AFFIXES, RUNES, formatModifier } from "./loot-rules.js";
+import { sellOrdinary } from "./game.js";
+
+function affixText(affix) {
+  const def = AFFIXES[affix.id];
+  return def.name + " · " + formatModifier(def.stat, affix.value) + (affix.critical ? " ★" : "");
+}
+
+export function showWorkshop(state, ui, initialSlot = "weapon") {
+  const {show, add, choice, stat, para, apply} = ui;
+
+  function open(slot, note = "") {
+    const item = state[slot], p = smithPreview(state, slot);
+    if (!p) return;
+    const affordable = cost => state.gold >= cost.gold && state.ordinary >= (cost.parts ?? 0);
+
+    function work(action, value, back = open) {
+      const result = apply(workGear(state, slot, action, value));
+      back(slot, result.message);
+    }
+    function pouch(_, message) {
+      show("Blacksmith · Rune pouch", item.name, () => {
+        stat("Socket", RUNES[item.rune]?.name ?? "Empty");
+        stat("Supplies", state.gold + " gold · " + state.ordinary + " scrap");
+        if (message) add("p", message, "sheet-note");
+        if (item.rune) choice("Remove " + RUNES[item.rune].name, () => work("socket", null, pouch));
+        for (const [id, def] of Object.entries(RUNES)) {
+          const count = state.runes?.[id] ?? 0;
+          if (count > 0 && item.rune !== id)
+            choice("Fit " + def.name + " (" + count + ") · " + def.description, () => work("socket", id, pouch));
+        }
+        choice("Craft a rune · " + p.rune.gold + " gold + " + p.rune.parts + " scrap", () => {
+          show("Rune pouch · Recipes", "Craft a rune", () => {
+            for (const [id, def] of Object.entries(RUNES)) {
+              choice(def.name + " · " + def.description, () => work("craft", id, pouch), false, !affordable(p.rune));
+            }
+            choice("Back to rune pouch", () => pouch());
+          });
+        });
+        const fitted = [...state.pack, ...Object.keys(SLOT_LABELS).map(key => state[key])]
+          .filter(gear => gear && gear !== item && gear.rune && !gear.locked);
+        if (fitted.length) choice("Recover a fitted rune", () => {
+          show("Rune pouch", "Recover a rune", () => {
+            for (const gear of fitted)
+              choice(gear.name + " · " + RUNES[gear.rune].name, () => work("recover-rune", gear.id, pouch));
+            choice("Back to rune pouch", () => pouch());
+          });
+        });
+        choice("Back to workshop", () => open(slot));
+      });
+    }
+    show("Town · Workshop", "The Blacksmith", () => {
+      const select = add("select", "", "choice");
+      select.setAttribute("aria-label", "Equipped gear to work on");
+      for (const [id, label] of Object.entries(SLOT_LABELS)) {
+        if (state[id]) select.add(new Option(label + " · " + state[id].name, id));
+      }
+      select.value = slot;
+      select.onchange = () => open(select.value);
+      stat(item.name, p.value + " " + p.stat);
+      stat("Workshop supplies", state.gold + " gold · " + state.ordinary + " scrap");
+      if (note) add("p", note, "sheet-note");
+      if (p.locked) {
+        para("Sealed at the forge. Its final bonus is permanent.");
+      } else if (p.enchant.offers) {
+        para("Choose an enchantment for " + item.name + ".");
+        for (const value of p.enchant.offers)
+          choice("Take +" + value + " · " + (p.value - p.enchant.current + value) + " " + p.stat, () => work("choose", value));
+        choice("Keep current +" + p.enchant.current, () => work("keep"));
+      } else if (p.reforge.offer) {
+        const {index, replacement} = p.reforge.offer;
+        choice("Replace with " + affixText(replacement), () => work("accept-affix"));
+        choice("Keep " + affixText(item.affixes[index]), () => work("keep-affix"));
+      } else {
+        choice("Temper · " + p.value + " → " + p.temper.after + " " + p.stat + " · " + p.temper.gold + " gold",
+          () => work("temper"), true, !affordable(p.temper));
+        choice("Reroll enchantment (+" + p.enchant.current + ") · " + p.enchant.gold + " gold",
+          () => work("enchant"), false, !affordable(p.enchant));
+        if (item.affixes?.length) choice("Reroll an affix · " + p.reforge.gold + " gold", () => {
+          show("Blacksmith · Choose an affix", item.name, () => {
+            item.affixes.forEach((affix, i) => choice("Reroll " + affixText(affix) + " · " + p.reforge.gold + " gold",
+              () => work("reforge", i)));
+            choice("Back to workshop", () => open(slot));
+          });
+        }, false, !affordable(p.reforge));
+        if (p.cleanse.available)
+          choice("Cleanse · Remove " + formatModifier(item.curse.stat, item.curse.value) + " · " + p.cleanse.gold + " gold",
+            () => work("cleanse"), false, !affordable(p.cleanse));
+        choice("Rune pouch · " + (RUNES[item.rune]?.name ?? "Empty socket"), () => pouch());
+        if (p.rune.available) choice("Imprint Chain Lightning · " + p.rune.gold + " gold + " + p.rune.parts + " scrap",
+          () => work("rune"), false, !affordable(p.rune));
+        choice("Preview final seal · " + p.seal.gold + " gold", () => {
+          show("Blacksmith · Final seal", item.name, () => {
+            stat(p.stat === "armor" ? "Armor" : "Damage", p.value + " → " + p.seal.after);
+            stat("Socket", RUNES[item.rune]?.name ?? "Empty");
+            if (item.cursed) stat("Curse", "Will remain bound");
+            para("Sealing permanently locks the gear, its rolls, and its socket.");
+            choice("Seal permanently · " + p.seal.gold + " gold", () => work("seal"), true, !affordable(p.seal));
+            choice("Back to workshop", () => open(slot));
+          });
+        });
+      }
+      function sell(reserve) {
+        const result = apply(sellOrdinary(state, reserve));
+        open(slot, result.message);
+      }
+      if (!p.locked && state.ordinary > p.rune.parts)
+        choice("Sell surplus · keep " + p.rune.parts + " scrap for a rune", () => sell(p.rune.parts));
+      if (state.ordinary)
+        choice("Sell " + state.ordinary + " scrap · gain " + state.ordinary * 6 + " gold", () => sell(0));
+    });
+  }
+  open(initialSlot);
+}

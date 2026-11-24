@@ -455,3 +455,40 @@ button.message::after { content: "›"; margin-left: 5px; color: #a7aa90; }
   color: #d9caac;
   margin: 12px 0 2px;
 }
+
+.haul-item {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 9px 12px;
+  line-height: 1.2;
+}
+.haul-item canvas {
+  grid-row: span 2;
+  width: 34px;
+  height: 34px;
+  align-self: center;
+  background: #1d2722;
+  border-radius: 3px;
+  image-rendering: pixelated;
+}
+.haul-item small { font-size: 13px; color: #d0d0bc; }
+.haul-total, .haul-comparison { text-align: right; }
+.haul-total { color: #f4d79f; }
+.haul-item .haul-effect { color: #ade0e2; }
+.haul-item .haul-upgrade { color: #c4e5a1; }
+
+.gear-slots { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.gear-slots button {
+  min-height: 55px; padding: 8px; text-align: left; font: inherit;
+  color: #ece7ce; background: #28352b; border: 1px solid #59604c; border-radius: 3px;
+}
+.gear-slots button:disabled { color: #a9ae9e; background: #202923; border-color: #414b3f; }
+.gear-slots small, .gear-slots strong { display: block; overflow-wrap: anywhere; }
+.gear-slots small { color: #c7bd9b; }
+.loadout .worn-item { min-height: 40px; }
+.choice[data-rarity="enchanted"] { border-left: 3px solid #85b7db; }
+.choice[data-rarity="rare"] { border-left: 3px solid #e8c678; }
+.choice[data-rarity="unique"] { border-left: 3px solid #e19a60; }
+.choice[data-rarity="set"] { border-left: 3px solid #8abb84; }

@@ -1,24 +1,75 @@
-# Loot and the blacksmith
+# Loot in The Runed Deep 2
 
-**A short run still pays.** The first kill gives the Copper Pick & Buckler. Every kill banks one or two ordinary pieces, worth six gold each. The fifth lifetime kill guarantees a high-base weapon, the tenth guarantees armor, and the pattern repeats across deaths. Other kills have a one-in-three chance to roll equipment. New looks, upgrades and useful weapon effects stay on the ground for inspection. Lesser repeats join the ordinary haul.
+## What drops
 
-Deeper floors roll stronger bases. High-base milestone items gain another point after 15 lifetime kills and a second after 30. Enemy equipment and weapons from searched racks that are still on your death floor go into your pack when it rerolls. The cobalt mantle remains a discovery on the first floor.
+The first kill gives the Copper Pick & Buckler. Every kill banks one or two pieces of scrap worth six gold each, plus any Fortune bonus. Every fifth lifetime kill guarantees high-base equipment, alternating weapon and body armor. Other kills have a one-in-three chance to roll equipment. The generator chooses an eligible slot and then a family in that slot. Adding another sword leaves the chance of rolling a cloak intact.
 
-| First eligible floor | Weapon | Torso |
+Tool racks drop weapons. A guarded strongbox pays double gold and drops at least enchanted gear. One box in four explicitly draws from the eligible named uniques and set pieces. These items also drop from ordinary enemies. Earned gear left on the death floor goes into your pack when the floor rerolls.
+
+Item level equals floor depth, plus four on Hard. Higher item levels improve base values, affix ranges and the chances of exceptional rolls. Common items have zero affixes, enchanted one, rare and set items two, and uniques three. Each line rolls independently from a weighted, slot-eligible pool without duplicate affix IDs. A starred affix rolled double its usual magnitude. Curses can appear on any quality.
+
+## Choose where to hunt
+
+At the mine entrance, **Start a fresh descent** shows each section’s favored loot. Reach a section once to start a future Normal or Hard descent there. Starting a hunt generates a fresh mine and clears the old portal and uncollected ground items. **Continue** resumes the existing descent. Older campaigns unlock the sections recorded in their current and visited floors.
+
+| Hunting ground | More common finds |
+| --- | --- |
+| Cinder Winch | Mauls, flails, gloves, Mighty and Hardened affixes |
+| Drowned Cut | Bows, Tidewarden coats, fitted Rime Runes |
+| Barrow Breach | Cursed gear, burial armor and cleavers, Vampiric affixes and Blood Runes |
+| Frostbound Cloister | Rings, torcs and fitted Shard, Conduit and Storm Runes |
+
+These preferences apply when equipment is generated. Every eligible family and rune can still appear in any section. Rolled equipment can arrive with a removable rune already fitted, including common gear. The chance of a fitted rune is 6% in Cinder Winch and Barrow Breach, 16% in Drowned Cut and 22% in Frostbound Cloister. A curse rolls on 22% of Barrow gear and 6% elsewhere. Town affix rerolls use the standard pool.
+
+## Build a loadout
+
+Equip a weapon, off-hand, body, head, hands, feet, cloak, pack, necklace, and two rings. Choose the finger when comparing a ring. Equipping a two-handed bow stows the shield automatically. Tap a visible target up to four tiles away to shoot the Shaft Bow. The pack is wearable gear that improves scrap income. The inventory can hold gear regardless of which pack you wear.
+
+| Attribute | Effect per point | Associated affix |
 | --- | --- | --- |
-| 1 | Ember Maul, broad brass hammerhead | Cinderhide Coat, pale fur shoulders and russet leather |
-| 2 | Tideglass Glaive, long blue blade | Tidewarden Coat, teal hood and split tails |
-| 3 | Barrow Cleaver, hooked violet blade | Barrow Plate, closed helm and broad pauldrons |
+| Might | +1 primary weapon damage | Mighty |
+| Finesse | +2 percentage points of critical chance. A critical hit doubles the primary strike. | Deft |
+| Vitality | +3 maximum Life | Hearty |
+| Spirit | +1 maximum mana and +1 Life restored by healing | Inspired |
 
-Families remain in the pool on deeper floors. Any weapon can pair with any torso. A rolled catalog weapon has a one-in-eight chance of Chain Lightning.
+The other six affixes are **Keen** (critical chance), **Hardened** (armor), **Barbed** (return damage on a surviving, unblocked hit), **Parrying** (block), **Vampiric** (Life on a primary hit), and **Prospector’s** (extra scrap per kill). Block caps at 75%. Attributes apply immediately and have no equip requirement. Pack → Character stats shows the totals.
 
-## At the blacksmith
+| Named unique | Signature |
+| --- | --- |
+| Jötunn’s Wedge | Cleave deals half the primary hit to each other adjacent foe. |
+| Skadi’s Last Arrow | Frostbind makes the primary target skip its next action. |
+| Mímir’s Tear | Soul Well restores one mana per kill. |
+| The Bramble Gate | +5 retaliation damage and +12 percentage points of block. |
+| Hailstone Band | Shatter sends shards from a frozen kill to visible foes within two tiles. |
+| Stormglass Torc | Hoarfrost Conduit makes Chain Lightning freeze the enemies it hits. |
 
-- **Temper** adds one damage or armor. The first temper costs six gold, with later work on that item costing more.
-- **Enchant** rolls two replacement bonuses. See the resulting stat, select one or keep the current bonus. You pay for the roll and can return to the same offers after reloading.
-- **Imprint** adds Chain Lightning to a weapon with an empty effect. It costs 12 gold and two ordinary items. Selling two pieces from a four-piece haul funds the gold and leaves the materials.
-- **Seal** previews the final damage or armor and requires confirmation. A sealed item gets the displayed increase and stays wearable and swappable. Its stats and effect are permanent.
+**Oath of the Deep** uses helm, pack and gloves. Two distinct pieces grant +2 scrap per kill and +2 Vitality. Three also grant Cleave and +2 Life on hit. **Stormwatch** uses sword, cloak and ring. Two distinct pieces grant +12 percentage points of critical chance and +2 Might. Three also grant Chain Lightning and +4 Finesse. Two copies of the same set ring count as one piece.
 
-## Add gear
+### A frost and lightning build
 
-Add a stable item-family key in [gear-catalog.js](../src/descent/gear-catalog.js) with its name, slot, first eligible floor, and visual ID. Reuse a visual ID for pieces with the same appearance. For original artwork, register an armor silhouette and palette or a weapon outline relative to the hand in [worn-gear-art.js](../src/descent/worn-gear-art.js). The renderer uses the same artwork for the equipped hero, inventory comparisons, and ground drops. Run `npm test` to check drop progression, workshop persistence, and native-pixel rendering.
+Combine Frostbind, Shatter and Chain Lightning. A lethal Frostbind strike can start the combo immediately. With eight weapon damage, the first frozen kill throws four-damage shards at nearby enemies. Each shard that hits can arc for another two damage to a different visible enemy within three tiles. Add Hoarfrost Conduit and those arcs also freeze their targets. If an arc kills one, that enemy shatters too. Damage, kills and rewards resolve in the original attack turn. Tap the field journal to see which power dealt each hit.
+
+## Take an item to the blacksmith
+
+- **Temper** adds 25% of base weapon damage, rounded up, with a minimum of two. Other equipment gains one armor. The first temper costs six gold and each purchase raises the next price by four.
+- **Enchant** rolls two numeric bonuses. **Reroll an affix** targets one chosen line. For either service, see the paid offer and keep the existing roll or accept a replacement. Offers stay with that item across saves.
+- **Rune pouch** crafts a rune for 12 gold and two scrap. Fit one rune per item, remove it, or swap it freely before sealing. Storm arcs to a second visible enemy within three tiles for half damage. Rime grants Frostbind, Blood gives +2 Life on hit, Iron gives +8 percentage points of block, and Ember gives +2 Might. Shard grants Shatter, and Conduit grants Hoarfrost Conduit. Runes work alongside intrinsic imprints, unique powers, and set bonuses. Multiple sources of the same triggered ability grant it once.
+- **Cleanse** removes a cursed item's attribute penalty for 18 gold. Its blood pact keeps granting +2 Life on hit. **Seal** previews the final damage or armor bump and permanently locks the rolls, curse state and socket.
+- In town, salvage an unstarred, unsealed item from the pack for two scrap and recover its fitted rune. Ordinary scrap can be sold in bulk or reserved for crafting.
+
+## Add a new loot type
+
+1. Register a stable family ID in [gear-families.js](../src/descent/gear-families.js). Supply a name, slot, first eligible floor and visual. For example, a new longbow can reuse the existing bow art:
+
+   ```js
+   "ash-longbow": {
+     name: "Ash Longbow", slot: "weapon", minFloor: 4,
+     visual: "bow", range: 5, hands: 2, stats: { finesse: 1 },
+   },
+   ```
+
+2. Use an existing stat or ability to inherit its combat and comparison behavior. Add a named variant, set membership, affix or rune in [loot-rules.js](../src/descent/loot-rules.js). A genuinely new combat trigger also needs a handler in [game.js](../src/descent/game.js). For a new equipment position, add its key and display name to `SLOT_LABELS` in [gear.js](../src/descent/gear.js). Use a distinct state key such as `backpack` for wearables because `pack` holds inventory.
+3. For a new silhouette, register a visual in [worn-gear-art.js](../src/descent/worn-gear-art.js). The ground drop, equipped hero, and comparison portrait use that ID. Keep old IDs stable so saved items still resolve.
+4. Run `npm run check`. Exercise a drop, equip, swap, smith action and reload in an isolated phone-sized campaign. Check the effective stat or ability in a fight.
+
+The original game supplied the weighted affixes, critical rolls, unique signatures, sockets and cleansable curses. RD2 combines these with the existing early guaranteed upgrades, pick-a-line rerolls and one workshop. [Original affix rules](https://github.com/evilchinesefood/The-Runed-Deep/blob/3a77a5b218c0f263f84c7d3a7532bad1428d6f97/src/data/Enchantments.ts) · [Original loot generator](https://github.com/evilchinesefood/The-Runed-Deep/blob/3a77a5b218c0f263f84c7d3a7532bad1428d6f97/src/systems/items/loot.ts)

@@ -1,32 +1,111 @@
-// Style identifies an item family in the save. Visual IDs can be shared by
-// different families and are used for the held, worn, and dropped artwork.
-export const GEAR_CATALOG = {
-  "ember-maul": { name: "Ember Maul", slot: "weapon", minFloor: 1, visual: "ember-maul" },
-  "ember-coat": { name: "Cinderhide Coat", slot: "torso", minFloor: 1, visual: "ember-coat" },
-  "tide-glaive": { name: "Tideglass Glaive", slot: "weapon", minFloor: 2, visual: "tide-glaive" },
-  "tide-coat": { name: "Tidewarden Coat", slot: "torso", minFloor: 2, visual: "tide-coat" },
-  "barrow-cleaver": { name: "Barrow Cleaver", slot: "weapon", minFloor: 3, visual: "barrow-cleaver" },
-  "barrow-plate": { name: "Barrow Plate", slot: "torso", minFloor: 3, visual: "barrow-plate" },
-};
+import { rollAffix, RUNES, SETS, UNIQUES } from "./loot-rules.js";
+import { MINE_THEMES } from "./mine-themes.js";
+import { GEAR_CATALOG } from "./gear-families.js";
+export { GEAR_CATALOG };
+
+const signatures = [
+  ...Object.entries(UNIQUES).map(([id, def]) =>
+    ({style:def.family, unique:id, name:def.name, rarity:"unique"})),
+  ...Object.entries(SETS).flatMap(([id, def]) => Object.entries(def.pieces).map(
+    ([style,name]) => ({style, set:id, name, rarity:"set"}))),
+];
+
+// Missing preferences give the usual one ticket, including for future gear.
+function lootProfile(state) {
+  return MINE_THEMES[state.mine?.style]?.loot ?? {};
+}
+
+function pick(pool, random, weight) {
+  if (pool.length === 1) return pool[0];
+  const weights = pool.map(weight);
+  let ticket = random(weights.reduce((sum, n) => sum + n, 0));
+  for (let i = 0; i < pool.length; i++) {
+    if (ticket < weights[i]) return pool[i];
+    ticket -= weights[i];
+  }
+  throw new RangeError("Invalid loot weights or random roll");
+}
+
+function rollSignature(style, depth, random, loot) {
+  const ticket = random(100);
+  const eligible = signatures.filter(option => option.style === style);
+  const uniques = eligible.filter(option => option.unique);
+  if (uniques.length && ticket >= 99 - Math.min(5, Math.floor(depth / 3))) return pick(uniques, random, signature => loot.uniques?.[signature.unique] ?? 1);
+  const sets = eligible.filter(option => option.set);
+  if (sets.length && ticket >= 90 - Math.min(8, depth)) return sets[random(sets.length)];
+  return null;
+}
+
+// Selecting a slot first keeps adding another weapon style from diluting armor loot.
+export function randomLootSlot(state, random) {
+  const slots = [...new Set(Object.values(GEAR_CATALOG)
+    .filter(family => family.minFloor <= state.floor).map(family => family.slot))];
+  const loot = lootProfile(state);
+  return pick(slots, random, slot => loot.slots?.[slot] ?? 1);
+}
 
 export function rollGear(state, id, slot, random, milestone = false) {
   const available = Object.entries(GEAR_CATALOG).filter(
     ([, family]) => family.slot === slot && family.minFloor <= state.floor,
   );
-  const [style, family] = available[random(available.length)];
+  if (!available.length) throw new RangeError("No eligible gear family for " + slot);
+  const loot = lootProfile(state);
+  const [style] = pick(available, random, ([id]) => loot.families?.[id] ?? 1);
+  return rollFamily(state, id, style, random, milestone);
+}
+
+export function rollStrongboxGear(state, id, random) {
+  if (random(4) === 0) {
+    const pool = signatures.filter(s => GEAR_CATALOG[s.style].minFloor <= state.floor);
+    if (pool.length) {
+      const loot = lootProfile(state);
+      const signature = pick(pool, random, option => {
+        const slot = GEAR_CATALOG[option.style].slot;
+        return (loot.slots?.[slot] ?? 1) * (loot.families?.[option.style] ?? 1) * (loot.uniques?.[option.unique] ?? 1);
+      });
+      return rollFamily(state, id, signature.style, random, true, signature);
+    }
+  }
+  return rollGear(state, id, randomLootSlot(state, random), random, true);
+}
+
+function rollFamily(state, id, style, random, milestone, signature) {
+  const loot = lootProfile(state);
+  const family = GEAR_CATALOG[style];
+  const slot = family.slot;
   const item = { id, name: family.name, style, slot };
   const lootDepth = state.floor + (state.descent?.difficulty === "hard" ? 4 : 0);
   // A milestone earns top quality even on a replayed floor. Depth remains
   // the main source of better bases as the hero outgrows the early mines.
-  const veteran = milestone ? Math.min(2, Math.floor(state.kills / 15)) : 0;
-  if (slot === "torso") {
+  const veteran = milestone ? Math.min(2, Math.floor((state.kills ?? 0) / 15)) : 0;
+  if (slot !== "weapon") {
     const quality = milestone ? 1 : random(2);
-    item.armor = 1 + Math.floor(lootDepth / 2) + quality + veteran;
+    item.armor = slot === "torso" || slot === "offhand"
+      ? 1 + Math.floor(lootDepth / 2) + quality + veteran
+      : Math.floor(lootDepth / 4) + quality + veteran;
   } else {
     const quality = milestone ? 3 : random(4);
     item.base = 3 + 2 * lootDepth + quality + veteran;
     item.bonus = 0;
     item.effect = random(8) === 0 ? "Chain Lightning" : null;
+  }
+  item.level = lootDepth;
+  const qualityRoll = random(100) + Math.min(24, lootDepth) + (milestone ? 8 : 0);
+  item.rarity = qualityRoll >= 82 ? "rare" : qualityRoll >= 45 || milestone ? "enchanted" : "common";
+  Object.assign(item, signature ?? rollSignature(style, lootDepth, random, loot));
+  item.affixes = [];
+  const count = {common:0, enchanted:1, rare:2, set:2, unique:3}[item.rarity];
+  for (let i = 0; i < count; i++) {
+    const affix = rollAffix(item, lootDepth, random, item.affixes.map(a => a.id), loot.affixes);
+    if (affix) item.affixes.push(affix);
+  }
+  if (random(100) >= 100 - (loot.curseChance ?? 6)) {
+    item.cursed = true;
+    const stats = ["might", "spirit", "vitality", "finesse"];
+    item.curse = {stat: stats[random(stats.length)], value: -2 - Math.floor(lootDepth / 5)};
+  }
+  if (random(100) >= 100 - (loot.runeChance ?? 6)) {
+    item.rune = pick(Object.keys(RUNES), random, id => loot.runes?.[id] ?? 1);
   }
   return item;
 }

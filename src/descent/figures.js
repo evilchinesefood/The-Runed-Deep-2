@@ -1,3 +1,4 @@
+import { drawWornAccessories } from "./worn-gear-art.js";
 import { hasGearArt, drawWornArmor, drawWornWeapon, drawGearDrop } from "./worn-gear-art.js";
 // Pixel rows run left to right. Each color block is one screen-independent world pixel.
 function sprite(rows, ink) {
@@ -456,6 +457,7 @@ export function drawFigure(ctx, kind, x, y, time, options = {}) {
     }
     const flash = hit !== null && hit < 0.27 ? "#ffdfb2" : null;
     if (kind === "hero") {
+      drawWornAccessories(ctx, options.gearStyles, flash, true);
       const styledArmor = drawWornArmor(ctx, options.torsoStyle, facing, flash);
       if (!styledArmor && options.mantle) paint(ctx, splitMantle, -2, 11, flash);
       if (!styledArmor) paint(ctx, options.mantle ? armored : starter, 2, 3, flash);
@@ -471,7 +473,7 @@ export function drawFigure(ctx, kind, x, y, time, options = {}) {
         ctx.fillStyle = options.mantle ? "#6299d1" : "#b44b40";
         ctx.fillRect(10, 16, 3, 6);
       }
-      if (options.copperKit)
+      if (options.copperKit && !options.gearStyles?.includes("shield"))
         paint(
           ctx,
           buckler,
@@ -489,6 +491,7 @@ export function drawFigure(ctx, kind, x, y, time, options = {}) {
         ctx.fillStyle = "#ffdb85";
         ctx.fillRect(11, 15, 3, 2);
       }
+      drawWornAccessories(ctx, options.gearStyles, flash);
       handWeapon(ctx, swing, options, flash);
       if (options.storm && !options.weaponStyle && !flash) {
         spark(ctx, 23, 13, "#a1f3ff", 1);

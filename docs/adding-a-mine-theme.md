@@ -22,6 +22,22 @@ saltCrypt: {
 
 Choose `branch` for intersecting mine workings, `processional` for burial halls, or `cloister` for a circuit around a sealed court. Each network defines three plans. The campaign chooses a starting plan and cycles through them across consecutive floors. `caverns` runs from 0 to 5 and controls how often flexible rooms become caverns. `flooded` adds water and bridges. `rail` lays track through passages. Each new expedition rolls the section length within its inclusive range and saves its theme order. Keep published IDs available for returning players.
 
+### Set loot preferences
+
+Add an optional `loot` block to the theme. Its short `hint` appears at the entrance and in the field guide. Use positive integer weights for slot, family, unique, affix or rune IDs. Unlisted entries have weight one. Weights apply within a selection step, so increasing the bow family weight affects which weapon rolls and increasing the weapon slot weight affects how often any weapon rolls.
+
+```js
+loot: {
+  hint: "Bows and frostbound gear",
+  slots: { weapon: 3 },
+  families: { "shaft-bow": 5 },
+  runes: { rime: 6 },
+  runeChance: 16,
+},
+```
+
+`runeChance` and `curseChance` are percentages per equipment roll. Test rates at the same floor and difficulty to distinguish the theme's effect from depth scaling. See the [loot guide](loot-progression.md) for the available powers and their interactions.
+
 ## 2. Dress the floor
 
 To reuse a skin, pick set-piece, prop and trap IDs that skin provides. To paint a new skin, copy a definition in [mine-skins.js](../src/descent/mine-skins.js) under a new key and point the theme’s `skin` at it. Use a painting for the floor, rock, vein and optional water swatches. Register transparent artwork in the skin’s `sprites` table as `[left, top, width, height]` on its PNG atlas. The existing [furnishings sheet](../src/descent/mine-art/furnishings.png) shows the native scale.

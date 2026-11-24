@@ -1,48 +1,109 @@
-import { enterFromTown, damage } from "./game.js";
-import { equipmentSlot, protection } from "./gear.js";
+import { enterFromTown, reachedThemes, damage } from "./game.js";
+import { buildStats, dropFigure, equipPlan, equipmentSlot, projectEquipment, protection, SLOT_LABELS } from "./gear.js";
+import { ABILITIES, RUNES, SETS, UNIQUES } from "./loot-rules.js";
+import { wornPosition } from "./pack.js";
+import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
+import { drawFigure } from "./figures.js";
+
+function haulItemRow(button, item, difference, equipped, blocked) {
+  const weapon = equipmentSlot(item) === "weapon";
+  const value = weapon ? damage(item) : protection(item);
+  const base = weapon ? item.base : item.armor ?? 0;
+  const icon = document.createElement("canvas");
+  icon.width = icon.height = 32;
+  icon.setAttribute("aria-hidden", "true");
+  drawFigure(icon.getContext("2d"), dropFigure(item), 0, 0, 200);
+
+  const name = document.createElement("strong");
+  name.textContent = item.name;
+  const details = document.createElement("small");
+  const signature = UNIQUES[item.unique];
+  const powers = [item.effect, ABILITIES[signature?.ability]?.name, RUNES[item.rune]?.name].filter(Boolean);
+  if (signature && !signature.ability) powers.push("Unique power");
+  const detailsText = [base + " base", ...powers];
+  if (weapon && !powers.length) detailsText.push("No effect");
+  if (item.set) detailsText.push(SETS[item.set]?.name);
+  if (item.cursed) detailsText.push("Cursed");
+  if (item.affixes?.length) detailsText.push(item.affixes.length + (item.affixes.length === 1 ? " affix" : " affixes"));
+  details.textContent = detailsText.filter(Boolean).join(" · ");
+  if (powers.length) details.className = "haul-effect";
+  if (item.rarity) button.dataset.rarity = item.rarity;
+
+  const total = document.createElement("strong");
+  total.className = "haul-total";
+  total.textContent = value + (weapon ? " damage" : " armor");
+  const comparison = document.createElement("small");
+  comparison.className = "haul-comparison";
+  comparison.textContent = blocked ? "Slot blocked" : equipped ? "Equipped" : difference === 0 ? "Same " + (weapon ? "damage" : "armor") :
+    (difference > 0 ? "+" : "−") + Math.abs(difference) + " vs worn";
+  if (difference > 0) comparison.classList.add("haul-upgrade");
+
+  button.classList.add("haul-item");
+  button.replaceChildren(icon, name, total, details, comparison);
+}
+
 
 export function createTownUI({ state, show, stat, para, choice, apply, close, inspectStored }) {
-  function descend(mode) {
+  function descend(mode, theme) {
     close();
-    apply(enterFromTown(state, mode));
+    apply(enterFromTown(state, mode, theme));
   }
-  function fresh() {
-    show("Mine entrance", "Fresh descent", () => {
-      para("Start on floor 1 with your gear, gold and deepest record. This replaces explored floors, your portal and anything left on the ground.");
-      choice("Normal · Familiar enemies and drops", () => descend("normal"), true);
-      choice("Hard · Stronger enemies and gear", () => {
-        show("Fresh descent", "Hard difficulty", () => {
-          para("Enemies have 50% more life and hit for 2 more damage before armor. Rolled weapons gain 8 base damage and armor gains 2 protection compared with the same Normal roll.");
-          choice("Start Hard · Floor 1", () => descend("hard"), true);
-          choice("Back", fresh);
+  function fresh(id) {
+    const theme = getMineTheme(id);
+    show("Fresh descent", theme.title, () => {
+      para(theme.loot?.hint ?? "All eligible gear can drop here.");
+      para("Start at this section’s first floor. This replaces your current mine, portal and ground loot. You keep your gear, gold and deepest record.");
+      choice("Start on Normal", () => descend("normal", id), true);
+      choice("Start on Hard", () => {
+        show("Fresh descent · Hard", theme.title, () => {
+          para("Enemies have 50% more life and hit for 2 more damage before armor. Gear rolls four item levels higher.");
+          choice("Enter " + theme.title + " on Hard", () => descend("hard", id), true);
+          choice("Back", () => fresh(id));
         });
       });
+      choice("Back", hunts);
+    });
+  }
+  function hunts() {
+    const reached = reachedThemes(state);
+    show("Fresh descent", "Choose a hunting ground", () => {
+      for (const id of MINE_SEQUENCE) {
+        const theme = getMineTheme(id);
+        choice(theme.title + (reached.has(id) ? "" : " · Unreached") +
+          (theme.loot?.hint ? " — " + theme.loot.hint : ""), () => fresh(id), false, !reached.has(id));
+      }
+      para("Reach a section by taking the stairs to unlock it as a starting point.");
       choice("Back", entrance);
     });
   }
   function entrance() {
     show("Mine entrance", "Head underground", () => {
       const difficulty = state.descent.difficulty === "hard" ? "Hard" : "Normal";
+      const theme = getMineTheme(state.mine.style);
       choice("Continue · Floor " + state.floor + " · " + difficulty, () => descend("continue"), true);
-      choice("Start a fresh descent", fresh);
+      if (theme.loot) para(theme.title + " · " + theme.loot.hint);
+      choice("Start a fresh descent", hunts);
     });
   }
   function recap() {
     const haul = state.lastHaul;
     if (!haul) return;
     show("Last outing · Floor " + haul.floor, "Your haul", () => {
-      stat("Ordinary pieces", haul.ordinary);
+      stat("Sellable scrap", haul.ordinary);
       if (haul.gold) stat("Gold collected", haul.gold);
       if (haul.recovered.length) stat("Recovered on death", haul.recovered.length);
-      const inventory = [state.weapon, state.torso, ...state.pack];
-      const delta = (item) => equipmentSlot(item) === "weapon"
-        ? damage(item) - damage(state.weapon) : protection(item) - protection(state.torso);
+      const inventory = [...Object.keys(SLOT_LABELS).map(slot => state[slot]), ...state.pack];
+      const before = buildStats(state);
+      const delta = item => {
+        if (wornPosition(state, item)) return 0;
+        const stat = equipmentSlot(item) === "weapon" ? "damage" : "armor";
+        return buildStats(projectEquipment(state, item))[stat] - before[stat];
+      };
       const items = haul.itemIds.map(id => inventory.find(item => item?.id === id)).filter(Boolean);
       items.sort((a,b) => delta(b) - delta(a));
       for (const item of items) {
-        const diff = delta(item);
-        const suffix = diff > 0 ? " · +" + diff + (equipmentSlot(item) === "weapon" ? " damage" : " armor") : "";
-        choice(item.name + suffix, () => inspectStored(item));
+        const button = choice(item.name, () => inspectStored(item));
+        haulItemRow(button, item, delta(item), Boolean(wornPosition(state, item)), Boolean(equipPlan(state, item).error));
       }
       choice(state.area === "town" ? "Back to town" : "Resume", close, !items.length);
     });

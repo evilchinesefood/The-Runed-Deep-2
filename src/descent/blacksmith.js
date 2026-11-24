@@ -1,36 +1,60 @@
-import { protection } from "./gear.js";
+import { protection, SLOT_LABELS, weaponDamage } from "./gear.js";
+import { rollAffix, RUNES } from "./loot-rules.js";
+import { syncVitals } from "./hero-vitals.js";
 import { roll } from "./random.js";
 
 export const FORGE_TILE = { x: 15, y: 8 };
-export const weaponDamage = (item) => item.base + (item.bonus ?? 0) + (item.enchantment ?? 0);
+export { weaponDamage };
+const runeCost = { gold: 12, parts: 2 };
+const fail = (message) => ({ ok: false, message, events: [], stop: true });
+const done = (message) => ({ ok: true, message, events: [], stop: true });
 
 export function smithPreview(state, slot = "weapon") {
-  if (slot !== "weapon" && slot !== "torso") return null;
+  if (!Object.hasOwn(SLOT_LABELS, slot)) return null;
   const item = state[slot];
   if (!item) return null;
   const weapon = slot === "weapon";
-  const rank = weapon ? item.bonus ?? 0 : item.armorBonus ?? 0;
+  // Older weapons gained exactly one bonus point per temper. Keep their paid ranks.
+  const rank = weapon ? (item.temperRank ?? item.bonus ?? 0) : (item.armorBonus ?? 0);
+  const gain = weapon ? Math.max(2, Math.ceil(item.base / 4)) : 1;
   const value = weapon ? weaponDamage(item) : protection(item);
   return {
     stat: weapon ? "damage" : "armor",
     value,
     locked: Boolean(item.locked),
-    temper: { gold: 6 + 4 * rank, after: value + 1 },
+    temper: { gold: 6 + 4 * rank, after: value + gain, rank: rank + 1 },
     enchant: { gold: 8 + 2 * rank, current: item.enchantment ?? 0, offers: item.enchantOffers ?? null },
-    rune: { gold: 12, parts: 2, available: weapon && !item.effect && !item.locked },
+    reforge: { gold: 8 + 2 * rank, offer: item.affixOffer ?? null },
+    rune: { ...runeCost, available: weapon && !item.effect && !item.locked },
+    cleanse: { gold: 18, available: Boolean(item.cursed) },
     seal: { gold: 12 + 2 * rank, after: value + Math.max(1, Math.ceil(value / 6)) },
   };
 }
 
-const fail = (message) => ({ ok: false, message, events: [], stop: true });
-const done = (message) => ({ ok: true, message, events: [], stop: true });
+function pay(state, cost) {
+  if (state.gold < cost.gold) return fail("Requires " + cost.gold + " gold.");
+  if (cost.parts && state.ordinary < cost.parts) return fail("Requires " + cost.parts + " ordinary items.");
+  state.gold -= cost.gold;
+  if (cost.parts) state.ordinary -= cost.parts;
+}
 
-export function workGear(state, slot, action, choice) {
+function socketRune(state, item, rune) {
+  if (rune !== null && (!Object.hasOwn(RUNES, rune) || !(state.runes?.[rune] > 0)))
+    return fail("Craft or remove that rune first.");
+  if (rune === (item.rune ?? null)) return fail("Select a different rune.");
+  const bag = state.runes ??= {};
+  if (item.rune) bag[item.rune] = (bag[item.rune] ?? 0) + 1;
+  if (rune) bag[rune]--;
+  item.rune = rune;
+  return done(rune ? RUNES[rune].name + " fitted to " + item.name + "." : "Rune returned to your pouch.");
+}
+
+function workshopAction(state, slot, action, choice) {
   if (state.area !== "town" || state.hero.x !== FORGE_TILE.x || state.hero.y !== FORGE_TILE.y)
     return fail("Visit the blacksmith in town.");
-  const preview = smithPreview(state, slot);
-  if (!preview) return fail("Select an equipped weapon or coat.");
-  if (preview.locked) return fail("This item is permanently sealed.");
+  const p = smithPreview(state, slot);
+  if (!p) return fail("Select equipped gear.");
+  if (p.locked) return fail("This item is permanently sealed.");
   const item = state[slot];
 
   if (action === "choose" || action === "keep") {
@@ -39,21 +63,52 @@ export function workGear(state, slot, action, choice) {
       return fail("Select one of this item's rolled bonuses.");
     if (action === "choose") item.enchantment = choice;
     delete item.enchantOffers;
-    return done(action === "keep" ? "Kept the current enchantment." : item.name + " gains +" + choice + " enchanted " + preview.stat + ".");
+    return done(action === "keep" ? "Kept the current enchantment." : item.name + " gains +" + choice + " enchanted " + p.stat + ".");
+  }
+  if (action === "accept-affix" || action === "keep-affix") {
+    const offer = item.affixOffer;
+    if (!offer || !item.affixes?.[offer.index]) return fail("Roll a replacement first.");
+    if (action === "accept-affix") item.affixes[offer.index] = offer.replacement;
+    delete item.affixOffer;
+    return done(action === "accept-affix" ? "Replacement affix applied." : "Kept the original affix.");
+  }
+  if (item.enchantOffers || item.affixOffer)
+    return fail("Accept or keep the pending workshop roll first.");
+  if (action === "recover-rune") {
+    const owned = [...state.pack, ...Object.keys(SLOT_LABELS).map(key => state[key])];
+    const source = owned.find(gear => gear && gear.id === choice);
+    if (!source?.rune || source.locked) return fail("Select an unsealed item with a fitted rune.");
+    return socketRune(state, source, null);
+  }
+  if (action === "socket") return socketRune(state, item, choice);
+  if (action === "craft") {
+    if (!Object.hasOwn(RUNES, choice)) return fail("Select a rune recipe.");
+    const problem = pay(state, runeCost);
+    if (problem) return problem;
+    const bag = state.runes ??= {};
+    bag[choice] = (bag[choice] ?? 0) + 1;
+    return done(RUNES[choice].name + " crafted and added to your rune pouch.");
   }
 
-  if (!["temper", "enchant", "rune", "seal"].includes(action))
+  if (!["temper", "enchant", "reforge", "cleanse", "rune", "seal"].includes(action))
     return fail("Select a workshop service.");
-  if (action === "enchant" && item.enchantOffers)
-    return fail("Choose a rolled bonus or keep the current enchantment.");
-  if (action === "rune" && !preview.rune.available)
-    return fail("Lightning runes fit weapons with an empty effect.");
-  const cost = preview[action];
-  if (state.gold < cost.gold) return fail("Requires " + cost.gold + " gold.");
-  if (action === "rune" && state.ordinary < cost.parts)
-    return fail("Requires " + cost.parts + " ordinary items.");
+  if (action === "reforge" && (!Number.isInteger(choice) || !item.affixes?.[choice]))
+    return fail("Select an affix on this item.");
+  if (action === "cleanse" && !p.cleanse.available) return fail("This item has no curse.");
+  if (action === "rune" && !p.rune.available)
+    return fail("Lightning imprints fit weapons with an empty intrinsic effect.");
 
-  state.gold -= cost.gold;
+  const cost = p[action];
+  const problem = pay(state, cost);
+  if (problem) return problem;
+  if (action === "reforge") {
+    const excluded = item.affixes.filter((_, index) => index !== choice).map(affix => affix.id);
+    item.affixOffer = {
+      index: choice,
+      replacement: rollAffix(item, item.level ?? 1, n => roll(state, n), excluded),
+    };
+    return done("Replacement rolled. Choose which affix to keep.");
+  }
   if (action === "enchant") {
     const base = slot === "weapon" ? item.base : item.armor ?? 0;
     const range = Math.max(3, 2 + Math.floor(base / 3));
@@ -63,16 +118,25 @@ export function workGear(state, slot, action, choice) {
     return done("Two enchantments rolled for " + item.name + ".");
   }
   if (action === "rune") {
-    state.ordinary -= cost.parts;
     item.effect = "Chain Lightning";
     return done(item.name + " now triggers Chain Lightning on hit.");
   }
+  if (action === "cleanse") {
+    item.cursed = false;
+    return done("Curse lifted from " + item.name + ".");
+  }
   const field = slot === "weapon" ? "bonus" : "armorBonus";
-  item[field] = (item[field] ?? 0) + cost.after - preview.value;
+  item[field] = (item[field] ?? 0) + cost.after - p.value;
   if (action === "seal") {
     item.locked = true;
-    delete item.enchantOffers;
-    return done(item.name + " is permanently sealed at " + cost.after + " " + preview.stat + ".");
+    return done(item.name + " is permanently sealed at " + cost.after + " " + p.stat + ".");
   }
-  return done(item.name + " now has " + cost.after + " " + preview.stat + ".");
+  if (slot === "weapon") item.temperRank = cost.rank;
+  return done(item.name + " tempered · " + p.value + " → " + cost.after + " " + p.stat + ".");
+}
+
+export function workGear(state, slot, action, choice) {
+  const result = workshopAction(state, slot, action, choice);
+  if (result.ok) syncVitals(state);
+  return result;
 }

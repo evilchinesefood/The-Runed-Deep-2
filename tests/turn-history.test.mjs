@@ -11,3 +11,14 @@ test("a lethal turn keeps damage in order and survives a reload", () => {
   for(let i=0;i<15;i++){state.turn++;recordTurn(state,state.turn-1,{ok:true,message:"Moved."});}
   assert.equal(state.turnHistory.length,10);
 });
+
+test("a Shatter kill records its ice shards, follow-up arc and Conduit freeze in order", () => {
+  const state = {turn:3};
+  recordTurn(state, 2, {ok:true, events:[
+    {type:"shatter"}, {type:"hit", kind:"shard", target:"rat-b", amount:4},
+    {type:"hit", kind:"lightning", via:"shatter", target:"rat-c", amount:2},
+    {type:"chill", via:"conduit", target:"rat-c"},
+    {type:"hit", kind:"shard", target:"rat-d", amount:4},
+  ]});
+  assert.equal(state.turnHistory[0].text, "Shatter burst from the frozen foe. Ice shard dealt 4 damage ×2. Shard lightning dealt 2 damage. Hoarfrost Conduit froze the arc target.");
+});

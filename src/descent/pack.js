@@ -1,24 +1,51 @@
 import { weaponDamage } from "./blacksmith.js";
-import { equipmentSlot, equippedItem, protection } from "./gear.js";
+import { buildStats, equipmentSlot, equippedItem, projectEquipment, protection, SLOT_LABELS } from "./gear.js";
+import { ABILITIES, SETS } from "./loot-rules.js";
 
-export function compareGear(state, item) {
-  const old = equippedItem(state, item);
+export const statNames = {
+  damage: "Damage", armor: "Total armor", range: "Attack range", crit: "Critical chance",
+  thorns: "Thorns", leech: "Life on hit", block: "Block chance", heal: "Healing bonus",
+  life: "Bonus Life", mana: "Bonus Mana", fortune: "Bonus scrap per kill",
+  might: "Might", finesse: "Finesse", vitality: "Vitality", spirit: "Spirit",
+};
+
+export const abilityName = id => ABILITIES[id]?.name ?? id;
+export const wornPosition = (state, item) => Object.keys(SLOT_LABELS).find(slot => state[slot]?.id === item.id);
+
+export function itemStat(item) {
+  return equipmentSlot(item) === "weapon"
+    ? weaponDamage(item) + " damage"
+    : protection(item) + " armor";
+}
+
+export function compareGear(state, item, position) {
+  const old = equippedItem(state, item, position);
+  const before = buildStats(state);
+  const after = buildStats(projectEquipment(state, item, position));
   const weapon = equipmentSlot(item) === "weapon";
-  const armor = protection(state.torso) + protection(state.weapon);
   const rows = [];
-  function change(label, from, to) {
+  function change(label, from, to, unit = "") {
     const delta = to - from;
-    rows.push([label, from + " → " + to + (delta ? " (" + (delta > 0 ? "+" : "−") + Math.abs(delta) + ")" : "")]);
+    rows.push([label, from + unit + " → " + to + unit + (delta ? " (" + (delta > 0 ? "+" : "−") + Math.abs(delta) + ")" : "")]);
   }
-  if (weapon) change("Damage", weaponDamage(old), weaponDamage(item));
-  if (!weapon || protection(old) !== protection(item)) {
-    change("Total armor", armor, armor - protection(old) + protection(item));
+  for (const [key, label] of Object.entries(statNames)) {
+    if (after[key] !== before[key] || key === (weapon ? "damage" : "armor"))
+      change(label, before[key], after[key], ["crit", "block"].includes(key) ? "%" : "");
   }
-  if (old.effect && old.effect !== item.effect) rows.push(["Lose effect", old.effect]);
-  if (item.effect) rows.push([old.effect === item.effect ? "Keep effect" : "Gain effect", item.effect]);
   const base = weapon ? "base" : "armor";
-  if (old[base] !== item[base] && (old.bonus || old.armorBonus || old.enchantment || item.bonus || item.armorBonus || item.enchantment))
+  if (old && old[base] !== item[base] && (old.bonus || old.armorBonus || old.enchantment || item.bonus || item.armorBonus || item.enchantment))
     change(weapon ? "Base damage" : "Base armor", old[base] ?? 0, item[base] ?? 0);
+  for (const id of before.abilities) {
+    if (!after.abilities.includes(id)) rows.push(["Lose effect", abilityName(id)]);
+  }
+  for (const id of after.abilities) {
+    if (!before.abilities.includes(id)) rows.push(["Gain effect", abilityName(id)]);
+  }
+  if (old?.effect && old.effect === item.effect) rows.push(["Keep effect", item.effect]);
+  for (const id of new Set([...before.sets, ...after.sets].map(set => set.id))) {
+    const count = sets => sets.find(set => set.id === id)?.count ?? 0;
+    if (count(before.sets) !== count(after.sets)) change(SETS[id].name, count(before.sets), count(after.sets));
+  }
   return rows;
 }
 

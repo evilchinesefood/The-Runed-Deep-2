@@ -60,9 +60,12 @@ test("the kobold's key gates double gold until the guard dies", () => {
   const result = step(loaded, 3, 1);
   assert.match(result.message, /Unlocked the strongbox/);
   assert.equal(loaded.gold, 16);
+  const reward = loaded.mine.drops.find(d => d.id.startsWith("strongbox-"));
+  assert.ok(reward.earned && reward.item.affixes.length >= 1);
   step(loaded, 2, 1);
   step(loaded, 3, 1);
   assert.equal(loaded.gold, 16);
+  assert.equal(loaded.mine.drops.filter(d => d.id.startsWith("strongbox-")).length, 1);
 });
 
 test("a box borrows an existing kobold and occupies a different tile to its guard", () => {

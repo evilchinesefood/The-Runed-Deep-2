@@ -1,17 +1,33 @@
 const names = { rat: "Giant rat", kobold: "Kobold", tripwire: "Tripwire", "pressure-plate": "Pressure plate", "ice-thorns": "Ice thorns", "rune-seal": "Rune seal" };
 
+const hitLabels = {shard: "Ice shard dealt ", lightning: "Chain Lightning dealt ", thorns: "Thorns returned ", cleave: "Cleave dealt ", critical: "Critical hit dealt "};
+
 export function recordTurn(state, previousTurn, result) {
   if (!result.ok || previousTurn === state.turn) return;
   const lines = [];
   for (const e of result.events ?? []) {
     if (e.type === "hit") lines.push(e.target === "hero"
       ? (names[e.kind] ?? "Enemy") + " hit you for " + e.amount + "."
-      : (e.kind === "lightning" ? "Chain Lightning dealt " : "You dealt ") + e.amount + " damage.");
+      : (e.via === "shatter" && e.kind === "lightning" ? "Shard lightning dealt " : hitLabels[e.kind] ?? "You dealt ") + e.amount + " damage.");
     if (e.type === "trap") lines.push((names[e.kind] ?? "Trap") + " dealt " + e.amount + " damage.");
+    if (e.type === "block") lines.push("You blocked the hit.");
+    if (e.type === "shatter") lines.push("Shatter burst from the frozen foe.");
+    if (e.type === "chill" && e.via === "conduit") lines.push("Hoarfrost Conduit froze the arc target.");
+    if (e.type === "freeze") lines.push("Frost stopped an enemy turn.");
+    if (e.type === "siphon") lines.push("Siphon restored 1 mana.");
+    if (e.type === "leech") lines.push("Drained " + e.amount + " life.");
     if (e.type === "kill") lines.push((names[e.kind] ?? "Enemy") + " slain.");
     if (e.type === "death") lines.push("You fell.");
   }
+  // Multi-target bursts can repeat the same hit or freeze dozens of times.
+  // Retain the first occurrence of each outcome and its count on the phone.
+  let text = lines.join(" ");
+  if (result.events?.some(event => event.type === "shatter")) {
+    const counts = new Map();
+    for (const line of lines) counts.set(line, (counts.get(line) ?? 0) + 1);
+    text = Array.from(counts, ([line, count]) => count === 1 ? line : line.slice(0, -1) + " ×" + count + ".").join(" ");
+  }
   state.turnHistory ??= [];
-  state.turnHistory.push({ turn: state.turn, text: lines.join(" ") || result.message || "Moved." });
+  state.turnHistory.push({ turn: state.turn, text: text || result.message || "Moved." });
   state.turnHistory = state.turnHistory.slice(-10);
 }

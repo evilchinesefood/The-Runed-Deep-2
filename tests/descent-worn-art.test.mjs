@@ -43,3 +43,10 @@ test("each loot catalog visual draws its own ground silhouette and worn appearan
   }
   assert.equal(worn.size, weapons.length * armor.length);
 });
+
+test("each accessory changes the worn figure, including a shield over a satchel", () => {
+  const accessories = new Set(Object.values(GEAR_CATALOG).filter(item => !["weapon","torso"].includes(item.slot)).map(item => item.visual));
+  const bare = render("hero");
+  for (const style of accessories) assert.notDeepEqual(render("hero", {gearStyles:[style]}), bare, style);
+  assert.notDeepEqual(render("hero", {gearStyles:["satchel","shield"]}), render("hero", {gearStyles:["satchel"]}));
+});

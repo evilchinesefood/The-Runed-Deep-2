@@ -25,7 +25,7 @@ Open the [local game](http://127.0.0.1:4319/) or the [seeded floor preview](http
 | --- | --- |
 | Turns, combat, stairs and portals | [Game simulation](src/descent/game.js) |
 | Rooms, routes, traps and landmarks | [Floor generator](src/descent/mine-layout.js) · [Adding a theme](docs/adding-a-mine-theme.md) |
-| Loot, worn artwork and smithing | [Loot and blacksmith guide](docs/loot-progression.md) · [Gear catalog](src/descent/gear-catalog.js) |
+| Loot, worn artwork and smithing | [Loot and blacksmith guide](docs/loot-progression.md) · [Gear families](src/descent/gear-families.js) |
 | Phone controls and canvas rendering | [Game entry point](src/descent/play.js) · [Terrain](src/descent/terrain.js) · [Figures](src/descent/figures.js) |
 | Save compatibility and device pairing | [Browser save](src/descent/save.js) · [Host save](scripts/shared-campaign.mjs) · [Tests](tests/) |
 
@@ -35,6 +35,6 @@ Continue development on `main`. The tag `baseline/phone-first-v1` marks this sta
 
 ## Between runs
 
-The mine entrance offers **Continue** or a fresh floor-one descent on Normal or Hard. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.
+The mine entrance offers **Continue** or a fresh hunt on Normal or Hard. Pick any section you have reached to begin at its first floor and hunt its favored gear. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.
 
-Review the latest haul from the pack. The pack groups weapons and armor, remembers starred items, and counts down to the next guaranteed find. Tap a quiet corridor to follow its bends to the next junction or obstacle. On the explored map, drag to pan and tap explored ground to walk there. Once you discover the downstairs, **↓ Stairs** retraces an explored route to the landing. Travel pauses for enemies and newly visible doors, stairs, loot, traps, or caches. Tap the stairs themselves when you want to change floors. Tap the latest message for recent turns. When using a paired campaign, wait for **Saved to host** before switching devices.
+Review the latest haul from the pack. The pack groups finds by equipment type. Open **Equipped gear** for all 11 slots or **Character stats** to see how attributes, powers and sets combine. Tap a quiet corridor to follow its bends to the next junction or obstacle. On the explored map, drag to pan and tap explored ground to walk there. Once you discover the downstairs, **↓ Stairs** retraces an explored route to the landing. Travel pauses for enemies and newly visible doors, stairs, loot, traps, or caches. Tap the stairs themselves when you want to change floors. Tap the latest message for recent turns. When using a paired campaign, wait for **Saved to host** before switching devices.

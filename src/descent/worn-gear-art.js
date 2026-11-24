@@ -73,6 +73,48 @@ const weapons = {
     ],
     glint: [4,-15],
   },
+  "watch-sword": {
+    palette: ["#202732", "#606e81", "#b0c3d0", "#f0f4ed", "#d9ac60"],
+    facets: [
+      // Ridged, straight blade and downturned brass quillons.
+      [0, [[-3,-5],[-3,-17],[0,-21],[3,-17],[3,-5]]],
+      [1, [[0,-20],[2,-16],[2,-5],[0,-5]]],
+      [2, [[0,-19],[0,-6],[-2,-6],[-2,-16]]],
+      [3, [[-2,-16],[0,-20],[-1,-15],[-1,-7],[-2,-6]]],
+      [0, [[-7,-3],[-5,-7],[4,-7],[7,-3],[4,-3],[2,-5],[-4,-5]]],
+      [4, [[-6,-4],[-4,-6],[4,-6],[6,-4],[3,-5],[-4,-5]]],
+      [3, [[-2,-6],[1,-7],[2,-5],[0,-4]]],
+    ],
+    glint: [-1,-12],
+  },
+  "verdigris-axe": {
+    palette: ["#172f2e", "#366453", "#579d78", "#b7ebbb", "#d2a66b"],
+    facets: [
+      // A single broad bearded head sweeps down from the socket.
+      [0, [[-5,-15],[-3,-17],[0,-16],[3,-17],[5,-19],[8,-17],[8,-13],[7,-9],[5,-6],[1,-3],[2,-9],[-1,-12],[-5,-12]]],
+      [1, [[-4,-15],[-2,-16],[1,-14],[5,-17],[7,-17],[7,-13],[5,-9],[2,-6],[3,-10],[0,-13],[-4,-13]]],
+      [2, [[1,-14],[5,-17],[7,-16],[6,-12],[5,-10],[3,-8],[3,-11]]],
+      [3, [[7,-17],[8,-16],[7,-12],[5,-8],[1,-4],[4,-10],[6,-13]]],
+      [4, [[-2,-16],[1,-15],[1,-12],[-1,-12]]],
+    ],
+    glint: [6,-12],
+  },
+  "cinder-flail": {
+    palette: ["#28232a", "#713941", "#b7554b", "#ee9980", "#c5c4ac"],
+    facets: [
+      // Three iron links form a slack arch from the haft to the spiked ball.
+      [0, [[-1,-12],[0,-15],[2,-17],[5,-17],[7,-15],[8,-10],[6,-8],[5,-14],[3,-15],[1,-13],[1,-11]]],
+      [4, [[-1,-13],[1,-16],[3,-16],[1,-14],[0,-12]]],
+      [4, [[4,-16],[6,-15],[6,-13],[5,-14]]],
+      [4, [[6,-13],[7,-12],[7,-10],[6,-10]]],
+      [0, [[2,-10],[5,-9],[7,-12],[8,-9],[11,-9],[10,-6],[12,-4],[9,-3],[9,0],[6,-2],[4,0],[3,-3],[0,-4],[2,-6]]],
+      [1, [[2,-8],[5,-8],[7,-10],[8,-8],[10,-8],[9,-6],[10,-4],[8,-3],[8,-2],[6,-3],[4,-2],[4,-4],[2,-5],[3,-6]]],
+      [2, [[3,-7],[5,-8],[8,-8],[8,-6],[6,-3],[4,-4]]],
+      [3, [[3,-7],[5,-8],[7,-8],[5,-6],[4,-6]]],
+      [4, [[8,-5],[10,-5],[8,-3]]],
+    ],
+    glint: [5,-7],
+  },
   "tide-glaive": {
     palette: ["#1b303c", "#345574", "#5791a9", "#acf7e3", "#dafff2"],
     facets: [
@@ -98,8 +140,71 @@ const weapons = {
   },
 };
 
+// Ground and worn positions use the same inked glyphs. Small jewelry uses a
+// single bright setting on the figure, so it stays readable at dungeon zoom.
+const accessories = {
+  shield: { layer: 2, worn:[0,13], ink:["#3d464e","#738991","#b7c7c5","#dcaf65"], rows:[
+    "..oooooo..",".oaaabbaao","oabcddbcao","oabdddbcao","oabbddbcao","oabbdabcao",
+    ".oabbbaao.",".oaabbaao.","..oaaaao..","...oabo...","....oo...."] },
+  helm: { worn:[6,3], ink:["#414659","#7a8498","#bfc8c6","#ecc689"], rows:[
+    ".....ooo.....","...oabbbao...","..oabcbcbao..",".oabbdccbbao.","oabbddccbbaao",
+    "oabbbbbbbbaao","oaocccccccooo","oo.........oo"] },
+  gloves: { worn:[17,16], ink:["#4b352f","#956341","#d39c61","#e0ba84"], rows:[
+    ".ooo.oo.",".obooabo","oabbabco","oabbcbbo","oabbabco",".oaabbao","..odddo.","..oooo.."] },
+  boots: { worn:[13,22], ink:["#423433","#875939","#bb7952","#d7b36e"], rows:[
+    ".ooooo..",".odddo..",".obaoo..",".obcco..",".obbaoo.","oabbccbo","oaabbaao","oooooooo"] },
+  necklace: { worn:[8,12], ink:["#5d4943","#b88654","#ebcb82","#57cabb"], rows:[
+    "oco.....oco",".obo...obo.","..obo.obo..","...obcbo...","....odo....","...ocdco...","....odo....",".....o....."] },
+  ring: { worn:[18,18], ink:["#77533c","#c79754","#f2d78f","#b585d2"], rows:[
+    "...ooo...","..odddo..",".ocdddbo.","ocb...obo","oc.....bo","ob.....bo",".ob...ao.","..obbao..","...ooo..."] },
+  cloak: { behind: true, worn:[-2,16], ink:["#323947","#3d6265","#6a9886","#ccb17c"], rows:[
+    "......ooo....","....oabdco...","...oabbbbao..","...obbcbbbo..","..oabcbbcbo..",
+    "..oabbcbbabo.",".oabbbcbbabo.",".obbcbbcbbabo","oabccbbbbbaao","oaacbboobbaa.","oobboo..oboo.","..oo.....o..."] },
+  satchel: { layer: 0, worn:[1,11], ink:["#493b30","#905d39","#c09259","#e3bd76"], rows:[
+    "...oooooo...","..obbbbbao..",".obccccbbao.","oabcccccbbao","odbbbbbabbdo","oabcddcbbabo",
+    "oabbbbbbbabo","oacbaababbbo","oabbaabbbaao",".oaaaaaaaao.","..oooooooo.."] },
+};
+const accessoryOutline = "#22252a";
+for (const style of Object.values(accessories)) {
+  const [a,b,c,d] = style.ink;
+  style.palette = {o:accessoryOutline,a,b,c,d};
+}
+
+function drawBow(ctx, x, y, draw, storm, flash) {
+  const line = (x1,y1,x2,y2,color,width=1) =>
+    stroke(ctx,x+x1,y+y1,x+x2,y+y2,flash || color,width);
+  const pull = Math.round(4 * draw);
+  line(-4,-13,3,-7,"#342d2d",3);
+  line(3,-7,4,3,"#342d2d",3);
+  line(4,3,-2,11,"#342d2d",3);
+  line(-4,-13,4,-6,"#d5ab66",1);
+  line(4,-6,5,3,"#af7848",2);
+  line(5,3,-2,11,"#d5ab66",1);
+  line(-3,-12,-2-pull,0,"#eadabe");
+  line(-2-pull,0,-1,10,"#c5bca4");
+  line(-3-pull,0,9-pull,0,"#a68054");
+  line(8-pull,-1,10-pull,0,storm ? "#b3fbff" : "#d2dcd7");
+  line(8-pull,1,10-pull,0,storm ? "#b3fbff" : "#d2dcd7");
+}
+
+const accessoryLayers = Object.entries(accessories).sort(([, a], [, b]) => (a.layer ?? 1) - (b.layer ?? 1));
+
+export function drawWornAccessories(ctx, styles, flash, behind = false) {
+  if (!styles?.length) return;
+  for (const [kind, style] of accessoryLayers) {
+    if (Boolean(style.behind) !== behind || !styles.includes(kind)) continue;
+    if (kind === "ring") {
+      ctx.fillStyle = flash || style.palette.d;
+      ctx.fillRect(...style.worn, 2, 2);
+    } else {
+      if (kind === "boots") paintRows(ctx, style.rows, style.palette, 5, 22, flash);
+      paintRows(ctx, style.rows, style.palette, ...style.worn, flash);
+    }
+  }
+}
+
 export function hasGearArt(kind) {
-  return Object.hasOwn(armor, kind) || Object.hasOwn(weapons, kind);
+  return kind === "bow" || Object.hasOwn(accessories, kind) || Object.hasOwn(armor, kind) || Object.hasOwn(weapons, kind);
 }
 
 function paintRows(ctx, rows, ink, x, y, flash) {
@@ -149,6 +254,10 @@ function drawWeapon(ctx, style, x, y, angle, options, flash) {
 }
 
 export function drawWornWeapon(ctx, kind, swing, options, flash) {
+  if (kind === "bow") {
+    drawBow(ctx, 21, 17, swing === null ? 0 : Math.sin(Math.PI * swing), options.storm, flash);
+    return true;
+  }
   const style = weapons[kind];
   if (!style) return false;
   const angle = swing === null ? 0.31 : -0.7 + 2.85 * Math.sin(Math.PI * swing);
@@ -157,6 +266,12 @@ export function drawWornWeapon(ctx, kind, swing, options, flash) {
 }
 
 export function drawGearDrop(ctx, kind, hop) {
+  if (kind === "bow") { drawBow(ctx, 14, 17 - hop, 0, false); return; }
+  const accessory = accessories[kind];
+  if (accessory) {
+    paintRows(ctx, accessory.rows, accessory.palette, Math.floor((32 - accessory.rows[0].length) / 2), 23 - accessory.rows.length - hop);
+    return;
+  }
   const coat = armor[kind];
   if (coat) {
     const rows = coat.rows.slice(coat.groundStart, coat.groundEnd);
