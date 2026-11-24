@@ -44,6 +44,21 @@ Brute, Deadeye and Mystic each suggest stats, gear and a starting spell in one t
 
 Existing heroes keep their stats and start earning XP. To create a replacement, choose **New hero** in the field guide and confirm. In a paired campaign this replaces the shared hero for both devices.
 
+## Fighting in the mines
+
+Each of the four sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
+
+| Incoming attack | How to read it |
+| --- | --- |
+| Aimed Shot | The slinger marks your tile. Step aside and the shot lands where you stood. |
+| Overhead Swing | The strongbox guard raises its hammer over a short arc. Leave the arc, then use its recovery turn. |
+| Spear Thrust | The lancer threatens two tiles in a straight line. Move sideways. |
+| Fuse Bomb | The bomb threatens the target and its four cardinal neighbors. A clear diagonal step can escape it. |
+| Bull Rush | The beast marks a lane, then charges along it and takes a turn to recover. |
+| Rune Cross | The caster marks four lines extending from itself. Step into a gap between the arms of the cross. |
+
+A guard's chest contains double cache gold and a top-base item with at least two affixes, always rare or better. See the [strongbox reward rules](docs/loot-progression.md). Visit the Resting Stag to preview and retrain your attributes. The first change is free, then each visit costs four gold per hero level when you confirm a change.
+
 ## Between runs
 
 The mine entrance offers **Continue** or a fresh hunt on Normal or Hard. Pick any section you have reached to begin at its first floor and hunt its favored gear. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.

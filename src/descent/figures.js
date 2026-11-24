@@ -1,3 +1,5 @@
+import { enemyDefinition } from "./enemy-catalog.js";
+import { drawEnemyFigure, raiderArmament } from "./enemy-art.js";
 import { drawWornAccessories } from "./worn-gear-art.js";
 import { hasGearArt, drawWornArmor, drawWornWeapon, drawGearDrop } from "./worn-gear-art.js";
 // Pixel rows run left to right. Each color block is one screen-independent world pixel.
@@ -511,12 +513,11 @@ export function drawFigure(ctx, kind, x, y, time, options = {}) {
     } else if (kind === "kobold") {
       line(ctx, "#23352e", 7, 23, 3, 26, 3);
       line(ctx, "#728454", 3, 26, 0, 23, 2);
-      const tip =
-        swing === null ? 0 : Math.round(4 * Math.sin(swing * Math.PI));
-      line(ctx, "#352a2a", 22, 27, 26 + tip, 8 + tip, 2);
-      line(ctx, "#c38c4f", 22, 27, 26 + tip, 8 + tip);
-      line(ctx, "#c2c9b4", 26 + tip, 9 + tip, 27 + tip, 4 + tip, 2);
       paint(ctx, kobold, 3, 5, flash);
+      raiderArmament(ctx, "winch", swing === null ? 0 : Math.round(3 * Math.sin(swing * Math.PI)), flash);
+    } else {
+      const enemy = enemyDefinition(kind);
+      if (enemy) drawEnemyFigure(ctx, enemy, options.intent, swing, flash);
     }
     ctx.restore();
     if (hit !== null && hit < 0.6) {

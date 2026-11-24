@@ -44,18 +44,22 @@ export function randomLootSlot(state, random) {
   return pick(slots, random, slot => loot.slots?.[slot] ?? 1);
 }
 
-export function rollGear(state, id, slot, random, milestone = false) {
+function pickStyle(state, slot, random) {
   const available = Object.entries(GEAR_CATALOG).filter(
     ([, family]) => family.slot === slot && family.minFloor <= state.floor,
   );
   if (!available.length) throw new RangeError("No eligible gear family for " + slot);
   const loot = lootProfile(state);
   const [style] = pick(available, random, ([id]) => loot.families?.[id] ?? 1);
-  return rollFamily(state, id, style, random, milestone);
+  return style;
+}
+
+export function rollGear(state, id, slot, random, milestone = false) {
+  return rollFamily(state, id, pickStyle(state, slot, random), random, {milestone});
 }
 
 export function rollStrongboxGear(state, id, random) {
-  if (random(4) === 0) {
+  if (random(3) === 0) {
     const pool = signatures.filter(s => GEAR_CATALOG[s.style].minFloor <= state.floor);
     if (pool.length) {
       const loot = lootProfile(state);
@@ -63,13 +67,14 @@ export function rollStrongboxGear(state, id, random) {
         const slot = GEAR_CATALOG[option.style].slot;
         return (loot.slots?.[slot] ?? 1) * (loot.families?.[option.style] ?? 1) * (loot.uniques?.[option.unique] ?? 1);
       });
-      return rollFamily(state, id, signature.style, random, true, signature);
+      return rollFamily(state, id, signature.style, random, {milestone:true, signature});
     }
   }
-  return rollGear(state, id, randomLootSlot(state, random), random, true);
+  const style = pickStyle(state, randomLootSlot(state, random), random);
+  return rollFamily(state, id, style, random, {milestone:true, guaranteedRare:true});
 }
 
-function rollFamily(state, id, style, random, milestone, signature) {
+function rollFamily(state, id, style, random, {milestone, signature, guaranteedRare}) {
   const loot = lootProfile(state);
   const family = GEAR_CATALOG[style];
   const slot = family.slot;
@@ -91,7 +96,7 @@ function rollFamily(state, id, style, random, milestone, signature) {
   }
   item.level = lootDepth;
   const qualityRoll = random(100) + Math.min(24, lootDepth) + (milestone ? 8 : 0);
-  item.rarity = qualityRoll >= 82 ? "rare" : qualityRoll >= 45 || milestone ? "enchanted" : "common";
+  item.rarity = guaranteedRare || qualityRoll >= 82 ? "rare" : qualityRoll >= 45 || milestone ? "enchanted" : "common";
   Object.assign(item, signature ?? rollSignature(style, lootDepth, random, loot));
   item.affixes = [];
   const count = {common:0, enchanted:1, rare:2, set:2, unique:3}[item.rarity];

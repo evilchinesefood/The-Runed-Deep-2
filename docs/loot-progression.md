@@ -4,7 +4,7 @@
 
 The first kill gives the Copper Pick & Buckler. Every kill banks one or two pieces of scrap worth six gold each, plus any Fortune bonus. Every fifth lifetime kill guarantees high-base equipment, alternating weapon and body armor. Other kills have a one-in-three chance to roll equipment. The generator chooses an eligible slot and then a family in that slot. Adding another sword leaves the chance of rolling a cloak intact.
 
-Tool racks drop weapons. A guarded strongbox pays double gold and drops at least enchanted gear. One box in four explicitly draws from the eligible named uniques and set pieces. These items also drop from ordinary enemies. Earned gear left on the death floor goes into your pack when the floor rerolls.
+Tool racks drop weapons. Defeating a Strongbox Keeper unlocks its chest. The strongbox pays double cache gold and drops a top-base item for its floor with at least two distinct affixes. Every reward is rare, set or unique. One box in three draws directly from eligible named uniques and set pieces, which also drop from ordinary enemies. Once opened, its gear is earned and returns to your pack if you die before collecting it.
 
 Item level equals floor depth, plus four on Hard. Higher item levels improve base values, affix ranges and the chances of exceptional rolls. Common items have zero affixes, enchanted one, rare and set items two, and uniques three. Each line rolls independently from a weighted, slot-eligible pool without duplicate affix IDs. A starred affix rolled double its usual magnitude. Curses can appear on any quality.
 

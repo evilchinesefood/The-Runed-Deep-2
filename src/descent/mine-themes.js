@@ -5,6 +5,7 @@ export const MINE_THEMES = {
     minFloors: 3,
     maxFloors: 5,
     skin: "winch",
+    enemyRoster: "winch",
     loot: {
       hint: "Mauls, flails and smithing gloves",
       slots: { weapon: 3, hands: 3 },
@@ -22,6 +23,7 @@ export const MINE_THEMES = {
     minFloors: 3,
     maxFloors: 5,
     skin: "cut",
+    enemyRoster: "cut",
     loot: {
       hint: "Bows and frostbound gear",
       slots: { weapon: 3 },
@@ -40,6 +42,7 @@ export const MINE_THEMES = {
     minFloors: 3,
     maxFloors: 5,
     skin: "barrow",
+    enemyRoster: "barrow",
     loot: {
       hint: "Cursed gear and Life on hit",
       slots: { neck: 2, ring: 2 },
@@ -60,6 +63,7 @@ export const MINE_THEMES = {
     minFloors: 3,
     maxFloors: 5,
     skin: "cloister",
+    enemyRoster: "cloister",
     loot: {
       hint: "Shatter and storm runes, rings and torcs",
       slots: { ring: 3, neck: 3 },

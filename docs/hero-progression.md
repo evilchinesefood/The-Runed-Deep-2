@@ -10,6 +10,12 @@ Each preset spends the same 25 points. Choosing one also equips a starting kit a
 
 Every level gives an attribute point. At levels 3, 6, 9 and each third level thereafter, open **Pack → Choose talent** to pick any eligible tree. You can leave picks unspent across runs. Each pick buys the next rank in one tree. Gear, stats, spells and talents stay with the hero after death. Existing heroes receive any picks their level has earned and start with Cold Bolt and Heal Minor Wounds if they predate spell selection.
 
+## Retraining at the Resting Stag
+
+Walk onto the inn tile in town and tap **Retrain attributes**. Lower an attribute to free points, assign them elsewhere, then review the changes to damage, critical chance, Life and magic before confirming. Your first completed retraining is free. Later visits cost four gold per hero level. You can cancel the preview for free.
+
+Retraining moves the points already invested in your base attributes. Banked level-up points remain in your pack. You retain earned talents and spells when Spirit drops below a previous rank requirement. Future spell ranks use your new base Spirit. Maximum Life and mana update immediately, and current Life or mana above the new limit is capped.
+
 ## Spell paths
 
 Each spell path has five ranks. The base Spirit required for ranks 1 through 5 is **0, 3, 6, 9 and 12**. Points assigned at creation and on level-up count toward this requirement. Spirit from equipment contributes to spell damage, healing and maximum mana. Once learned, a spell stays available with any loadout. A hero can master a path as early as level 15.

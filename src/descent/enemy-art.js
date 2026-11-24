@@ -1,0 +1,305 @@
+// Enemy figures occupy the same 32-pixel canvas as the hero. The outer contour
+// carries the attack cue; the palette and headgear identify the local faction.
+import { box, shape, stroke } from "./pixels.js";
+
+const palettes = {
+  winch:  {d:"#453a39", s:"#776053", m:"#a4805c", l:"#d1af79", f:"#8ca069", h:"#c3d59a", a:"#b45239", b:"#fbab64", g:"#ffd28a"},
+  cut:    {d:"#30464a", s:"#46676a", m:"#719393", l:"#a6bdb0", f:"#81a997", h:"#bfd4ad", a:"#8c6342", b:"#edba74", g:"#aff2d3"},
+  barrow: {d:"#443949", s:"#615464", m:"#94828c", l:"#c1aaa5", f:"#ac9b7a", h:"#e9d5ae", a:"#8e4654", b:"#e59d8c", g:"#ffdbac"},
+  cloister:{d:"#344350", s:"#546878", m:"#819bad", l:"#bdd7de", f:"#a9bcca", h:"#dfebdf", a:"#655e91", b:"#b8b7ef", g:"#c4fffb"},
+};
+const outline = "#202029";
+const steel = "#aebbbb";
+const steelLight = "#e4e6ce";
+
+const nimble = [
+  "    ooooo    oo",
+  "  oodmlllmo oho",
+  " odssmllmmdofho",
+  "odsmmdsssddffo",
+  " ooddfffhffffo",
+  "   offoofffoo",
+  "    ofgofhhho",
+  "    odffssdo",
+  "   odasssao",
+  "  odmaabsaao",
+  " odmmsssbdado",
+  " odmsdmdssmdo",
+  "  offoaaaamdo",
+  "   oosssllfo",
+  "    oddssdoo",
+  "   odssoddso",
+  "   odso odsso",
+  "  odssso odsso",
+  "  ommso  osmmmo",
+  "   oooo   ooooo",
+];
+const heavy = [
+  "      oooooooo",
+  "    oodssmllmmo",
+  "   oddsmmllmlmmo",
+  "   ossmllllllmso",
+  "   oddddssdddddo",
+  "   odfgoddfgffo",
+  "    offsmmlffo",
+  "  ooossddmmssooo",
+  " odsmmlmssmllmmmo",
+  "odmmllmsammmlllmmo",
+  "osmmmsdasbsmsmmmsso",
+  "odsdddasbbbsdddmddo",
+  " odfsdmssslmdssmso",
+  " offodsdmdmmooffo",
+  "  ooosslllmmo ooo",
+  "    odddsssdo",
+  "   odssdooosso",
+  "   odmsdo odso",
+  "  oddsmmo odsmmo",
+  "  osmmmoo osmmmo",
+  "  oooooo  oooooo",
+];
+const robe = [
+  "         ooo",
+  "       oodmso",
+  "      odssmso",
+  "    oodmmmsso",
+  "   osmmllmsso",
+  "  odmsdoddmdo",
+  "  odsdggodmso",
+  "   odddddmso",
+  "    osddso",
+  "   odmaamso",
+  "  odsmaabsso",
+  " odsmmaabssmo",
+  "odssmadabmssmo",
+  "ossoasbbammfoo",
+  "ooo dsaabmmfoo",
+  "   odsaadmmso",
+  "   ossbadmmmo",
+  "  odssbaasmmsso",
+  " odsddbasdssmmlso",
+  "osdoosbasdoodmmso",
+  "oo   oooo     ooo",
+];
+const beast = [
+  "             oo    ooo",
+  "     ooooo   ofo  ohho",
+  "   oosmmmlso offsofhho",
+  " oodmmllllmsoooffmmo",
+  "odsmmlllllmmmsmffho",
+  "odsmmsmmmmssmssffo",
+  "odsmsmmssmmmssffgso",
+  " odsdssmmsssdffhhffo",
+  "  odssddsssdooofhhho",
+  "  odso ossso   oooo",
+  "  osso odmso",
+  " odhho  ohho",
+  " oooo   oooo",
+];
+const crawler = [
+  "      ooooo",
+  "    oosmmllsoo",
+  "   osmmllmmmlso",
+  "  odsllmslmdmso",
+  " odsmlmmmlmdssso",
+  " odsmmsssmsdsfffo",
+  "  ossmdsssdffgofo",
+  "   oddssdddffhofo",
+  "     oooo oooooo",
+];
+const tusker = [
+  "             oo",
+  "      ooo  oolfomoo",
+  "    oosllsoolfssmmmo",
+  "  oodmllllmmssmmlmmo",
+  " odsmlmlmlmssmmllmoo",
+  "odssmmmlmsssmmlllmso",
+  "odssmmmmsdmmmsmmmsso",
+  "odsmmssmsdsmsdfffgmmo",
+  " odsddssssdsdffhhdffo",
+  "  odssoddmsooffhffffo",
+  "  odso ossso odhfhho",
+  "  odoo osso   ooooo",
+  "  osso osso",
+  " osmmsoommo",
+  " oooo  oooo",
+];
+const silhouettes = {rat:beast, skitter:crawler, charger:tusker, brute:heavy, keeper:heavy, chanter:robe};
+const compiled = new Map();
+function printBody(ctx, rows, x, y, palette, flash) {
+  if (!compiled.has(rows)) {
+    const spans = [];
+    rows.forEach((row, dy) => {
+      for (let dx = 0; dx < row.length;) {
+        const start = dx, color = row[dx++];
+        while (row[dx] === color) dx++;
+        if (color !== " ") spans.push([start, dy, dx - start, color]);
+      }
+    });
+    compiled.set(rows, spans);
+  }
+  for (const [dx, dy, w, color] of compiled.get(rows)) {
+    ctx.fillStyle = flash || (color === "o" ? outline : palette[color]);
+    ctx.fillRect(x + dx, y + dy, w, 1);
+  }
+}
+function handle(c, x, y, endX, endY, color, flash) {
+  stroke(c, x, y, endX, endY, flash || outline, 3);
+  stroke(c, x + 1, y + 1, endX + 1, endY + 1, flash || color);
+}
+
+function costume(c, theme, x, y, p, flash) {
+  const ink = color => flash || color;
+  if (theme === "winch") {
+    box(c, x, y + 1, 11, 2, ink(p.s));
+    box(c, x + 5, y, 4, 4, ink(outline));
+    box(c, x + 6, y, 2, 2, ink(p.g));
+  } else if (theme === "cut") {
+    shape(c, [[x-2,y+3],[x+1,y],[x+8,y-1],[x+13,y+3],[x+13,y+5],[x+3,y+4]], ink(p.s));
+    stroke(c, x+1,y+2,x+10,y+2, ink(p.l));
+    stroke(c, x+2,y+5,x-1,y+10, ink(p.a), 2);
+  } else if (theme === "barrow") {
+    handle(c, x+1,y+4,x-2,y-2, p.h, flash);
+    handle(c, x+9,y+3,x+12,y-1, p.h, flash);
+    box(c,x+2,y+2,7,2,ink(p.a));
+  } else {
+    shape(c, [[x-1,y+3],[x+1,y-2],[x+4,y],[x+6,y-4],[x+9,y],[x+12,y-1],[x+11,y+4]],ink(p.m));
+    stroke(c,x+2,y+3,x+10,y+3,ink(p.g));
+  }
+}
+
+function beastFigure(c, enemy, p, wind, swing, flash) {
+  const ink = color => flash || color;
+  const {role,theme} = enemy;
+  if (role === "skitter") {
+    const stride = swing > 0 ? 2 : 0;
+    for (const x of [4, 10, 16, 21]) {
+      handle(c, x + 2,22,x - 2,24, p.s,flash);
+      stroke(c,x-2,24,x-3+stride,28,ink(p.l));
+      handle(c, x + 2,17,x + 4,14,p.m,flash);
+    }
+    printBody(c,crawler,3,14,p,flash);
+    if (theme === "cut") {
+      box(c,22,15,5,4,ink(p.l)); box(c,25,13,3,2,ink(p.h)); box(c,22,13,2,2,ink(p.h));
+    } else if (theme === "cloister") {
+      shape(c,[[10,16],[13,9],[15,17]],ink(p.g));
+      shape(c,[[6,18],[6,13],[10,16]],ink(p.l));
+    } else {
+      stroke(c,9,17,13,15,ink(p.b),2);
+    }
+    return;
+  }
+  if (role === "rat") {
+    stroke(c,4,23,0,18,ink(p.f),2);
+    stroke(c,0,18,2,16,ink(p.h));
+    printBody(c,beast,4,14,p,flash);
+    if (theme === "cut") shape(c,[[8,16],[10,12],[12,15],[14,11],[16,15]],ink(p.m));
+    if (theme === "barrow") for (const dx of [8,11,14]) stroke(c,dx,19,dx+1,23,ink(p.h));
+    if (theme === "cloister") stroke(c,8,17,15,15,ink(p.g),2);
+    return;
+  }
+  const dip = wind ? 2 : swing;
+  printBody(c,tusker,3,12 + dip,p,flash);
+  handle(c,22,20+dip,27,17+dip,p.h,flash);
+  if (theme === "cloister" || theme === "barrow") {
+    handle(c,22,17+dip,19,11+dip,p.l,flash);
+    handle(c,19,11+dip,13,9+dip,p.h,flash);
+    if (theme === "cloister") stroke(c,16,10+dip,16,7+dip,ink(p.g),2);
+  } else {
+    handle(c,22,23+dip,28,20+dip,p.h,flash);
+    box(c,28,17+dip,2,4,ink(p.h));
+  }
+  stroke(c,8,17+dip,14,14+dip,ink(p.b),2);
+}
+
+export function raiderArmament(c, theme, swing, flash) {
+  const p = palettes[theme], ink = color => flash || color;
+  // Broad shield on the near forearm and a short billhook on the far hand.
+  // Keep the space above the shoulders clear so a pike is legible in a crowd.
+  shape(c, [[3,14],[9,13],[13,16],[12,22],[7,25],[2,22],[1,17]], ink(outline));
+  shape(c, [[3,16],[8,14],[11,16],[10,21],[7,23],[3,21]], ink(p.a));
+  stroke(c,3,16,7,14,ink(p.l),2);
+  box(c,5,17,4,4,ink(p.s));box(c,6,17,2,2,ink(p.g));
+  const x = 21 + swing, y = 18 + swing;
+  handle(c,x-2,y+6,x,y,p.l,flash);
+  shape(c, [[x-1,y+2],[x+1,y-3],[x+4,y-5],[x+8,y-5],[x+7,y-1],[x+5,y+1],[x+5,y-2],[x+2,y+1],[x+1,y+3]], ink(outline));
+  shape(c, [[x,y+1],[x+2,y-3],[x+5,y-4],[x+7,y-4],[x+6,y-1],[x+5,y-2],[x+2,y]], ink(steel));
+  stroke(c,x+3,y-3,x+6,y-4,ink(steelLight));
+}
+
+function tool(c, enemy, p, wind, swing, flash) {
+  const {role, theme} = enemy;
+  const ink = color => flash || color;
+  if (role === "slinger") {
+    // Cocked sling forms an empty loop above the hood; after release it
+    // stretches into a narrow lash aimed toward the target.
+    const x = wind ? 19 : 23 + swing, y = wind ? 9 : 16;
+    handle(c,18,19,x,y,p.f,flash);
+    const tipX = wind ? x-7 : x+3, tipY = wind ? y-6 : y-8;
+    stroke(c,x,y,tipX-3,tipY+2,ink(p.l));
+    stroke(c,x,y,tipX+2,tipY-1,ink(p.l));
+    box(c,tipX-3,tipY-1,5,4,ink(outline));box(c,tipX-2,tipY,3,2,ink(p.g));
+    box(c,7,20,6,5,ink(p.a));box(c,7,20,5,1,ink(p.b));
+  } else if (role === "keeper") {
+    const x = wind ? 13 : 24+swing, y = wind ? 3 : 13+swing;
+    handle(c,17,21,x,y,p.l,flash);
+    box(c,x-5,y-2,11,6,ink(outline));box(c,x-4,y-1,9,4,ink(p.m));
+    box(c,x-4,y-1,9,1,ink(steelLight));box(c,x+3,y,2,3,ink(p.b));
+    // Brass key on the apron reads against a dark square at gameplay zoom.
+    box(c,11,18,5,5,ink(outline));box(c,12,19,3,3,ink("#edbf68"));box(c,13,20,1,1,ink(outline));
+    box(c,13,21,2,5,ink("#edbf68"));box(c,14,24,3,2,ink("#edbf68"));
+  } else if (role === "raider") {
+    raiderArmament(c,theme,swing,flash);
+  } else if (role === "lancer") {
+    const left = wind ? 3 : 9, high = wind || swing ? 17 : 3;
+    const tip = wind ? 25 : 29;
+    handle(c,left,wind || swing ? 19 : 28,tip-3,high+3,p.m,flash);
+    shape(c,[[tip-6,high+2],[tip,high-1],[tip-1,high+5],[tip-4,high+6]],ink(steel));
+    box(c,tip-1,high,1,2,ink(steelLight));
+    shape(c,[[tip-5,high+4],[tip-8,high+4],[tip-10,high+9],[tip-7,high+8]],ink(p.b));
+  } else if (role === "bombardier") {
+    const x = wind ? 21 : 22+swing, y = wind ? 6 : 17+swing;
+    handle(c,17,19,x,y+2,p.f,flash);
+    shape(c,[[x-4,y],[x-2,y-3],[x+2,y-3],[x+4,y],[x+4,y+4],[x+1,y+6],[x-4,y+4]],ink(outline));
+    box(c,x-3,y,6,4,ink(p.a));box(c,x-2,y-1,3,2,ink(p.b));
+    stroke(c,x+1,y-3,x+3,y-5,ink(p.l));box(c,x+3,y-6,2,2,ink(p.g));
+  } else if (role === "chanter") {
+    const x = wind ? 24 : 23+swing;
+    handle(c,21,27,x,8,p.m,flash);
+    const y = wind ? 4 : 7;
+    shape(c,[[x+1,y-3],[x+5,y+1],[x+1,y+6],[x-3,y+1]],ink(outline));
+    shape(c,[[x+1,y-2],[x+4,y+1],[x+1,y+4],[x-2,y+1]],ink(p.b));
+    box(c,x,y,2,2,ink(p.g));
+    if (wind) for (const [dx,dy] of [[-4,3],[5,5],[-2,-3]]) box(c,x+dx,y+dy,2,2,ink(p.g));
+  } else if (role === "brute") {
+    handle(c,18,16,25,24,p.m,flash);
+    box(c,21,22,9,6,ink(outline));box(c,22,22,7,4,ink(p.m));box(c,23,23,3,2,ink(p.l));
+    for (const dx of [4,8,12]) {
+      box(c,dx,12+dx/4,3,3,ink(outline));box(c,dx,12+dx/4,2,1,ink(steel));
+    }
+  }
+  if (role === "bombardier" && theme === "cloister") stroke(c,9,16,7,22,ink(p.g));
+}
+
+export function drawEnemyFigure(c, enemy, intent, swingPhase, flash) {
+  const p = palettes[enemy.theme];
+  const wind = Boolean(intent);
+  const swing = swingPhase === null ? 0 : Math.round(3*Math.sin(swingPhase*Math.PI));
+  const {role,theme} = enemy;
+  if (role === "skitter" || role === "rat" || role === "charger") {
+    beastFigure(c,enemy,p,wind,swing,flash);
+    return;
+  }
+  const body = silhouettes[enemy.silhouette] ?? nimble;
+  const x = body === heavy ? 4 : 5, y = body === nimble ? 8 : 7;
+  if (role === "bombardier") {
+    box(c,2,12,8,13,flash || outline);box(c,3,13,6,11,flash || p.a);
+    for (const band of [15,21]) box(c,2,band,8,2,flash || p.l);
+  }
+  printBody(c,body,x,y,p,flash);
+  if (role !== "chanter") costume(c,theme,body === heavy ? 9 : 8,y,p,flash);
+  else if (theme === "barrow" || theme === "cloister") {
+    stroke(c,10,16,15,19,flash || p.b);
+    stroke(c,15,19,17,15,flash || p.g);
+  }
+  tool(c,enemy,p,wind,swing,flash);
+}

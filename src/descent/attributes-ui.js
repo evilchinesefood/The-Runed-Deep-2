@@ -3,6 +3,7 @@ import { buildStats } from "./gear.js";
 import { confirmCreation, spendPoint, STARTING_BUDGET, startingAttributes } from "./progression.js";
 import { HERO_PRESETS, STARTER_KITS, STARTER_SPELLS, startingEquipment } from "./starting-kits.js";
 import { SPELLS } from "./spells.js";
+import { retrainingQuote, retrainAttributes } from "./retraining.js";
 
 function impact(state, attributes, key) {
   const stats = buildStats({...state, hero:{...state.hero, attributes}});
@@ -12,6 +13,40 @@ function impact(state, attributes, key) {
     case "vitality": return Math.max(1, state.hero.naturalHp + stats.life) + " max Life";
     case "spirit": return Math.max(0,state.hero.naturalMp + stats.mana) + " mana · " + (stats.spirit >= 0 ? "+" : "") + stats.spirit + " spell damage · Heal " + Math.max(1,8 + stats.heal);
   }
+}
+
+function attributeRows(ui, draft, update) {
+  const rows = [];
+  for (const [key, {name}] of Object.entries(ATTRIBUTES)) {
+    const row = ui.add("div", "", "attribute-stepper");
+    const label = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = name;
+    const preview = document.createElement("small");
+    label.append(title, preview);
+    const count = document.createElement("b");
+    function adjust(delta) {
+      const button = document.createElement("button");
+      button.textContent = delta < 0 ? "−" : "+";
+      button.setAttribute("aria-label", (delta < 0 ? "Decrease " : "Increase ") + name);
+      button.onclick = () => {
+        draft[key] += delta;
+        update();
+      };
+      return button;
+    }
+    const minus = adjust(-1), plus = adjust(1);
+    row.append(label, minus, count, plus);
+    rows.push({key, count, preview, minus, plus});
+  }
+  return (state, remaining) => {
+    for (const {key, count, preview, minus, plus} of rows) {
+      count.textContent = draft[key];
+      preview.textContent = impact(state, draft, key);
+      minus.disabled = draft[key] === 0;
+      plus.disabled = !remaining;
+    }
+  };
 }
 
 export function createHeroSheet(state, ui, finished) {
@@ -32,29 +67,7 @@ export function createHeroSheet(state, ui, finished) {
     }
     const balance = ui.add("strong", "", "point-balance");
     balance.setAttribute("role", "status");
-    const rows = [];
-    for (const [key, {name}] of Object.entries(ATTRIBUTES)) {
-      const row = ui.add("div", "", "attribute-stepper");
-      const label = document.createElement("div");
-      const title = document.createElement("strong");
-      title.textContent = name;
-      const preview = document.createElement("small");
-      label.append(title, preview);
-      const count = document.createElement("b");
-      function adjust(delta) {
-        const button = document.createElement("button");
-        button.textContent = delta < 0 ? "−" : "+";
-        button.setAttribute("aria-label", (delta < 0 ? "Decrease " : "Increase ") + name);
-        button.onclick = () => {
-          draft[key] += delta;
-          update();
-        };
-        return button;
-      }
-      const minus = adjust(-1), plus = adjust(1);
-      row.append(label, minus, count, plus);
-      rows.push({key, count, preview, minus, plus});
-    }
+    const refreshRows = attributeRows(ui, draft, update);
     function picker(label, options, initial) {
       const row = ui.add("label", label, "creation-picker");
       const select = document.createElement("select");
@@ -90,12 +103,7 @@ export function createHeroSheet(state, ui, finished) {
         presets.children[index].setAttribute("aria-pressed", String(matches));
       }
       balance.textContent = remaining + (remaining === 1 ? " point to place" : " points to place");
-      for (const {key, count, preview, minus, plus} of rows) {
-        count.textContent = draft[key];
-        preview.textContent = impact(projected,draft,key);
-        minus.disabled = draft[key] === 0;
-        plus.disabled = !remaining;
-      }
+      refreshRows(projected, remaining);
       begin.disabled = remaining !== 0;
     }
     update();
@@ -123,4 +131,61 @@ export function spendSheet(state, ui, back) {
     }
     ui.choice("Back to pack", back);
   });
+}
+
+export function retrainSheet(state, ui, back) {
+  const quote = retrainingQuote(state);
+  const draft = { ...quote.attributes };
+  const price = quote.gold ? quote.gold + " gold" : "Free";
+  const entries = Object.entries(ATTRIBUTES);
+
+  function edit() {
+    ui.show("The Resting Stag", "Retrain attributes", () => {
+      ui.stat("Retraining fee", price);
+      if (!quote.budget) {
+        ui.para("Spend your first attribute point in the pack to begin training.");
+        ui.choice("Back to the Stag", back);
+        return;
+      }
+      ui.para("Move points between attributes. Your unspent points stay in the pack.");
+      const balance = ui.add("strong", "", "point-balance");
+      balance.setAttribute("role", "status");
+      const refreshRows = attributeRows(ui, draft, update);
+      const review = ui.choice("Review changes", confirm, true);
+      ui.choice("Cancel", back);
+      function update() {
+        const remaining = quote.budget - Object.values(draft).reduce((total, value) => total + value, 0);
+        balance.textContent = remaining + (remaining === 1 ? " point" : " points") + " to reassign";
+        refreshRows(state, remaining);
+        review.disabled = remaining !== 0 || entries.every(([key]) => draft[key] === quote.attributes[key]);
+      }
+      update();
+    });
+  }
+
+  function confirm() {
+    ui.show("The Resting Stag", "Confirm retraining", () => {
+      for (const [key, {name}] of entries) {
+        if (draft[key] === quote.attributes[key]) continue;
+        ui.stat(name, quote.attributes[key] + " → " + draft[key]);
+        ui.add("small", impact(state, quote.attributes, key) + " → " + impact(state, draft, key), "creation-preview");
+      }
+      if (draft.spirit !== quote.attributes.spirit)
+        ui.para("Your learned spells stay with you. Future spell ranks use your new base Spirit of " + draft.spirit + ".");
+      ui.stat("Retraining fee", price);
+      if (quote.gold) ui.stat("Your gold", state.gold);
+      ui.choice("Confirm retraining · " + price, () => {
+        const outcome = ui.apply(retrainAttributes(state, draft, quote));
+        if (outcome.ok) back();
+        else ui.show("The Resting Stag", "Retraining", () => {
+          ui.para(outcome.message);
+          ui.choice("Back to the Stag", back);
+        });
+      }, true, state.gold < quote.gold);
+      ui.choice("Edit points", edit);
+      ui.choice("Cancel", back);
+    });
+  }
+
+  edit();
 }

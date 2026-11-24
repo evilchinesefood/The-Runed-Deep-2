@@ -1,3 +1,4 @@
+import { enemyDefinition } from "./enemy-catalog.js";
 import { syncVitals } from "./hero-vitals.js";
 import { ATTRIBUTES } from "./loot-rules.js";
 import { ensureTalents, grantMasteryPoints, nextTalentLevel, TALENT_INTERVAL, TALENT_TREES, talentOffer } from "./talents.js";
@@ -38,9 +39,10 @@ export function confirmCreation(state, attributes, { kit = "buckler", starterSpe
   return result(true, "Your hero is ready.");
 }
 
-export function awardExperience(state, enemy, events) {
+export function awardExperience(state, enemy, events, unlockedStrongbox = false) {
   const progress = ensureProgression(state);
-  const base = enemy.kind === "rat" ? 4 : 6;
+  const role = enemyDefinition(enemy)?.role;
+  const base = unlockedStrongbox || role === "keeper" ? 12 : role === "rat" || role === "skitter" ? 4 : 6;
   const amount = base + Math.max(0, state.floor - 1) + (state.descent?.difficulty === "hard" ? 2 : 0);
   progress.xp += amount;
   events.push({ type: "xp", amount });

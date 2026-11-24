@@ -536,3 +536,15 @@ button.message::after { content: "›"; margin-left: 5px; color: #a7aa90; }
   .actions button { flex-direction: column; gap: 0; padding: 3px 2px; font-size: 14px; }
   .actions canvas { width: 20px; height: 20px; }
 }
+
+#threat {
+  margin-top: 5px;
+  padding: 4px 8px;
+  color: #fff0cf;
+  background: #33261ff2;
+  border-left: 3px solid #f1a45f;
+  line-height: 1.15;
+}
+#threat-title, #threat-hint { display: block; }
+#threat-title { font-size: 15px; }
+#threat-hint { margin-top: 2px; font-size: 13px; color: #ffd49b; }

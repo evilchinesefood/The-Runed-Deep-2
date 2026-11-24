@@ -1,0 +1,100 @@
+// Each role describes combat and silhouette. Saved IDs identify the
+// actual creature, so changing generation never changes an existing floor.
+const entries = {
+  winch: {
+    rat: ["Giant Rat", 9, 2],
+    raider: ["Kobold", 13, 3],
+    skitter: ["Coal Mite", 6, 4],
+    brute: ["Chain Hauler", 17, 4],
+    slinger: ["Kobold Slinger", 10, 3],
+    lancer: ["Rail Pike", 14, 4],
+    bombardier: ["Powder Sapper", 10, 4],
+    charger: ["Pit Tusker", 16, 5],
+    chanter: ["Cinder Caller", 10, 4],
+    keeper: ["Strongbox Keeper", 24, 7],
+  },
+  cut: {
+    rat: ["Bilge Rat", 8, 2],
+    raider: ["Drowned Cutter", 12, 3],
+    skitter: ["Copperbank Crab", 8, 4],
+    brute: ["Ballast Hauler", 20, 4],
+    slinger: ["Reed Slinger", 9, 3],
+    lancer: ["Eel Spearfisher", 12, 5],
+    bombardier: ["Pitch Lobber", 11, 5],
+    charger: ["Breakwater Boar", 15, 5],
+    chanter: ["Sump Oracle", 10, 4],
+    keeper: ["Floodgate Keeper", 23, 7],
+  },
+  barrow: {
+    rat: ["Carrion Rat", 9, 3],
+    raider: ["Barrow Thrall", 15, 3],
+    skitter: ["Grave Scarab", 7, 5],
+    brute: ["Cairn Bearer", 21, 5],
+    slinger: ["Bone Slinger", 10, 3],
+    lancer: ["Draugr Lancer", 16, 4],
+    bombardier: ["Ash Urn Bearer", 12, 4],
+    charger: ["Cairn Ram", 18, 6],
+    chanter: ["Grave Cantor", 12, 5],
+    keeper: ["Oathvault Keeper", 28, 7],
+  },
+  cloister: {
+    rat: ["Rime Rat", 8, 3],
+    raider: ["Vesper Warden", 14, 3],
+    skitter: ["Iceback Spider", 6, 5],
+    brute: ["Icebound Porter", 20, 4],
+    slinger: ["Glass Slinger", 9, 4],
+    lancer: ["Icicle Sentinel", 13, 5],
+    bombardier: ["Frost Censer", 10, 5],
+    charger: ["Hoarfrost Ibex", 15, 5],
+    chanter: ["Choir Shade", 11, 6],
+    keeper: ["Reliquary Keeper", 25, 8],
+  },
+};
+const cinderIds = {rat:"rat", raider:"kobold", slinger:"kobold-slinger", keeper:"strongbox-keeper"};
+
+export const ENEMY_ROSTERS = {};
+export const ENEMIES = {};
+for (const [theme, roster] of Object.entries(entries)) {
+  ENEMY_ROSTERS[theme] = {};
+  for (const [role, [name, hp, damage]] of Object.entries(roster)) {
+    const id = (theme === "winch" && cinderIds[role]) || theme + "-" + role;
+    const definition = {id, name, role, silhouette:role, theme, hp, damage};
+    ENEMIES[id] = definition;
+    ENEMY_ROSTERS[theme][role] = definition;
+  }
+}
+
+export function enemyDefinition(enemyOrKind) {
+  if (enemyOrKind?.kind === "kobold" && enemyOrKind.name === "Strongbox Keeper") return ENEMIES["strongbox-keeper"];
+  return ENEMIES[enemyOrKind?.kind ?? enemyOrKind];
+}
+
+// Reserve a few rooms on each section floor for an introduction. The order
+// inside the floor varies; the rest of the rooms favor that theme's inhabitants.
+const lessons = [
+  ["raider", "slinger", "skitter"],
+  ["lancer", "bombardier", "brute"],
+  ["charger", "chanter"],
+];
+const favored = {
+  winch: ["slinger", "raider", "bombardier", "brute"],
+  cut: ["skitter", "lancer", "bombardier", "charger"],
+  barrow: ["brute", "raider", "charger", "chanter"],
+  cloister: ["slinger", "lancer", "chanter", "skitter"],
+};
+
+export function floorEnemies(style, sectionFloor, spawns, caches, random) {
+  const roster = ENEMY_ROSTERS[style];
+  const introduction = (lessons[sectionFloor - 1] ?? []).slice();
+  const pool = lessons.slice(0, sectionFloor).flat();
+  pool.push(...favored[style].filter(role => pool.includes(role)));
+  const guards = new Set(caches.map(cache => cache.guardId));
+  return spawns.map((_, index) => {
+    if (index === 0) return roster.rat;
+    if (guards.has("foe-" + index)) return roster.keeper;
+    const role = introduction.length
+      ? introduction.splice(random(introduction.length), 1)[0]
+      : pool[random(pool.length)];
+    return roster[role];
+  });
+}

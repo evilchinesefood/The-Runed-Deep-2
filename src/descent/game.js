@@ -1,3 +1,5 @@
+import { planEnemyAttack, recoversAfter } from "./enemy-attacks.js";
+import { enemyDefinition, floorEnemies } from "./enemy-catalog.js";
 import { SPELLS, spellDamage } from "./spells.js";
 import { scryFloor } from "./mine-survey.js";
 import { FORGE_TILE, smithPreview, weaponDamage, workGear } from "./blacksmith.js";
@@ -39,7 +41,8 @@ const opaque = (tile) => !tile || "#BL+".includes(tile);
 const blocked = (tile) => opaque(tile) || tile === "w";
 const result = (ok, message, events = [], stop = true, interaction) => ({
   ok,
-  message,
+  message: events.some(event => event.type === "key") && !events.some(event => event.type === "death")
+    ? "Strongbox unlocked · Rare or better. " + message : message,
   events,
   stop,
   ...(interaction ? { interaction } : {}),
@@ -128,20 +131,13 @@ function makeMine(state, rng = state) {
     (offset + progress.sectionFloor - 1) % 3,
   );
   const { spawns, ...mine } = layout;
-  const enemies = spawns.map(({ x, y, kind }, i) => {
-    const normalHp = (kind === "rat" ? 9 : 13) + 3 * (state.floor - 1);
+  const rosterId = getMineTheme(progress.style).enemyRoster ?? "winch";
+  const roster = floorEnemies(rosterId, progress.sectionFloor, spawns, mine.caches, count => roll(rng, count));
+  const enemies = spawns.map(({ x, y }, i) => {
+    const enemy = roster[i];
+    const normalHp = enemy.hp + 3 * (state.floor - 1);
     const maxHp = state.descent.difficulty === "hard" ? Math.ceil(normalHp * 1.5) : normalHp;
-    const id = "foe-" + i;
-    const guarding = mine.caches?.some(cache => cache.guardId === id);
-    return {
-      x,
-      y,
-      kind,
-      id,
-      name: guarding ? "Strongbox Keeper" : kind === "rat" ? "Giant Rat" : "Kobold",
-      hp: maxHp,
-      maxHp,
-    };
+    return { x, y, id:"foe-" + i, kind:enemy.id, name:enemy.name, hp:maxHp, maxHp };
   });
   return { ...mine, enemies, drops: [] };
 }
@@ -422,68 +418,106 @@ function returnAfterDeath(state, events) {
   return "You wake at the Resting Stag. Your gear is safe. The mine has shifted.";
 }
 
+function moveEnemy(e, tile, events) {
+  events.push({
+    type: "move", target: e.id, kind: e.kind, fromX: e.x, fromY: e.y, ...point(tile),
+  });
+  Object.assign(e, point(tile));
+}
+
+function enemyHit(state, e, base, stats, events) {
+  if (stats.block > 0 && roll(state, 100) < stats.block) {
+    events.push({ type: "block", target: "hero", ...point(state.hero) });
+    return "";
+  }
+  const amount = Math.max(1, base + Math.floor((state.floor - 1) / 2) +
+    (state.descent.difficulty === "hard" ? 2 : 0) - stats.armor -
+    (spellActive(state, "shield") ? SPELLS.shield.power : 0));
+  state.hero.hp = Math.max(0, state.hero.hp - amount);
+  events.push({
+    type: "hit", target: "hero", amount, ...point(state.hero),
+    fromX: e.x, fromY: e.y, kind: e.kind, name: e.name,
+  });
+  if (state.hero.hp === 0) return returnAfterDeath(state, events);
+  if (stats.thorns > 0) strike(state, e, stats.thorns, events, state.hero, "thorns", stats);
+  return "";
+}
+
+function intentEvent(type, e, intent) {
+  return {type, target:e.id, kind:e.kind, name:e.name, ...point(e), attack:intent.attack,
+    label:intent.label, aim:intent.target, tiles:intent.tiles};
+}
+
 function enemyTurn(state, events) {
   const map = mapOf(state);
   const stats = buildStats(state);
-  for (const enemy of state.mine.enemies) delete enemy.chilled;
-  for (const e of visibleEnemies(state)) {
+  for (const e of state.mine.enemies) delete e.chilled;
+  for (const e of state.mine.enemies) {
     if (e.hp === 0) continue; // A previous attacker may have died to thorns and shattered.
+    if (!visibleAt(state, e.x, e.y)) {
+      delete e.intent;
+      continue;
+    }
     const stoppedBy = spellActive(state, "time-stop") ? "time-stop" :
       state.turn < e.sleepUntil ? "sleep-monster" :
       state.turn < e.slowUntil && (e.slowUntil - state.turn) % 2 === 0 ? "slow-monster" : null;
     if (stoppedBy) {
+      if (stoppedBy !== "slow-monster") delete e.intent;
       events.push({type:"spell-hold", spellId:stoppedBy, target:e.id, kind:e.kind, ...point(e)});
       continue;
     }
     if (e.frozen) {
+      delete e.intent;
       e.chilled = true;
       delete e.frozen;
       events.push({ type: "freeze", target: e.id, ...point(e) });
       continue;
     }
-    if (clearStep(map, e, state.hero.x, state.hero.y)) {
-      if (stats.block > 0 && roll(state, 100) < stats.block) {
-        events.push({ type: "block", target: "hero", ...point(state.hero) });
-        continue;
+    if (e.recovering) {
+      delete e.recovering;
+      continue;
+    }
+
+    const definition = enemyDefinition(e) ?? enemyDefinition("kobold");
+    const occupied = new Set(state.mine.enemies.filter(other => other !== e).map(other => key(other.x, other.y)));
+    const occupiedAt = tile => occupied.has(key(tile.x, tile.y));
+    const canStep = (from, tile) => clearStep(map, from, tile.x, tile.y);
+    if (e.intent) {
+      const intent = e.intent;
+      delete e.intent;
+      let hit = intent.tiles.some(tile => tile.x === state.hero.x && tile.y === state.hero.y);
+      const event = intentEvent("release", e, intent);
+      if (intent.attack === "charger") {
+        let previous = e, destination = e;
+        hit = false;
+        for (const tile of intent.tiles) {
+          if (occupiedAt(tile) || !canStep(previous, tile)) break;
+          if (tile.x === state.hero.x && tile.y === state.hero.y) { hit = true; break; }
+          previous = tile;
+          // A rush can cross the marked landing, but leaves the stair itself clear.
+          if (!"<>".includes(at(map, tile.x, tile.y))) destination = tile;
+        }
+        if (destination !== e) moveEnemy(e, destination, events);
       }
-      const baseDamage =
-        (e.kind === "rat" ? 2 : 3) + Math.floor((state.floor - 1) / 2);
-      const amount = Math.max(
-        1,
-        baseDamage + (state.descent.difficulty === "hard" ? 2 : 0) - stats.armor -
-          (spellActive(state, "shield") ? SPELLS.shield.power : 0),
-      );
-      state.hero.hp = Math.max(0, state.hero.hp - amount);
-      events.push({
-        type: "hit",
-        target: "hero",
-        amount,
-        x: state.hero.x,
-        y: state.hero.y,
-        fromX: e.x,
-        fromY: e.y,
-        kind: e.kind,
-      });
-      if (state.hero.hp === 0) return returnAfterDeath(state, events);
-      if (stats.thorns > 0) strike(state, e, stats.thorns, events, state.hero, "thorns", stats);
+      events.push({ ...event, hit });
+      if (recoversAfter(intent.attack)) e.recovering = true;
+      const death = hit && enemyHit(state, e, definition.damage, stats, events);
+      if (death) return death;
+      continue;
+    }
+
+    const intent = planEnemyAttack(definition.role, e, state.hero, canStep, occupiedAt);
+    if (intent) {
+      e.intent = intent;
+      events.push(intentEvent("windup", e, intent));
+      continue;
+    }
+    if (canStep(e, state.hero)) {
+      const death = enemyHit(state, e, definition.damage, stats, events);
+      if (death) return death;
     } else {
-      const occupied = new Set(
-        state.mine.enemies
-          .filter((other) => other !== e)
-          .map((other) => key(other.x, other.y)),
-      );
       const next = route(map, e, state.hero, occupied, true)[0];
-      if (next) {
-        events.push({
-          type: "move",
-          target: e.id,
-          fromX: e.x,
-          fromY: e.y,
-          ...next,
-          kind: e.kind,
-        });
-        Object.assign(e, next);
-      }
+      if (next) moveEnemy(e, next, events);
     }
   }
   return "";
@@ -540,6 +574,8 @@ export function portal(state) {
   ]);
 }
 function useStairs(state, down) {
+  // A returning hero must see a fresh windup before any waiting enemy releases.
+  for (const enemy of state.mine.enemies) delete enemy.intent;
   const descent = state.descent;
   const next = state.floor + (down ? 1 : -1);
   if (
@@ -646,8 +682,8 @@ export function step(state, x, y) {
     return result(false, "Tap the enemy to attack.");
   if (state.area === "mine") {
     const box = state.mine.caches?.find((c) => c.kind === "strongbox" && !c.claimed && c.x === x && c.y === y);
-    if (box && state.mine.enemies.some((enemy) => enemy.id === box.guardId))
-      return result(false, "The kobold guard has the strongbox key.");
+    if (box && !box.unlocked && state.mine.enemies.some((enemy) => enemy.id === box.guardId))
+      return result(false, "Defeat the Keeper to claim its strongbox.");
     discoverTraps(state);
   }
   if (state.area === "mine" && at(map, x, y) === "+") {
@@ -732,7 +768,12 @@ function spoils(state, enemy, events) {
 function awardKill(state, enemy, stats, events) {
   state.mine.enemies = state.mine.enemies.filter(e => e !== enemy);
   events.push({type: "kill", target: enemy.id, ...point(enemy), kind: enemy.kind});
-  awardExperience(state, enemy, events);
+  const chest = state.mine.caches?.find(c => c.kind === "strongbox" && !c.claimed && c.guardId === enemy.id);
+  if (chest) {
+    chest.unlocked = true;
+    events.push({type:"key", name:enemy.name, ...point(chest)});
+  }
+  awardExperience(state, enemy, events, Boolean(chest));
   spoils(state, enemy, events);
   if (stats.abilities.includes("siphon") && state.hero.mp < state.hero.maxMp) {
     state.hero.mp++;
@@ -887,6 +928,8 @@ function resolveSpell(state, spell, target, foe, foes, events) {
   if (spell.id === "transmogrify-monster") {
     foe.maxHp = Math.max(1, Math.ceil(foe.maxHp / 2));
     foe.hp = Math.min(foe.hp, foe.maxHp);
+    delete foe.intent;
+    delete foe.recovering;
     foe.name = "Frail Rat";
     foe.kind = "rat";
     return "Your foe shrinks into a frail rat.";

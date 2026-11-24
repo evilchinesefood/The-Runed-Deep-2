@@ -88,7 +88,7 @@ test("all four finds can appear on floor one and guards fit their reserved shaft
       kinds.add(discovery.kind);
       if (discovery.kind !== "strongbox") continue;
       const guard = mine.enemies.find((e) => e.id === discovery.guardId);
-      assert.equal(guard.kind, "kobold");
+      assert.equal(guard.kind, "strongbox-keeper");
       assert.equal(Math.abs(guard.x - discovery.x) + Math.abs(guard.y - discovery.y), 1);
       const reserved = [mine.gearSpot, mine.entry, mine.exit, ...mine.traps, ...mine.caches, ...mine.enemies.filter((e) => e !== guard)];
       assert.ok(reserved.every((p) => p.x !== guard.x || p.y !== guard.y));

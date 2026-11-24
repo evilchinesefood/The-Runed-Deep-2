@@ -3,7 +3,8 @@ import qrcode from "qrcode-generator";
 import * as game from "./game.js";
 import { openSpellbook, drawSpellEffects } from "./spellbook-ui.js";
 import { mapSignals } from "./mine-survey.js";
-import { createHeroSheet, spendSheet } from "./attributes-ui.js";
+import { createHeroSheet, spendSheet, retrainSheet } from "./attributes-ui.js";
+import { retrainingQuote } from "./retraining.js";
 import { ensureProgression, xpNeeded } from "./progression.js";
 import { syncVitals } from "./hero-vitals.js";
 import { availableTalents } from "./talents.js";
@@ -15,6 +16,8 @@ import { createTownUI } from "./town-qol-ui.js";
 import { recordTurn } from "./turn-history.js";
 import { surveyFloor, drawExploredMap, rememberedFinds, rememberFind, retraceRoute } from "./explored-map.js";
 import { getMineTheme } from "./mine-themes.js";
+import { enemyDefinition } from "./enemy-catalog.js";
+import { warningTiles, warningText, drawWarningTiles, drawWindupBadge, drawEnemyReleases } from "./enemy-warnings.js";
 import { drawTerrain } from "./terrain.js";
 import { drawFrost, drawLootEffects } from "./loot-effect-art.js";
 import { drawFigure, drawMarker } from "./figures.js";
@@ -105,14 +108,23 @@ function choice(text, fn, primary = false, disabled = false) {
   return b;
 }
 let floorMarkers = new Map();
+let dangerTiles = [];
 function hud() {
   floorMarkers = new Map();
   const town = state.area === "town",
     h = state.hero;
+  const foes = game.visibleEnemies(state);
+  dangerTiles = warningTiles(foes, (x, y) => game.visibleAt(state, x, y));
+  const warning = warningText(foes, h);
+  $("threat").hidden = !warning;
+  if (warning) {
+    $("threat-title").textContent = warning.title;
+    $("threat-hint").textContent = warning.hint;
+  }
   $("map-toggle").hidden = town && !state.returnTile;
   const exit = state.mine?.exit;
   $("run-exit").hidden = town || !exit || state.mine.survey?.[exit.y]?.[exit.x] !== ">";
-  $("run-exit").disabled = !town && game.visibleEnemies(state).length > 0;
+  $("run-exit").disabled = foes.length > 0;
   if (town) {
     $("region").textContent = "Midgard · Town";
     $("place").textContent = "The Resting Stag";
@@ -138,7 +150,7 @@ function hud() {
   $("heal").disabled = Boolean(game.spellUnavailable(state, "heal-minor-wounds"));
   $("portal").disabled = town
     ? !state.returnTile
-    : game.visibleEnemies(state).length > 0;
+    : foes.length > 0;
 }
 function apply(result) {
   if (result.message) tell(result.message);
@@ -152,7 +164,8 @@ function apply(result) {
   const level = events.findLast(e => e.type === "level");
   if (level) {
     const talent = events.some(event => event.type === "level" && event.talent);
-    tell("Level " + level.level + "! " + (talent ? "Talent and attribute point ready in Pack." : "Attribute point ready in Pack."));
+    const reward = events.some(event => event.type === "key") ? "Strongbox unlocked. " : "";
+    tell(reward + "Level " + level.level + "! " + (talent ? "Talent and attribute point ready in Pack." : "Attribute point ready in Pack."));
   }
   if (!events.some((event) => event.type === "death")) {
     for (const event of events) frames.push({ ...event, start: now });
@@ -194,6 +207,8 @@ function inn() {
   show("Town · Inn", "The Resting Stag", () => {
     stat("Health", state.hero.hp + " / " + state.hero.maxHp);
     stat("Mana", state.hero.mp + " / " + state.hero.maxMp);
+    const fee = retrainingQuote(state).gold;
+    choice("Retrain attributes · " + (fee ? fee + " gold" : "Free"), () => retrainSheet(state, pointUI, inn));
     choice("Back to town", () => sheet.close(), true);
   });
 }
@@ -507,6 +522,8 @@ function menu() {
       );
       if (getMineTheme(progress.style).loot) para(getMineTheme(progress.style).loot.hint);
       para("Approach a door to open it. Stairs lead up or down one floor.");
+      para("Striped tiles show where a foe will strike. Read its attack above the map, then step clear, interrupt it, or finish it this turn.");
+      para("Strongbox Keepers wind up a heavy swing. Defeat the guard and open its chest for gold and rare or better gear.");
       para("Watch for marked traps. Explore side shafts for tools, salvage and strongboxes. Step onto a find to search it.");
     }
     stat("↑  Green arrow", "Equipment upgrade");
@@ -780,6 +797,7 @@ function draw(time) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(shade, 0, 0, shade.width * 32, shade.height * 32);
     ctx.restore();
+    drawWarningTiles(ctx, dangerTiles);
   }
   ctx.fillStyle = "#ddc3878c";
   for (const p of trail) ctx.fillRect(p.x * 32 + 15, p.y * 32 + 15, 3, 3);
@@ -806,10 +824,8 @@ function draw(time) {
       );
       const blow = frames.findLast(
         (f) =>
-          f.type === "hit" &&
-          f.target === "hero" &&
-          f.fromX === e.x &&
-          f.fromY === e.y,
+          (f.type === "release" && f.target === e.id) ||
+          (f.type === "hit" && f.target === "hero" && f.fromX === e.x && f.fromY === e.y),
       );
       const move = frames.findLast(
         (f) => f.type === "move" && f.target === e.id,
@@ -817,8 +833,10 @@ function draw(time) {
       const p = move ? clamp(at(move, 105), 0, 1) : 1;
       const ex = move ? move.fromX + (e.x - move.fromX) * p : e.x,
         ey = move ? move.fromY + (e.y - move.fromY) * p : e.y;
-      drawFigure(ctx, e.kind, ex * 32, ey * 32, time, {
-        facing: { x: state.hero.x - e.x, y: state.hero.y - e.y },
+      const looking = e.intent?.target ?? blow?.aim ?? state.hero;
+      drawFigure(ctx, enemyDefinition(e)?.id ?? "kobold", ex * 32, ey * 32, time, {
+        intent: e.intent,
+        facing: { x: looking.x - e.x, y: looking.y - e.y },
         hit: at(hit, 230),
         swing: at(blow, 240),
       });
@@ -827,6 +845,7 @@ function draw(time) {
         ctx.lineWidth = 1.5;
         ctx.strokeRect(ex * 32 + 2, ey * 32 + 2, 28, 28);
       }
+      if (e.intent) drawWindupBadge(ctx, ex * 32, ey * 32);
       if (e.frozen || e.chilled) drawFrost(ctx, ex, ey);
       if (e.sleepUntil > state.turn || e.slowUntil > state.turn) {
         ctx.save();
@@ -892,6 +911,7 @@ function draw(time) {
       220,
     ),
   });
+  drawEnemyReleases(ctx, frames, time);
   drawSpellEffects(ctx, frames, time);
   for (const e of frames.filter(f => ["hit", "trap", "cache"].includes(f.type))) {
     const shard = e.kind === "shard";

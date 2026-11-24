@@ -1,6 +1,7 @@
 import { SPELLS } from "./spells.js";
+import { enemyDefinition } from "./enemy-catalog.js";
 
-const names = { rat: "Giant rat", kobold: "Kobold", tripwire: "Tripwire", "pressure-plate": "Pressure plate", "ice-thorns": "Ice thorns", "rune-seal": "Rune seal" };
+const traps = { tripwire: "Tripwire", "pressure-plate": "Pressure plate", "ice-thorns": "Ice thorns", "rune-seal": "Rune seal" };
 
 const hitLabels = {shard: "Ice shard dealt ", lightning: "Chain Lightning dealt ", thorns: "Thorns returned ", cleave: "Cleave dealt ", critical: "Critical hit dealt "};
 
@@ -8,20 +9,23 @@ export function recordTurn(state, previousTurn, result) {
   if (!result.ok || previousTurn === state.turn) return;
   const lines = [];
   for (const e of result.events ?? []) {
+    if (e.type === "windup") lines.push(e.name + " prepares " + e.label + ".");
+    if (e.type === "release") lines.push(e.name + " used " + e.label + (e.hit ? "." : " and missed."));
+    if (e.type === "key") lines.push("Strongbox unlocked. It holds rare or better gear.");
     if (e.type === "spell") lines.push("Cast " + SPELLS[e.spellId].name + ".");
-    if (e.type === "spell-hold") lines.push((names[e.kind] ?? "Foe") + " lost a turn to " + (SPELLS[e.spellId]?.name ?? "magic") + ".");
+    if (e.type === "spell-hold") lines.push((e.name ?? enemyDefinition(e.kind)?.name ?? "Foe") + " lost a turn to " + (SPELLS[e.spellId]?.name ?? "magic") + ".");
     if (e.type === "heal") lines.push("Restored " + e.amount + " Life.");
     if (e.type === "hit") lines.push(e.target === "hero"
-      ? (names[e.kind] ?? "Enemy") + " hit you for " + e.amount + "."
+      ? (e.name ?? enemyDefinition(e.kind)?.name ?? "Enemy") + " hit you for " + e.amount + "."
       : (e.via === "shatter" && e.kind === "lightning" ? "Shard lightning dealt " : hitLabels[e.kind] ?? "You dealt ") + e.amount + " damage.");
-    if (e.type === "trap") lines.push((names[e.kind] ?? "Trap") + " dealt " + e.amount + " damage.");
+    if (e.type === "trap") lines.push((traps[e.kind] ?? "Trap") + " dealt " + e.amount + " damage.");
     if (e.type === "block") lines.push("You blocked the hit.");
     if (e.type === "shatter") lines.push("Shatter burst from the frozen foe.");
     if (e.type === "chill" && e.via === "conduit") lines.push("Hoarfrost Conduit froze the arc target.");
     if (e.type === "freeze") lines.push("Frost stopped an enemy turn.");
     if (e.type === "siphon") lines.push("Siphon restored 1 mana.");
     if (e.type === "leech") lines.push("Drained " + e.amount + " life.");
-    if (e.type === "kill") lines.push((names[e.kind] ?? "Enemy") + " slain.");
+    if (e.type === "kill") lines.push((e.name ?? enemyDefinition(e.kind)?.name ?? "Enemy") + " slain.");
     if (e.type === "xp") lines.push("Gained " + e.amount + " XP.");
     if (e.type === "level") lines.push("Level " + e.level + " reached. Attribute point earned." + (e.talent ? " Talent ready in Pack." : ""));
     if (e.type === "death") lines.push("You fell.");

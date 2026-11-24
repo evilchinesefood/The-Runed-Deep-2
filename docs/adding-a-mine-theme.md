@@ -38,6 +38,8 @@ loot: {
 
 `runeChance` and `curseChance` are percentages per equipment roll. Test rates at the same floor and difficulty to distinguish the theme's effect from depth scaling. See the [loot guide](loot-progression.md) for the available powers and their interactions.
 
+Set `enemyRoster` to an existing roster ID to reuse its inhabitants. For a new roster, add its creatures and favored roles to [the enemy catalog](../src/descent/enemy-catalog.js) and give it a palette in [the figure artwork](../src/descent/enemy-art.js). Keep enemy IDs stable because campaigns store them. Each of the four current sections has nine ordinary roles and a strongbox guardian. Creature health and damage are base values before floor and difficulty scaling.
+
 ## 2. Dress the floor
 
 To reuse a skin, pick set-piece, prop and trap IDs that skin provides. To paint a new skin, copy a definition in [mine-skins.js](../src/descent/mine-skins.js) under a new key and point the theme’s `skin` at it. Use a painting for the floor, rock, vein and optional water swatches. Register transparent artwork in the skin’s `sprites` table as `[left, top, width, height]` on its PNG atlas. The existing [furnishings sheet](../src/descent/mine-art/furnishings.png) shows the native scale.
