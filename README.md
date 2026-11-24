@@ -61,11 +61,21 @@ A guard's chest contains double cache gold and a top-base item with at least two
 
 ## Cinder Winch Rift
 
-Reach mine floor 4, take a portal to town, and choose **Cinder Winch Rift** at the mine entrance. Pick Normal or Hard for this run. The Rift uses floor 4 as its base difficulty, so you can return with better gear and overpower it.
+Reach mine floor 4, take a portal to town, and choose **Cinder Winch Rift** at the mine entrance. Start on Tier 1. Defeating the Bell Keeper unlocks the next tier, up to Tier 5. Pick an unlocked tier at the entrance. Reopening the entrance selects the tier you last entered. You can farm it for as long as you like.
+
+| Rift tier | Enemy Life multiplier | Extra enemy hit damage | Drop item level |
+| --- | --- | --- | --- |
+| 1 | 1× | 0 | 4 |
+| 2 | 1.5× | 2 | 8 |
+| 3 | 2.25× | 5 | 12 |
+| 4 | 3.25× | 9 | 16 |
+| 5 | 4.5× | 14 | 20 |
+
+The entrance previews the base damage a weapon can drop with on your selected tier and the next tier. Blacksmith upgrades and your hero’s attributes apply separately.
 
 Defeat the two elites in **Chain Yard** and **Slag Crossing** to open each room’s downstairs. In **The Toll House**, step off the Bell Keeper’s marked band when it rings. Dodge the clapper swing and use its recovery turn to attack. The elites give extra gear rolls and the Keeper awards a rare-or-better item from the existing Cinder Winch loot pool.
 
-After victory, tap **Claim** to bring your haul back to town. Visit the blacksmith or choose **Return to mine** in the recap to resume at your saved tile. Leaving early or dying also returns you to town with the gear you earned. Your mine checkpoint stays available through the town portal.
+After victory, tap **Claim** to bring your haul back to town. The recap compares the turns you spent in the Keeper’s chamber through the killing blow with your previous clear on that same tier. The recap also shows your fewest recorded turns on that tier. Older campaigns use the fastest clear still present in their saved records. Visit the blacksmith or choose **Return to mine** in the recap to resume at your saved tile. Leaving early or dying also returns you to town with the gear you earned. Your mine checkpoint stays available through the town portal.
 
 ## Between runs
 

@@ -4,6 +4,8 @@ import {
   attack, castSpell, createGame, enterRift, heal, leaveRift, portal, step,
   takeDrop, upgradeMineLayout, useCurrentStairs,
 } from "../src/descent/game.js";
+import { activeRiftTier, makeRiftMine, riftAccess, RIFT_TIERS } from "../src/descent/rift.js";
+import { riftWeaponRange, rollGear } from "../src/descent/gear-catalog.js";
 import { GEAR_CATALOG } from "../src/descent/gear-families.js";
 
 const reload = state => JSON.parse(JSON.stringify(state));
@@ -39,18 +41,19 @@ test("town entrance gates the Rift and a replay remembers its own difficulty", (
   assert.deepEqual(early,before);
   const state = townWithCheckpoint();
   assert.equal(enterRift(state,"other").ok,false);
-  assert.ok(enterRift(state,"hard").ok);
+  state.riftProgress = {unlocked:2, selected:1};
+  assert.ok(enterRift(state,2).ok);
   const hp = state.mine.enemies[0].hp;
   assert.equal(enterRift(state).ok,false);
   assert.ok(leaveRift(state).ok);
   assert.equal(state.descent.difficulty,"normal");
   Object.assign(state.hero, {x:10,y:4});
   assert.ok(enterRift(state).ok);
-  assert.equal(state.rift.difficulty,"hard");
+  assert.equal(activeRiftTier(state),2);
   assert.equal(state.mine.enemies[0].hp,hp);
   assert.ok(leaveRift(state).ok);
   Object.assign(state.hero, {x:10,y:4});
-  assert.ok(enterRift(state,"normal").ok);
+  assert.ok(enterRift(state,1).ok);
   assert.ok(state.mine.enemies[0].hp<hp);
 });
 
@@ -81,7 +84,8 @@ test("locked gates and retreat previews are free; retreat restores the exact por
 test("three ordered fights pay once from existing Cinder loot, including polymorphed boss", () => {
   let state = townWithCheckpoint();
   const before = reload(state);
-  assert.ok(enterRift(state,"hard").ok);
+  state.riftProgress = {unlocked:2, selected:1};
+  assert.ok(enterRift(state,2).ok);
   const earned = [];
   for (let stage = 0; stage < 3; stage++) {
     state = reload(state);
@@ -159,4 +163,75 @@ test("retaliation can clear the gate and abandoning banks its reward once", () =
   assert.ok(leaveRift(state).ok);
   assert.equal(state.pack.filter(i=>i.id.startsWith("rift-loot-")).length,1);
   assert.equal(leaveRift(state).ok,false);
+});
+
+test("five clears unlock exactly one tier at a time; replays stay on the chosen tier", () => {
+  let state = townWithCheckpoint();
+  for (let tier=1; tier<=5; tier++) {
+    assert.equal(riftAccess(state).unlocked, tier);
+    assert.equal(enterRift(state,tier+1).ok,false);
+    assert.ok(enterRift(state,tier).ok);
+    for (let stage=0; stage<3; stage++) {
+      const foe = byEnemy(state);
+      foe.hp = 1;
+      assert.ok(attack(state,foe.id).ok);
+      assert.equal(riftAccess(state).unlocked,stage === 2 ? Math.min(5,tier+1) : tier);
+      Object.assign(state.hero,state.mine.exit);
+      assert.ok(useCurrentStairs(state).ok);
+    }
+    state = reload(state);
+    assert.equal(state.lastHaul.riftTier,tier);
+    assert.equal(state.lastHaul.unlockedRiftTier,tier<5 ? tier+1 : undefined);
+    assert.equal(riftAccess(state).selected,tier);
+    assert.deepEqual(position(state.hero),{x:6,y:8});
+    Object.assign(state.hero,{x:10,y:4});
+    assert.ok(enterRift(state,1).ok);
+    assert.ok(leaveRift(state).ok);
+    assert.equal(riftAccess(state).selected,1);
+    assert.equal(riftAccess(state).unlocked,Math.min(5,tier+1));
+    Object.assign(state.hero,{x:10,y:4});
+  }
+});
+
+test("preview endpoints match actual weapon rolls at each tier, including mid-run veteran thresholds", () => {
+  for (const {tier,itemLevel} of RIFT_TIERS) {
+    for (const kills of [0,12,27,42]) {
+      const state = {kills, floor:4, mine:{style:"winch"}, rift:{tier}};
+      const range = riftWeaponRange(state,tier);
+      const regular = rollGear(state,"elite","weapon",()=>0);
+      assert.equal(regular.level,itemLevel);
+      assert.equal(regular.base,range.min);
+      state.kills += 3;
+      assert.equal(rollGear(state,"keeper","weapon",()=>0,true).base,range.max);
+    }
+    if (tier>1) assert.ok(makeRiftMine(2,tier).enemies[0].hp>makeRiftMine(2,tier-1).enemies[0].hp);
+  }
+});
+
+test("old clears carry forward and merely selecting Hard never counts as winning it", () => {
+  for (const [difficulty, outcome, unlocked] of [["normal","cleared",2],["hard","cleared",3],["hard","retreated",1],["hard","defeated",1]]) {
+    const state = townWithCheckpoint();
+    state.riftDifficulty = difficulty;
+    state.lastHaul = {rift:outcome};
+    upgradeMineLayout(state);
+    assert.equal(riftAccess(state).unlocked,unlocked);
+    state.lastHaul = null;
+    assert.equal(riftAccess(reload(state)).unlocked,unlocked);
+  }
+  const state = townWithCheckpoint();
+  state.riftProgress = {unlocked:2,selected:2};
+  assert.ok(enterRift(state,2).ok);
+  delete state.riftProgress;
+  delete state.rift.tier;
+  state.riftDifficulty = state.rift.difficulty = "hard";
+  state.lastHaul = {rift:"cleared"};
+  upgradeMineLayout(state);
+  assert.equal(riftAccess(state).unlocked,2);
+  assert.equal(activeRiftTier(state),2);
+  state.rift.stage = 2;
+  state.mine = makeRiftMine(2,2);
+  byEnemy(state).hp = 1;
+  assert.ok(attack(state,state.mine.enemies[0].id).ok);
+  assert.ok(leaveRift(state).ok);
+  assert.deepEqual(riftAccess(state),{unlocked:3,selected:2});
 });

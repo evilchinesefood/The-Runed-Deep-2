@@ -4,7 +4,8 @@ import { ABILITIES, RUNES, SETS, UNIQUES } from "./loot-rules.js";
 import { wornPosition } from "./pack.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
 import { drawFigure } from "./figures.js";
-import { RIFT_DEPTH } from "./rift.js";
+import { RIFT_DEPTH, RIFT_TIERS, riftAccess } from "./rift.js";
+import { riftWeaponRange } from "./gear-catalog.js";
 
 function haulItemRow(button, item, difference, equipped, blocked) {
   const weapon = equipmentSlot(item) === "weapon";
@@ -44,7 +45,7 @@ function haulItemRow(button, item, difference, equipped, blocked) {
 }
 
 
-export function createTownUI({ state, show, stat, para, choice, apply, close, inspectStored }) {
+export function createTownUI({ state, show, add, stat, para, choice, apply, close, inspectStored }) {
   function descend(mode, theme) {
     close();
     apply(enterFromTown(state, mode, theme));
@@ -78,19 +79,43 @@ export function createTownUI({ state, show, stat, para, choice, apply, close, in
     });
   }
   function startRift() {
-    show("Mine entrance", "Cinder Winch Rift", () => {
-      para("Break through two elite fights and silence the Bell Keeper. Each elite drops extra gear. The Keeper drops a rare or better item.");
-      para("Your mine stays at floor " + state.floor + ". Return to town with your haul, then take the portal back.");
-      for (const difficulty of ["normal", "hard"]) {
-        const name = difficulty === "hard" ? "Hard" : "Normal";
-        choice("Enter on " + name, () => {
+    const {unlocked, selected} = riftAccess(state);
+    function preview(tier) {
+      const range = riftWeaponRange(state, tier);
+      show("Mine entrance", "Cinder Winch Rift", () => {
+        para("Two elites, then the Bell Keeper. Each elite drops extra gear. The Keeper drops a rare or better item.");
+        const row = add("div", "", "rift-tiers");
+        row.setAttribute("role", "group");
+        row.setAttribute("aria-label", "Rift difficulty");
+        for (const entry of RIFT_TIERS) {
+          const button = document.createElement("button");
+          const locked = entry.tier > unlocked;
+          button.textContent = "Tier " + entry.tier;
+          button.disabled = locked;
+          button.setAttribute("aria-label", button.textContent + (locked ? ", locked" : ""));
+          button.setAttribute("aria-pressed", String(tier === entry.tier));
+          button.onclick = () => {
+            preview(entry.tier);
+            document.querySelector(".rift-tiers [aria-pressed=true]").focus();
+          };
+          row.append(button);
+        }
+        stat("Weapon base damage", range.min + "–" + range.max);
+        if (tier < RIFT_TIERS.length) {
+          const next = riftWeaponRange(state, tier + 1);
+          stat("Tier " + (tier + 1) + " weapon preview", next.min + "–" + next.max);
+        }
+        if (unlocked < RIFT_TIERS.length) {
+          para("Defeat the Keeper on Tier " + unlocked + " to unlock Tier " + (unlocked + 1) + ".");
+        }
+        choice("Enter Tier " + tier, () => {
           close();
-          apply(enterRift(state, difficulty));
-        }, difficulty === (state.riftDifficulty ?? "normal"));
-      }
-      para("Hard gives enemies more Life and damage, and raises item levels by four.");
-      choice("Back", entrance);
-    });
+          apply(enterRift(state, tier));
+        }, true);
+        choice("Back", entrance);
+      });
+    }
+    preview(selected);
   }
   function exitRift() {
     if (state.rift.cleared) return apply(leaveRift(state));
@@ -115,7 +140,23 @@ export function createTownUI({ state, show, stat, para, choice, apply, close, in
     const haul = state.lastHaul;
     if (!haul) return;
     const outcome = {cleared:"Bell Keeper defeated", retreated:"Rift abandoned", defeated:"Fallen in the Rift"};
-    show(haul.rift ? "Cinder Winch Rift" : "Last outing · Floor " + haul.floor, outcome[haul.rift] ?? "Your haul", () => {
+    const riftTitle = "Cinder Winch Rift" + (haul.riftTier ? " · Tier " + haul.riftTier : "");
+    show(haul.rift ? riftTitle : "Last outing · Floor " + haul.floor, outcome[haul.rift] ?? "Your haul", () => {
+      if (haul.rift === "cleared") {
+        if (Number.isInteger(haul.keeperTurns)) {
+          const turns = n => n + (n === 1 ? " turn" : " turns");
+          const best = Number.isInteger(haul.bestKeeperTurns) ? " · Best " + haul.bestKeeperTurns : "";
+          stat("Keeper fight", turns(haul.keeperTurns) + best);
+          if (Number.isInteger(haul.previousKeeperTurns)) {
+            const delta = haul.keeperTurns - haul.previousKeeperTurns;
+            const pace = delta ? Math.abs(delta) + (delta < 0 ? " fewer" : " more") + " this time" : "Same pace";
+            stat("Previous Tier " + haul.riftTier + " clear", turns(haul.previousKeeperTurns) + " · " + pace);
+          } else {
+            para("First recorded clear on Tier " + haul.riftTier + ".");
+          }
+        }
+        if (haul.unlockedRiftTier) para("Tier " + haul.unlockedRiftTier + " unlocked at the mine entrance.");
+      }
       stat("Sellable scrap", haul.ordinary);
       if (haul.gold) stat("Gold collected", haul.gold);
       if (haul.recovered.length) stat("Recovered on death", haul.recovered.length);

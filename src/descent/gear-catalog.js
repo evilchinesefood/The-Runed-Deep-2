@@ -1,6 +1,7 @@
 import { rollAffix, RUNES, SETS, UNIQUES } from "./loot-rules.js";
 import { MINE_THEMES } from "./mine-themes.js";
 import { GEAR_CATALOG } from "./gear-families.js";
+import { activeRiftTier, RIFT_TIERS } from "./rift.js";
 export { GEAR_CATALOG };
 
 const signatures = [
@@ -74,15 +75,25 @@ export function rollStrongboxGear(state, id, random) {
   return rollFamily(state, id, style, random, {milestone:true, guaranteedRare:true});
 }
 
+const veteranBonus = kills => Math.min(2, Math.floor(kills / 15));
+const weaponBase = (depth, quality, veteran) => 3 + 2 * depth + quality + veteran;
+
+export function riftWeaponRange(state, tier) {
+  const depth = RIFT_TIERS[tier - 1].itemLevel;
+  // Three kills to the Keeper. Its guaranteed top-quality roll uses the
+  // post-kill count, even if the hero crosses a veteran threshold in the Rift.
+  return {min:weaponBase(depth, 0, 0), max:weaponBase(depth, 3, veteranBonus((state.kills ?? 0) + 3))};
+}
+
 function rollFamily(state, id, style, random, {milestone, signature, guaranteedRare}) {
   const loot = lootProfile(state);
   const family = GEAR_CATALOG[style];
   const slot = family.slot;
   const item = { id, name: family.name, style, slot };
-  const lootDepth = state.floor + (state.descent?.difficulty === "hard" ? 4 : 0);
+  const lootDepth = state.rift ? RIFT_TIERS[activeRiftTier(state) - 1].itemLevel : state.floor + (state.descent?.difficulty === "hard" ? 4 : 0);
   // A milestone earns top quality even on a replayed floor. Depth remains
   // the main source of better bases as the hero outgrows the early mines.
-  const veteran = milestone ? Math.min(2, Math.floor((state.kills ?? 0) / 15)) : 0;
+  const veteran = milestone ? veteranBonus(state.kills ?? 0) : 0;
   if (slot !== "weapon") {
     const quality = milestone ? 1 : random(2);
     item.armor = slot === "torso" || slot === "offhand"
@@ -90,7 +101,7 @@ function rollFamily(state, id, style, random, {milestone, signature, guaranteedR
       : Math.floor(lootDepth / 4) + quality + veteran;
   } else {
     const quality = milestone ? 3 : random(4);
-    item.base = 3 + 2 * lootDepth + quality + veteran;
+    item.base = weaponBase(lootDepth, quality, veteran);
     item.bonus = 0;
     item.effect = random(8) === 0 ? "Chain Lightning" : null;
   }

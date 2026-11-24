@@ -1,6 +1,7 @@
 import "./style.css";
 import qrcode from "qrcode-generator";
 import * as game from "./game.js";
+import { activeRiftTier, restoreKeeperBests } from "./rift.js";
 import { openSpellbook, drawSpellEffects } from "./spellbook-ui.js";
 import { mapSignals } from "./mine-survey.js";
 import { createHeroSheet, spendSheet, retrainSheet } from "./attributes-ui.js";
@@ -131,7 +132,7 @@ function hud() {
   } else if (state.rift) {
     const rift = state.rift;
     const gate = !rift.cleared && !state.mine.enemies.length ? " · Stairs open" : "";
-    $("region").textContent = "Cinder Winch Rift · " + (rift.difficulty === "hard" ? "Hard" : "Normal") + gate;
+    $("region").textContent = "Cinder Winch Rift · Tier " + activeRiftTier(state) + gate;
     $("place").textContent = rift.cleared ? "Bell Keeper defeated" : "Fight " + (rift.stage + 1) + "/3 · " + state.mine.plan;
   } else {
     const progress = game.mineProgress(state);
@@ -952,7 +953,7 @@ function resumeMessage() {
 }
 function setup() {
   previousTurn = state.turn;
-  townUI = createTownUI({state,show,stat,para,choice,apply,close: () => sheet.close(),inspectStored});
+  townUI = createTownUI({state,show,add,stat,para,choice,apply,close: () => sheet.close(),inspectStored});
   $("save-status").textContent = save.shared ? (save.resumed ? "Saved to host" : "Paired") : "Local";
   $("message").onclick = () => {
     if (blocked) return;
@@ -1039,6 +1040,7 @@ function showStartScreen() {
 }
 function prepareCampaign(campaign) {
   game.upgradeMineLayout(campaign);
+  restoreKeeperBests(campaign);
   ensureEarlyGear(campaign);
   ensureProgression(campaign);
   syncVitals(campaign);

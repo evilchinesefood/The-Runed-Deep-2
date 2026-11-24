@@ -1,4 +1,4 @@
-import { makeRiftMine, RIFT_DEPTH } from "./rift.js";
+import { activeRiftTier, makeRiftMine, riftAccess, RIFT_DEPTH, RIFT_TIERS, unlockNextRiftTier } from "./rift.js";
 import { planEnemyAttack, recoversAfter } from "./enemy-attacks.js";
 import { enemyDefinition, floorEnemies } from "./enemy-catalog.js";
 import { SPELLS, spellDamage } from "./spells.js";
@@ -144,6 +144,7 @@ function makeMine(state, rng = state) {
 }
 
 export function upgradeMineLayout(state) {
+  if (!state.riftProgress && (state.riftDifficulty || state.rift)) state.riftProgress = {...riftAccess(state)};
   if (state.rift) return false;
   if (state.mine.layoutVersion >= 3) {
     let changed = false;
@@ -439,7 +440,7 @@ function enemyHit(state, e, base, stats, events) {
     return "";
   }
   const amount = Math.max(1, base + Math.floor((state.floor - 1) / 2) +
-    (state.descent.difficulty === "hard" ? 2 : 0) - stats.armor -
+    (state.rift ? RIFT_TIERS[activeRiftTier(state) - 1].damageBonus : state.descent.difficulty === "hard" ? 2 : 0) - stats.armor -
     (spellActive(state, "shield") ? SPELLS.shield.power : 0));
   state.hero.hp = Math.max(0, state.hero.hp - amount);
   events.push({
@@ -540,17 +541,19 @@ export function reachedThemes(state) {
     ...Object.values(state.descent.visited).map(mine => mine.style)]);
 }
 
-export function enterRift(state, difficulty = state.riftDifficulty ?? "normal") {
+export function enterRift(state, tier = riftAccess(state).selected) {
   if (state.rift || state.area !== "town" || at(TOWN_MAP, state.hero.x, state.hero.y) !== "E")
     return result(false, "Visit the mine entrance to open a Rift.");
   if (state.deepest < RIFT_DEPTH) return result(false, "Reach mine floor 4 to unlock the Cinder Winch Rift.");
-  if (!["normal", "hard"].includes(difficulty)) return result(false, "Choose a Rift difficulty.");
-  const mine = makeRiftMine(0, difficulty);
+  const progress = riftAccess(state);
+  if (!Number.isInteger(tier) || tier < 1 || tier > progress.unlocked)
+    return result(false, "Clear the previous Rift tier to enter this one.");
+  const mine = makeRiftMine(0, tier);
   const checkpoint = {mine:state.mine, descent:state.descent, floor:state.floor,
     returnTile:point(state.returnTile ?? state.mine.entry)};
-  state.rift = {stage:0, difficulty, cleared:false, checkpoint};
-  state.riftDifficulty = difficulty;
-  state.descent = {difficulty, styles:["winch"], lengths:[3], firstFloor:RIFT_DEPTH, visited:{}};
+  state.rift = {stage:0, tier, cleared:false, checkpoint};
+  state.riftProgress = {...progress, selected:tier};
+  state.descent = {difficulty:tier > 1 ? "hard" : "normal", styles:["winch"], lengths:[3], firstFloor:RIFT_DEPTH, visited:{}};
   state.mine = mine;
   state.floor = RIFT_DEPTH;
   state.area = "mine";
@@ -576,6 +579,19 @@ function finishRift(state, outcome, events) {
   const collected = collectRiftDrops(state);
   closeOuting(state, outcome === "defeated" ? collected : []);
   state.lastHaul.rift = outcome;
+  state.lastHaul.riftTier = activeRiftTier(state);
+  if (state.rift.unlockedTier) state.lastHaul.unlockedRiftTier = state.rift.unlockedTier;
+  if (outcome === "cleared" && Number.isInteger(state.rift.keeperTurns)) {
+    const tier = state.lastHaul.riftTier;
+    const history = state.keeperTurnsByTier ??= {};
+    state.lastHaul.previousKeeperTurns = history[tier] ?? null;
+    state.lastHaul.keeperTurns = state.rift.keeperTurns;
+    const bests = state.keeperBestTurnsByTier ??= {};
+    const turns = state.rift.keeperTurns;
+    bests[tier] = Math.min(bests[tier] ?? history[tier] ?? turns, turns);
+    state.lastHaul.bestKeeperTurns = bests[tier];
+    history[tier] = turns;
+  }
   Object.assign(state, checkpoint);
   delete state.rift;
   state.area = "town";
@@ -654,9 +670,10 @@ function useStairs(state, down) {
   if (state.rift) {
     if (state.rift.cleared) return leaveRift(state);
     const stage = state.rift.stage + 1;
-    const mine = makeRiftMine(stage, state.rift.difficulty);
+    const mine = makeRiftMine(stage, activeRiftTier(state));
     collectRiftDrops(state);
     state.rift.stage = stage;
+    if (mine.enemies.some(foe => foe.riftRank === "boss")) state.rift.keeperEntryTurn = state.turn;
     state.mine = mine;
     Object.assign(state.hero, mine.entry);
     return result(true, "Cinder Winch Rift · " + mine.plan, [{type:"rift-room", stage}]);
@@ -843,7 +860,7 @@ function spoils(state, enemy, events) {
 
   const id = "loot-" + state.kills;
   let item;
-  if (first) {
+  if (first && !state.rift) {
     item = copperKit(id);
   } else {
     const slot = milestone ? (state.kills % 10 === 5 ? "weapon" : "torso") : randomLootSlot(state, n => roll(state, n));
@@ -875,7 +892,11 @@ function awardKill(state, enemy, stats, events) {
     const item = boss ? rollStrongboxGear(state, id, random) : rollGear(state, id, randomLootSlot(state, random), random);
     state.mine.drops.unshift({...point(enemy), id, item, earned:true});
     events.push({type:"drop", ...point(enemy), id, kind:dropFigure(item)}, {type:"rift-reward", rank:enemy.riftRank, name:item.name});
-    if (boss) state.rift.cleared = true;
+    if (boss) {
+      if (Number.isInteger(state.rift.keeperEntryTurn)) state.rift.keeperTurns = state.turn - state.rift.keeperEntryTurn;
+      unlockNextRiftTier(state);
+      state.rift.cleared = true;
+    }
   }
   if (stats.abilities.includes("siphon") && state.hero.mp < state.hero.maxMp) {
     state.hero.mp++;
