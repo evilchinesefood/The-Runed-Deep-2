@@ -11,12 +11,16 @@ export function warningTiles(enemies, canSee) {
 
 export function warningText(enemies, hero) {
   const ready = enemies.filter(e => e.intent);
-  if (!ready.length) return null;
+  if (!ready.length) {
+    const keeper = enemies.find(e => e.kind === "bell-keeper" && e.recovering);
+    return keeper ? {title:"Bell Keeper · Recovering", hint:"The clapper is down for one turn"} : null;
+  }
   const incoming = ready.find(e => e.intent.tiles.some(t => t.x === hero.x && t.y === hero.y));
   const first = incoming ?? ready[0];
+  const cue = {"bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
   return {
     title: first.name + " · " + first.intent.label,
-    hint: (incoming ? "Move off the marked tiles" : "Keep clear of marked tiles") +
+    hint: (incoming ? (cue ?? "Move off the marked tiles") : "Keep clear of marked tiles") +
       (ready.length > 1 ? " · " + ready.length + " attacks" : ""),
   };
 }
@@ -70,6 +74,15 @@ export function drawEnemyReleases(ctx, frames, time) {
     ctx.save();
     ctx.globalAlpha = 1 - t;
     const aim = frame.aim;
+    if (aim && frame.attack === "clapper-swing") {
+      const angle = Math.atan2(aim.y - frame.y, aim.x - frame.x);
+      const sweep = angle - .9 + t * 1.8;
+      ctx.beginPath();
+      ctx.arc(frame.x * 32 + 16, frame.y * 32 + 16, 24, sweep - .55, sweep);
+      ctx.strokeStyle = "#ffdb92";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
     if (aim && frame.attack === "slinger") {
       const travel = Math.min(1, t * 2.5);
       const x = (frame.x + (aim.x - frame.x) * travel) * 32 + 16;
@@ -81,6 +94,13 @@ export function drawEnemyReleases(ctx, frames, time) {
     }
     for (const tile of frame.tiles) {
       const x = tile.x * 32 + 16, y = tile.y * 32 + 16;
+      if (frame.attack === "bell-toll") {
+        ctx.strokeStyle = "#ffe6a1";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 4 + 11 * t, 2 + 7 * t, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       const reach = 2 + 9 * t;
       ctx.strokeStyle = "#ffcb88";
       ctx.lineWidth = 2;

@@ -59,6 +59,14 @@ Each of the four sections has ten non-boss inhabitants. The first floor introduc
 
 A guard's chest contains double cache gold and a top-base item with at least two affixes, always rare or better. See the [strongbox reward rules](docs/loot-progression.md). Visit the Resting Stag to preview and retrain your attributes. The first change is free, then each visit costs four gold per hero level when you confirm a change.
 
+## Cinder Winch Rift
+
+Reach mine floor 4, take a portal to town, and choose **Cinder Winch Rift** at the mine entrance. Pick Normal or Hard for this run. The Rift uses floor 4 as its base difficulty, so you can return with better gear and overpower it.
+
+Defeat the two elites in **Chain Yard** and **Slag Crossing** to open each room’s downstairs. In **The Toll House**, step off the Bell Keeper’s marked band when it rings. Dodge the clapper swing and use its recovery turn to attack. The elites give extra gear rolls and the Keeper awards a rare-or-better item from the existing Cinder Winch loot pool.
+
+After victory, tap **Claim** to bring your haul back to town. Visit the blacksmith or choose **Return to mine** in the recap to resume at your saved tile. Leaving early or dying also returns you to town with the gear you earned. Your mine checkpoint stays available through the town portal.
+
 ## Between runs
 
 The mine entrance offers **Continue** or a fresh hunt on Normal or Hard. Pick any section you have reached to begin at its first floor and hunt its favored gear. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.

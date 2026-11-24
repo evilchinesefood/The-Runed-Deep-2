@@ -64,7 +64,13 @@ for (const [theme, roster] of Object.entries(entries)) {
   }
 }
 
+const bellKeeper = {
+  id:"bell-keeper", name:"Bell Keeper", role:"bell-keeper", silhouette:"keeper",
+  theme:"winch", hp:60, damage:6,
+};
+
 export function enemyDefinition(enemyOrKind) {
+  if ((enemyOrKind?.kind ?? enemyOrKind) === bellKeeper.id) return bellKeeper;
   if (enemyOrKind?.kind === "kobold" && enemyOrKind.name === "Strongbox Keeper") return ENEMIES["strongbox-keeper"];
   return ENEMIES[enemyOrKind?.kind ?? enemyOrKind];
 }

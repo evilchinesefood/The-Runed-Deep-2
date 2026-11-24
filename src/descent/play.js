@@ -124,10 +124,15 @@ function hud() {
   $("map-toggle").hidden = town && !state.returnTile;
   const exit = state.mine?.exit;
   $("run-exit").hidden = town || !exit || state.mine.survey?.[exit.y]?.[exit.x] !== ">";
-  $("run-exit").disabled = foes.length > 0;
+  $("run-exit").disabled = foes.length > 0 || Boolean(state.rift && state.mine.enemies.length);
   if (town) {
     $("region").textContent = "Midgard · Town";
     $("place").textContent = "The Resting Stag";
+  } else if (state.rift) {
+    const rift = state.rift;
+    const gate = !rift.cleared && !state.mine.enemies.length ? " · Stairs open" : "";
+    $("region").textContent = "Cinder Winch Rift · " + (rift.difficulty === "hard" ? "Hard" : "Normal") + gate;
+    $("place").textContent = rift.cleared ? "Bell Keeper defeated" : "Fight " + (rift.stage + 1) + "/3 · " + state.mine.plan;
   } else {
     const progress = game.mineProgress(state);
     const theme = getMineTheme(progress.style);
@@ -148,9 +153,10 @@ function hud() {
   }
   $("gold").textContent = state.gold;
   $("heal").disabled = Boolean(game.spellUnavailable(state, "heal-minor-wounds"));
+  $("portal-label").textContent = state.rift ? (state.rift.cleared ? "Claim" : "Leave") : "Portal";
   $("portal").disabled = town
     ? !state.returnTile
-    : foes.length > 0;
+    : !state.rift && foes.length > 0;
 }
 function apply(result) {
   if (result.message) tell(result.message);
@@ -161,10 +167,12 @@ function apply(result) {
     lastScene = map;
   }
   const events = result.events ?? [];
+  const riftLoot = events.find(e => e.type === "rift-reward");
+  if (riftLoot) tell(riftLoot.name + (riftLoot.rank === "boss" ? " earned. Claim your haul." : " earned. The stairs are open."));
   const level = events.findLast(e => e.type === "level");
   if (level) {
     const talent = events.some(event => event.type === "level" && event.talent);
-    const reward = events.some(event => event.type === "key") ? "Strongbox unlocked. " : "";
+    const reward = riftLoot ? riftLoot.name + " earned. " : events.some(event => event.type === "key") ? "Strongbox unlocked. " : "";
     tell(reward + "Level " + level.level + "! " + (talent ? "Talent and attribute point ready in Pack." : "Attribute point ready in Pack."));
   }
   if (!events.some((event) => event.type === "death")) {
@@ -177,10 +185,11 @@ function apply(result) {
     save.store();
     hud();
   }
+  if (result.interaction === "rift-retreat") townUI.exitRift();
   if (result.interaction === "entrance") townUI.entrance();
   const haul = state.lastHaul;
   if (events.some(event => event.type === "haul") && haul &&
-      (haul.itemIds.length || haul.ordinary || haul.gold || events.some(event => event.type === "death"))) {
+      (haul.rift || haul.itemIds.length || haul.ordinary || haul.gold || events.some(event => event.type === "death"))) {
     townUI.recap();
   }
   if (result.interaction === "forge") smith();
@@ -452,13 +461,13 @@ function floorMap() {
   const inTown = state.area === "town";
   const position = inTown ? state.returnTile : state.hero;
   let centerMap;
-  show(getMineTheme(state.mine.style).title + " · Floor " + state.floor, state.mine.plan ?? "Explored floor", () => {
+  show(state.rift ? "Cinder Winch Rift · Fight " + (state.rift.stage + 1) : getMineTheme(state.mine.style).title + " · Floor " + state.floor, state.mine.plan ?? "Explored floor", () => {
     const viewport = add("div", "", "survey-viewport");
     const canvas = document.createElement("canvas");
     viewport.append(canvas);
     canvas.className = "survey-map";
     canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Explored passages and known stairs on floor " + state.floor);
+    canvas.setAttribute("aria-label", state.rift ? "Explored Rift chamber · " + state.mine.plan : "Explored passages and known stairs on floor " + state.floor);
     const chart = drawExploredMap(canvas, state.mine, position);
     centerMap = () => viewport.scrollTo(chart.heroX - viewport.clientWidth / 2, chart.heroY - viewport.clientHeight / 2);
     const key = add("div", "", "survey-key");
@@ -514,7 +523,10 @@ function menu() {
     para(
       "Tap a passage to follow it to the next choice. Travel pauses for enemies and new finds. Tap an enemy once per attack. A bow reaches visible foes up to four tiles away.",
     );
-    if (state.area === "mine") {
+    if (state.rift) {
+      stat("Cinder Winch Rift", "Fight " + (state.rift.stage + 1) + " of 3");
+      para("Clear each room to open its stairs. Watch the marked tiles when the bell rings. Claim your haul after the Keeper falls.");
+    } else if (state.area === "mine") {
       const progress = game.mineProgress(state);
       stat(
         getMineTheme(progress.style).title,
@@ -597,11 +609,11 @@ async function walk(x, y, { after, knownRoute, followCorridor = false } = {}) {
     }
     const previous = { x: state.hero.x, y: state.hero.y };
     const before = mine ? travelSights(state) : null;
-    const area = state.area, floor = state.floor;
+    const area = state.area, floor = state.floor, stage = state.rift?.stage;
     facing = { x: tile.x - previous.x, y: tile.y - previous.y };
     const result = apply(game.step(state, tile.x, tile.y));
     if (ticket !== walking || blocked) return;
-    if (!result.ok || result.interaction || state.area !== area || state.floor !== floor) {
+    if (!result.ok || result.interaction || state.area !== area || state.floor !== floor || state.rift?.stage !== stage) {
       trail = [];
       return;
     }
@@ -935,6 +947,7 @@ function draw(time) {
   requestAnimationFrame(draw);
 }
 function resumeMessage() {
+  if (state.rift) return "Rift resumed · " + state.mine.plan;
   return "Shared campaign resumed · " + (state.area === "town" ? "Midgard town" : "Floor " + state.floor + " · " + getMineTheme(state.mine.style).title);
 }
 function setup() {
@@ -977,7 +990,8 @@ function setup() {
         walking++;
         trail = [];
         clearAim();
-        apply(action(state));
+        if (id === "portal" && state.rift) townUI.exitRift();
+        else apply(action(state));
       }
     };
   board.addEventListener("click", (e) => {

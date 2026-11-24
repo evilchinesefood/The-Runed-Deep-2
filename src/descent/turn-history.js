@@ -9,6 +9,7 @@ export function recordTurn(state, previousTurn, result) {
   if (!result.ok || previousTurn === state.turn) return;
   const lines = [];
   for (const e of result.events ?? []) {
+    if (e.type === "rift-reward") lines.push((e.rank === "boss" ? "Bell Keeper" : "Elite") + " reward: " + e.name + ".");
     if (e.type === "windup") lines.push(e.name + " prepares " + e.label + ".");
     if (e.type === "release") lines.push(e.name + " used " + e.label + (e.hit ? "." : " and missed."));
     if (e.type === "key") lines.push("Strongbox unlocked. It holds rare or better gear.");

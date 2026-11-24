@@ -1,9 +1,10 @@
-import { enterFromTown, reachedThemes, damage } from "./game.js";
+import { enterFromTown, enterRift, leaveRift, portal, reachedThemes, damage } from "./game.js";
 import { buildStats, dropFigure, equipPlan, equipmentSlot, projectEquipment, protection, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, RUNES, SETS, UNIQUES } from "./loot-rules.js";
 import { wornPosition } from "./pack.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
 import { drawFigure } from "./figures.js";
+import { RIFT_DEPTH } from "./rift.js";
 
 function haulItemRow(button, item, difference, equipped, blocked) {
   const weapon = equipmentSlot(item) === "weapon";
@@ -76,6 +77,29 @@ export function createTownUI({ state, show, stat, para, choice, apply, close, in
       choice("Back", entrance);
     });
   }
+  function startRift() {
+    show("Mine entrance", "Cinder Winch Rift", () => {
+      para("Break through two elite fights and silence the Bell Keeper. Each elite drops extra gear. The Keeper drops a rare or better item.");
+      para("Your mine stays at floor " + state.floor + ". Return to town with your haul, then take the portal back.");
+      for (const difficulty of ["normal", "hard"]) {
+        const name = difficulty === "hard" ? "Hard" : "Normal";
+        choice("Enter on " + name, () => {
+          close();
+          apply(enterRift(state, difficulty));
+        }, difficulty === (state.riftDifficulty ?? "normal"));
+      }
+      para("Hard gives enemies more Life and damage, and raises item levels by four.");
+      choice("Back", entrance);
+    });
+  }
+  function exitRift() {
+    if (state.rift.cleared) return apply(leaveRift(state));
+    show("Cinder Winch Rift", "Leave the Rift?", () => {
+      para("Return to town with the gear you’ve earned. Your next Rift starts at the first fight.");
+      choice("Stay in the Rift", close, true);
+      choice("Leave for town", () => { close(); apply(leaveRift(state)); });
+    });
+  }
   function entrance() {
     show("Mine entrance", "Head underground", () => {
       const difficulty = state.descent.difficulty === "hard" ? "Hard" : "Normal";
@@ -83,12 +107,15 @@ export function createTownUI({ state, show, stat, para, choice, apply, close, in
       choice("Continue · Floor " + state.floor + " · " + difficulty, () => descend("continue"), true);
       if (theme.loot) para(theme.title + " · " + theme.loot.hint);
       choice("Start a fresh descent", hunts);
+      const unlocked = state.deepest >= RIFT_DEPTH;
+      choice(unlocked ? "Cinder Winch Rift" : "Cinder Winch Rift · Reach floor " + RIFT_DEPTH, startRift, false, !unlocked);
     });
   }
   function recap() {
     const haul = state.lastHaul;
     if (!haul) return;
-    show("Last outing · Floor " + haul.floor, "Your haul", () => {
+    const outcome = {cleared:"Bell Keeper defeated", retreated:"Rift abandoned", defeated:"Fallen in the Rift"};
+    show(haul.rift ? "Cinder Winch Rift" : "Last outing · Floor " + haul.floor, outcome[haul.rift] ?? "Your haul", () => {
       stat("Sellable scrap", haul.ordinary);
       if (haul.gold) stat("Gold collected", haul.gold);
       if (haul.recovered.length) stat("Recovered on death", haul.recovered.length);
@@ -105,8 +132,10 @@ export function createTownUI({ state, show, stat, para, choice, apply, close, in
         const button = choice(item.name, () => inspectStored(item));
         haulItemRow(button, item, delta(item), Boolean(wornPosition(state, item)), Boolean(equipPlan(state, item).error));
       }
+      if (haul.rift && state.area === "town" && state.returnTile)
+        choice("Return to mine · Floor " + state.floor, () => { close(); apply(portal(state)); });
       choice(state.area === "town" ? "Back to town" : "Resume", close, !items.length);
     });
   }
-  return { entrance, recap };
+  return { entrance, recap, exitRift };
 }

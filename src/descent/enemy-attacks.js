@@ -1,6 +1,7 @@
 // Threatened cells are captured when an enemy raises its weapon. The same
 // cells drive the board overlay, saved campaign and eventual damage check.
 const labels = {
+  "bell-toll": "Bell Toll", "clapper-swing": "Clapper Swing",
   slinger: "Aimed Shot", keeper: "Overhead Swing", lancer: "Spear Thrust",
   bombardier: "Fuse Bomb", charger: "Bull Rush", chanter: "Rune Cross",
 };
@@ -12,7 +13,8 @@ const diagonal = compass.filter(([x,y]) => x && y);
 const same = (a, b) => a.x === b.x && a.y === b.y;
 
 export function planEnemyAttack(role, enemy, hero, canStep, occupied) {
-  if (!Object.hasOwn(labels, role)) return null;
+  const attack = role === "bell-keeper" ? enemy.nextBellAttack ?? "bell-toll" : role;
+  if (!Object.hasOwn(labels, attack)) return null;
   const dx = hero.x - enemy.x, dy = hero.y - enemy.y;
   const d = Math.max(Math.abs(dx), Math.abs(dy));
   const sx = Math.sign(dx), sy = Math.sign(dy);
@@ -29,10 +31,18 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied) {
     }
   }
 
-  switch (role) {
+  switch (attack) {
+    case "bell-toll": {
+      if (d > 5 || !d) break;
+      const horizontal = Math.abs(dy) >= Math.abs(dx);
+      tiles.push(target);
+      for (const sign of [-1, 1]) ray(target, horizontal ? sign : 0, horizontal ? 0 : sign, 2);
+      break;
+    }
     case "slinger":
       if (d <= 4) tiles.push(target);
       break;
+    case "clapper-swing":
     case "keeper": {
       if (d !== 1) break;
       const face = compass.findIndex(([x,y]) => x === sx && y === sy);
@@ -58,9 +68,9 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied) {
       }
       break;
   }
-  return tiles.some(tile => same(tile, hero)) ? {attack:role, label:labels[role], target, tiles} : null;
+  return tiles.some(tile => same(tile, hero)) ? {attack, label:labels[attack], target, tiles} : null;
 }
 
 export function recoversAfter(attack) {
-  return attack === "keeper" || attack === "charger" || attack === "bombardier";
+  return attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
 }

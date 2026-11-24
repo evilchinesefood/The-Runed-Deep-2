@@ -280,11 +280,46 @@ function tool(c, enemy, p, wind, swing, flash) {
   if (role === "bombardier" && theme === "cloister") stroke(c,9,16,7,22,ink(p.g));
 }
 
+function bellKeeperFigure(c, intent, swing, flash) {
+  const ink = color => flash || color;
+  const brass = ink("#c18a54"), gold = ink("#ffe2a0"), iron = ink("#33303a");
+  // A cracked bronze bell hides the head. Its flared lip sits above the eyes.
+  printBody(c, heavy, 3, 9, palettes.winch, flash);
+  shape(c, [[4,14],[7,9],[8,5],[11,3],[14,3],[14,1],[18,1],[18,4],
+    [21,6],[22,11],[25,14],[25,16],[3,16]], iron);
+  shape(c, [[5,13],[9,9],[10,5],[15,4],[20,7],[21,11],[23,14],[5,14]], brass);
+  stroke(c,10,7,13,5,gold);
+  box(c,4,13,19,2,gold);
+  stroke(c,17,6,15,9,iron);
+  stroke(c,15,9,18,11,iron);
+  stroke(c,18,11,17,15,iron);
+  box(c,10,16,3,1,ink("#ffab66"));
+  box(c,16,16,3,1,ink("#ffab66"));
+  shape(c, [[7,19],[12,20],[15,25],[13,28],[8,26],[5,28]], ink("#8d4537"));
+  stroke(c,7,19,13,22,brass,2);
+
+  // The handbell rises on the left for a toll. The iron striker lifts on the right for a swing.
+  const bellY = intent?.attack === "bell-toll" ? 6 : 16;
+  handle(c,8,18,5,bellY+2,brass,flash);
+  box(c,3,bellY,3,2,iron);
+  shape(c, [[2,bellY+2],[6,bellY+2],[7,bellY+6],[9,bellY+8],[0,bellY+8]], brass);
+  box(c,0,bellY+7,9,2,gold);
+  box(c,4,bellY+9,2,2,iron);
+  const high = intent?.attack === "clapper-swing";
+  const tipX = high ? 24 : 26 + swing, tipY = high ? 4 : 24 - swing;
+  handle(c,19,18,tipX,tipY,steel,flash);
+  shape(c, [[tipX-3,tipY-2],[tipX+2,tipY-3],[tipX+4,tipY],[tipX+2,tipY+4],
+    [tipX-2,tipY+4],[tipX-4,tipY+1]], iron);
+  stroke(c,tipX-2,tipY-1,tipX+1,tipY-2,gold);
+  box(c,tipX-2,tipY,4,3,ink("#9a8375"));
+}
+
 export function drawEnemyFigure(c, enemy, intent, swingPhase, flash) {
   const p = palettes[enemy.theme];
   const wind = Boolean(intent);
   const swing = swingPhase === null ? 0 : Math.round(3*Math.sin(swingPhase*Math.PI));
   const {role,theme} = enemy;
+  if (role === "bell-keeper") return bellKeeperFigure(c,intent,swing,flash);
   if (role === "skitter" || role === "rat" || role === "charger") {
     beastFigure(c,enemy,p,wind,swing,flash);
     return;
