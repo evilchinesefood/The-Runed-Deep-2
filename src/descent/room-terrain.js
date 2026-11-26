@@ -1,3 +1,4 @@
+import { drawStormOrgan } from "./storm-organ.js";
 import { drawBurialThrone } from "./burial-throne.js";
 import { drawSluiceGate } from "./sluice-gate.js";
 import { drawFoundryBell } from "./foundry-bell.js";
@@ -497,7 +498,8 @@ export function paintMine(c, map, mine, lights, tracks) {
     const kind = skin.sprites[feature.kind]
       ? feature.kind
       : theme.setPieces[i % theme.setPieces.length];
-    if (feature.kind === "burial-throne") drawBurialThrone(c, px, py);
+    if (feature.kind === "storm-organ") drawStormOrgan(c, px, py);
+    else if (feature.kind === "burial-throne") drawBurialThrone(c, px, py);
     else if (feature.kind === "sluice-gate") drawSluiceGate(c, px, py);
     else if (feature.kind === "foundry-bell") drawFoundryBell(c, px, py);
     else drawSprite(c, skin, kind, px, py);

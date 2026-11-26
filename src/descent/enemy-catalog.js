@@ -79,7 +79,13 @@ const cairnKing = {
   theme:"barrow", hp:78, damage:8,
 };
 
+const rimeCantor = {
+  id:"rime-cantor", name:"Rime Cantor", role:"rime-cantor", silhouette:"chanter",
+  theme:"cloister", hp:90, damage:9,
+};
+
 export function enemyDefinition(enemyOrKind) {
+  if ((enemyOrKind?.kind ?? enemyOrKind) === rimeCantor.id) return rimeCantor;
   if ((enemyOrKind?.kind ?? enemyOrKind) === cairnKing.id) return cairnKing;
   if ((enemyOrKind?.kind ?? enemyOrKind) === sluiceWarden.id) return sluiceWarden;
   if ((enemyOrKind?.kind ?? enemyOrKind) === bellKeeper.id) return bellKeeper;

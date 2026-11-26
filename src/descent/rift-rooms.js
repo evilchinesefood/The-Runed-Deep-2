@@ -108,7 +108,43 @@ const barrow = [
   },
 ];
 
-const chambers = {winch, cut, barrow};
+const cloister = [
+  {
+    title: "Glass Walk",
+    rows: [
+      "###############", "###############", "###..##########",
+      "##.......>..###", "##......@....##", "###..........##",
+      "###..##....####", "##....#.....###", "###...<......##",
+      "####.......####", "######...######", "###############",
+    ],
+    feature: {x:8, y:2, kind:"rose-window"},
+    props: [{x:5,y:6,kind:"votive-tree"},{x:11,y:6,kind:"choir-stall"}],
+  },
+  {
+    title: "The Vesper Steps",
+    rows: [
+      "###############", "###############", "####...########",
+      "###......>...##", "##....@.....###", "###........####",
+      "####......#####", "###.......#####", "##....<.....###",
+      "####.........##", "#######...#####", "###############",
+    ],
+    feature: {x:9, y:2, kind:"vesper-bell"},
+    props: [{x:10,y:6,kind:"votive-tree"},{x:3,y:6,kind:"choir-stall"}],
+  },
+  {
+    title: "The Storm Choir",
+    rows: [
+      "###############", "###############", "###############",
+      "#####.....#####", "###........>###", "##.....@.....##",
+      "#.............#", "##...........##", "##.....<.....##",
+      "####.......####", "######...######", "###############",
+    ],
+    feature: {x:7, y:2, kind:"storm-organ"},
+    props: [{x:2,y:4,kind:"choir-stall"},{x:12,y:4,kind:"choir-stall"}],
+  },
+];
+
+const chambers = {winch, cut, barrow, cloister};
 
 export function createRiftRoom(stage, id = "winch") {
   const chamber = chambers[id]?.[stage];

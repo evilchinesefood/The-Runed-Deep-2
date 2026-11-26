@@ -1,6 +1,7 @@
 // Threatened cells are captured when an enemy raises its weapon. The same
 // cells drive the board overlay, saved campaign and eventual damage check.
 const labels = {
+  "frost-chord": "Frost Chord", "storm-verse": "Storm Verse",
   "burial-ring": "Burial Ring", "grave-cross": "Grave Cross",
   "flood-lane": "Flood Lane", "twin-flood": "Twin Flood", "valve-bash": "Valve Bash",
   "bell-toll": "Bell Toll", "clapper-swing": "Clapper Swing",
@@ -46,6 +47,10 @@ function planFlood(enemy, hero, map, canStep, occupied) {
     }
   }
   return {attack:"flood-lane", label:labels["flood-lane"], target, tiles:primary};
+}
+
+export function isCantorAttack(attack) {
+  return attack === "frost-chord" || attack === "storm-verse";
 }
 
 export function isCairnAttack(attack) {
@@ -94,7 +99,9 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
     const target = {x:hero.x,y:hero.y};
     return {attack:"valve-bash",label:labels["valve-bash"],target,tiles:[target]};
   }
-  const attack = role === "bell-keeper" ? enemy.nextBellAttack ?? "bell-toll" : role;
+  let attack = role;
+  if (role === "bell-keeper") attack = enemy.nextBellAttack ?? "bell-toll";
+  if (role === "rime-cantor") attack = enemy.nextCantorAttack ?? "frost-chord";
   if (!Object.hasOwn(labels, attack)) return null;
   const dx = hero.x - enemy.x, dy = hero.y - enemy.y;
   const d = Math.max(Math.abs(dx), Math.abs(dy));
@@ -112,7 +119,31 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
     }
   }
 
+  if (isCantorAttack(attack)) {
+    const canEscape = steps => steps.some(([x,y]) => {
+      const tile = {x:hero.x+x, y:hero.y+y};
+      return canStep(hero,tile) && !same(tile,enemy) && !occupied(tile) && !"<>".includes(map[tile.y][tile.x]);
+    });
+    if (d > 5) return null;
+    if (!canEscape(attack === "frost-chord" ? cardinal : diagonal)) {
+      attack = attack === "frost-chord" ? "storm-verse" : "frost-chord";
+      if (!canEscape(attack === "frost-chord" ? cardinal : diagonal)) return null;
+    }
+  }
+
   switch (attack) {
+    case "frost-chord":
+      tiles.push(target);
+      for (const [x,y] of diagonal) ray(target,x,y,3);
+      break;
+    case "storm-verse":
+      for (let y = target.y-2; y <= target.y+2; y++) {
+        for (let x = target.x-2; x <= target.x+2; x++) {
+          const tile = {x,y};
+          if (((x-target.x) % 2 === 0 || (y-target.y) % 2 === 0) && canStep({x:x-1,y},tile)) tiles.push(tile);
+        }
+      }
+      break;
     case "bell-toll": {
       if (d > 5 || !d) break;
       const horizontal = Math.abs(dy) >= Math.abs(dx);
@@ -153,5 +184,5 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
 }
 
 export function recoversAfter(attack) {
-  return isCairnAttack(attack) || isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
+  return isCantorAttack(attack) || isCairnAttack(attack) || isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
 }

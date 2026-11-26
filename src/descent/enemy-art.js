@@ -366,11 +366,37 @@ function cairnKingFigure(c, intent, swing, flash) {
     [x+1,y+6],[x+4,y+4],[x+2,y+2],[x,y+3],[x,y+6]],bone);
 }
 
+function rimeCantorFigure(c, intent, swing, flash) {
+  const ink = color => flash || color;
+  const dark = ink("#233145"), silk = ink("#66829c"), ice = ink("#acedef");
+  // Tall split mitre, pleated choir robe, and a fork struck with a baton.
+  shape(c,[[7,15],[11,12],[17,12],[21,16],[23,26],[26,29],[19,31],
+    [14,29],[8,31],[3,29],[6,24]],dark);
+  shape(c,[[9,16],[16,14],[20,19],[21,27],[17,28],[14,26],[7,28]],silk);
+  stroke(c,10,18,8,26,ice); stroke(c,17,17,19,26,ice);
+  shape(c,[[8,13],[8,6],[11,0],[14,5],[18,2],[20,8],[18,15]],dark);
+  shape(c,[[9,8],[11,2],[14,7],[18,4],[18,8],[15,10]],ice);
+  box(c,10,10,7,2,ink("#d8eafa")); box(c,12,13,4,1,ink("#92b4ce"));
+  const raised = intent?.attack === "storm-verse";
+  const forkY = raised ? 1 : 5;
+  const tip = raised ? ink("#ffe1a1") : ice;
+  stroke(c,25,26,25,forkY+8,ink("#43394c"),3);
+  stroke(c,26,26,26,forkY+8,ink("#e1bc89"));
+  stroke(c,22,forkY+1,22,forkY+8,tip,2);
+  stroke(c,29,forkY,29,forkY+7,tip,2);
+  stroke(c,22,forkY+7,26,forkY+11,tip,2);
+  stroke(c,26,forkY+11,29,forkY+7,tip,2);
+  const batonY = intent?.attack === "frost-chord" ? 6 : 17-swing;
+  stroke(c,8,18,1,batonY,ink("#4c5262"),3);
+  stroke(c,8,18,1,batonY,ice);
+}
+
 export function drawEnemyFigure(c, enemy, intent, swingPhase, flash) {
   const p = palettes[enemy.theme];
   const wind = Boolean(intent);
   const swing = swingPhase === null ? 0 : Math.round(3*Math.sin(swingPhase*Math.PI));
   const {role,theme} = enemy;
+  if (role === "rime-cantor") return rimeCantorFigure(c,intent,swing,flash);
   if (role === "cairn-king") return cairnKingFigure(c,intent,swing,flash);
   if (role === "sluice-warden") return sluiceWardenFigure(c,intent,swing,flash);
   if (role === "bell-keeper") return bellKeeperFigure(c,intent,swing,flash);

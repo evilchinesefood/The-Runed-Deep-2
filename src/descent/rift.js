@@ -38,6 +38,15 @@ export const RIFTS = {
       {kind:"cairn-king", name:"Cairn King"},
     ],
   },
+  cloister: {
+    title:"Frostbound Cloister Rift", bossName:"Rime Cantor", bossLabel:"Cantor", unlockHint:"Reach Frostbound Cloister",
+    bossHint:"Watch the ice shards and lightning bolts. Step onto unmarked stone before the Cantor finishes singing.",
+    encounters:[
+      {kind:"cloister-slinger", name:"Elite Glass Slinger"},
+      {kind:"cloister-charger", name:"Elite Hoarfrost Ibex"},
+      {kind:"rime-cantor", name:"Rime Cantor"},
+    ],
+  },
 };
 
 export const activeRiftId = state => state.rift?.id ?? "winch";

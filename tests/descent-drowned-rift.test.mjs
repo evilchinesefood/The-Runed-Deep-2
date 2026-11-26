@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { attack, createGame, enterFromTown, enterRift, heal, leaveRift, portal, riftAvailable, useCurrentStairs } from "../src/descent/game.js";
 import { activeRiftId, restoreKeeperBests, riftAccess, RIFT_TIERS } from "../src/descent/rift.js";
-import { GEAR_CATALOG, rollGear } from "../src/descent/gear-catalog.js";
+import { GEAR_CATALOG, rollGear, rollStrongboxGear } from "../src/descent/gear-catalog.js";
 
 import { roll } from "../src/descent/random.js";
 
@@ -40,6 +40,7 @@ function clear(state, id, tier, extraTurns = 0) {
       winch:["kobold-slinger","winch-bombardier","bell-keeper"],
       cut:["cut-lancer","cut-charger","sluice-warden"],
       barrow:["barrow-bombardier","barrow-chanter","cairn-king"],
+      cloister:["cloister-slinger","cloister-charger","rime-cantor"],
     };
     assert.equal(foe.kind,kinds[id][stage]);
     if (stage === 2) {
@@ -131,24 +132,25 @@ test("Cut retreat preserves legacy Cinder records and Cut uses the existing Drow
   assert.deepEqual(riftAccess(state,"cut"),{unlocked:1,selected:1});
 });
 
-test("Barrow has five independent tiers, boss records and a return to the original burial floor", () => {
-  let state = townFromSection("barrow");
+for (const id of ["barrow","cloister"]) test(id + " has five independent tiers, boss records and a return to the original floor", () => {
+  let state = townFromSection(id);
   const home = tile(state.returnTile), originalMine = structuredClone(state.mine);
   state = clear(state,"winch",1,1);
   state = clear(state,"cut",1,2);
-  const cut = structuredClone(state.riftsById.cut);
+  if (id === "cloister") state = clear(state,"barrow",1,1);
+  const otherRifts = structuredClone(state.riftsById);
   for (const {tier} of RIFT_TIERS) {
     entrance(state);
-    assert.equal(enterRift(state,tier+1,"barrow").ok,false);
-    state = clear(state,"barrow",tier);
+    assert.equal(enterRift(state,tier+1,id).ok,false);
+    state = clear(state,id,tier);
     assert.equal(state.lastHaul.previousKeeperTurns,null);
-    assert.deepEqual(riftAccess(state,"barrow"),{selected:tier,unlocked:Math.min(5,tier+1)});
+    assert.deepEqual(riftAccess(state,id),{selected:tier,unlocked:Math.min(5,tier+1)});
   }
-  state = clear(state,"barrow",1,1);
+  state = clear(state,id,1,1);
   assert.equal(state.lastHaul.previousKeeperTurns,1);
   assert.equal(state.lastHaul.bestKeeperTurns,1);
   assert.equal(state.lastHaul.keeperTurns,2);
-  assert.deepEqual(state.riftsById.cut,cut);
+  for (const [other, history] of Object.entries(otherRifts)) assert.deepEqual(state.riftsById[other],history);
   assert.deepEqual(state.keeperBestTurnsByTier,{1:2});
   assert.deepEqual(riftAccess(state,"winch"),{selected:1,unlocked:2});
   assert.deepEqual(state.mine,originalMine);
@@ -170,4 +172,21 @@ test("Barrow rift rewards use the ordinary Barrow families, curses and affixes a
   assert.ok(samples.some(item => item.style === "barrow-cleaver"));
   assert.ok(samples.some(item => item.cursed));
   assert.ok(samples.some(item => item.affixes?.some(affix => affix.id === "sanguine")));
+});
+
+test("Cantor rewards use the same jewelry, rune and unique rolls as Cloister strongboxes", () => {
+  const state = townFromSection("cloister");
+  const home = state.mine;
+  assert.ok(enterRift(state,1,"cloister").ok);
+  const normal = {...state, mine:home, rift:undefined, floor:RIFT_TIERS[0].itemLevel};
+  const inRift = {rng:91}, inMine = {rng:91};
+  const uniques = new Set(), runes = new Set();
+  for (let i = 0; i < 300; i++) {
+    const item = rollStrongboxGear(state,"reward",n => roll(inRift,n));
+    assert.deepEqual(item,rollStrongboxGear(normal,"reward",n => roll(inMine,n)));
+    uniques.add(item.unique);
+    runes.add(item.rune);
+  }
+  for (const id of ["hailstone","stormglass"]) assert.ok(uniques.has(id));
+  for (const id of ["shard","conduit","storm"]) assert.ok(runes.has(id));
 });

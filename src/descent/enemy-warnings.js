@@ -1,4 +1,4 @@
-import {isCairnAttack, isFloodAttack} from "./enemy-attacks.js";
+import {isCantorAttack, isCairnAttack, isFloodAttack} from "./enemy-attacks.js";
 
 // One warning per threatened tile, even when several attacks overlap.
 export function warningTiles(enemies, canSee) {
@@ -7,7 +7,8 @@ export function warningTiles(enemies, canSee) {
     for (const tile of enemy.intent?.tiles ?? []) {
       if (!canSee(tile.x, tile.y)) continue;
       const key = tile.x + "," + tile.y;
-      if (isCairnAttack(enemy.intent.attack)) tiles.set(key, {...tile, rune:enemy.intent.attack});
+      if (isCantorAttack(enemy.intent.attack)) tiles.set(key, {...tile, chant:enemy.intent.attack});
+      else if (isCairnAttack(enemy.intent.attack)) tiles.set(key, {...tile, rune:enemy.intent.attack});
       else if (isFloodAttack(enemy.intent.attack)) tiles.set(key, {...tile, flood:true});
       else if (!tiles.has(key)) tiles.set(key, tile);
     }
@@ -18,6 +19,8 @@ export function warningTiles(enemies, canSee) {
 export function warningText(enemies, hero) {
   const ready = enemies.filter(e => e.intent);
   if (!ready.length) {
+    if (enemies.some(e => e.kind === "rime-cantor" && e.recovering))
+      return {title:"Rime Cantor · Recovering", hint:"Strike between verses"};
     if (enemies.some(e => e.kind === "cairn-king" && e.recovering))
       return {title:"Cairn King · Recovering", hint:"Strike while his crown is dark"};
     if (enemies.some(e => e.kind === "sluice-warden" && e.recovering))
@@ -27,7 +30,7 @@ export function warningText(enemies, hero) {
   }
   const incoming = ready.find(e => e.intent.tiles.some(t => t.x === hero.x && t.y === hero.y));
   const first = incoming ?? ready[0];
-  const cue = {"burial-ring":"Step inside or outside the ring", "grave-cross":"Step diagonally off the cross", "flood-lane":"Step sideways off the arrows", "twin-flood":"Step clear of both flood lanes", "bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
+  const cue = {"frost-chord":"Step up, down, left or right", "storm-verse":"Step diagonally between the bolts", "burial-ring":"Step inside or outside the ring", "grave-cross":"Step diagonally off the cross", "flood-lane":"Step sideways off the arrows", "twin-flood":"Step clear of both flood lanes", "bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
   return {
     title: first.name + " · " + first.intent.label,
     hint: (incoming ? (cue ?? "Move off the marked tiles") : "Keep clear of marked tiles") +
@@ -35,10 +38,38 @@ export function warningText(enemies, hero) {
   };
 }
 
+function drawCantorMark(ctx, x, y, attack, lift = 0) {
+  const ice = attack === "frost-chord";
+  ctx.fillStyle = ice ? "#427ba691" : "#9d713493";
+  ctx.fillRect(x+1,y+1,30,30);
+  ctx.fillStyle = ice ? "#bbf5ff" : "#ffe19c";
+  // Edge marks survive the hero sprite on the aimed square.
+  for (const side of [3,25]) {
+    ctx.fillRect(x+side,y+2,4,3);
+    ctx.fillRect(x+side,y+27,4,3);
+  }
+  const points = ice ? [[17,5],[23,15],[15,26],[10,18]] :
+    [[18,4],[8,17],[15,17],[12,28],[25,12],[18,12],[22,4]];
+  ctx.beginPath();
+  ctx.moveTo(x+points[0][0],y+points[0][1]-lift);
+  for (const [dx,dy] of points.slice(1)) ctx.lineTo(x+dx,y+dy-lift);
+  ctx.closePath();
+  ctx.strokeStyle = "#242b39"; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fill();
+  if (ice) {
+    ctx.beginPath(); ctx.moveTo(x+17,y+8-lift); ctx.lineTo(x+14,y+18-lift);
+    ctx.lineTo(x+15,y+23-lift); ctx.strokeStyle="#5296be"; ctx.lineWidth=2; ctx.stroke();
+  }
+}
+
 export function drawWarningTiles(ctx, tiles) {
   ctx.save();
   for (const tile of tiles) {
     const x = tile.x * 32, y = tile.y * 32;
+    if (tile.chant) {
+      drawCantorMark(ctx,x,y,tile.chant);
+      continue;
+    }
     if (tile.rune) {
       ctx.fillStyle = "#8c63be80";
       ctx.fillRect(x+1,y+1,30,30);
@@ -139,6 +170,10 @@ export function drawEnemyReleases(ctx, frames, time) {
     }
     for (const tile of frame.tiles) {
       const x = tile.x * 32 + 16, y = tile.y * 32 + 16;
+      if (isCantorAttack(frame.attack)) {
+        drawCantorMark(ctx,x-16,y-16,frame.attack,Math.round((frame.attack === "frost-chord" ? 4 : -4) * t));
+        continue;
+      }
       if (isCairnAttack(frame.attack)) {
         ctx.fillStyle = "#b790ed99";
         ctx.fillRect(x-13,y-13,26,26);

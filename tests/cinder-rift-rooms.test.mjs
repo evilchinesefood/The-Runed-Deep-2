@@ -4,7 +4,7 @@ import {createRiftRoom} from "../src/descent/rift-rooms.js";
 
 test("every Rift chamber connects its entry, elite and exit, with escape tiles beside the fight", () => {
   const plans = new Set();
-  for (const id of ["winch","cut","barrow"]) for (let stage = 0; stage < 3; stage++) {
+  for (const id of ["winch","cut","barrow","cloister"]) for (let stage = 0; stage < 3; stage++) {
     const room = createRiftRoom(stage,id);
     assert.equal(room.style,id);
     const {map,entry,spawn,exit} = room;
@@ -34,11 +34,11 @@ test("every Rift chamber connects its entry, elite and exit, with escape tiles b
     assert.ok(room.props.every(p => map[p.y][p.x] === "#"));
     assert.equal(map.flatMap(row => [...row]).filter(t => t === "@" || t === ">").length, 1);
   }
-  assert.equal(plans.size,9);
+  assert.equal(plans.size,12);
 });
 
-test("the Crown Vault leaves dry off-axis refuge beside its entry and around the throne approach", () => {
-  const {map, spawn, entry} = createRiftRoom(2, "barrow");
+for (const id of ["barrow","cloister"]) test(id + " boss chamber leaves off-axis refuge at entry and along the approach", () => {
+  const {map, spawn, entry} = createRiftRoom(2, id);
   for (const p of [entry, spawn]) {
     for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
       assert.equal(map[p.y + dy][p.x + dx], ".");

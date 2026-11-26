@@ -509,6 +509,8 @@ function enemyTurn(state, events) {
       }
       events.push({ ...event, hit });
       if (recoversAfter(intent.attack)) e.recovering = true;
+      if (definition.role === "rime-cantor")
+        e.nextCantorAttack = intent.attack === "frost-chord" ? "storm-verse" : "frost-chord";
       if (definition.role === "cairn-king")
         e.nextCairnAttack = intent.attack === "burial-ring" ? "grave-cross" : "burial-ring";
       if (definition.role === "sluice-warden" && intent.attack !== "valve-bash") e.twinFlood = !e.twinFlood;
@@ -528,7 +530,7 @@ function enemyTurn(state, events) {
       continue;
     }
     if (canStep(e, state.hero)) {
-      if (definition.role === "cairn-king") continue; // A trapped hero gets time to reposition.
+      if (definition.role === "cairn-king" || definition.role === "rime-cantor") continue; // Leave a trapped hero time to reposition.
       const death = enemyHit(state, e, definition.damage, stats, events);
       if (death) return death;
     } else {
