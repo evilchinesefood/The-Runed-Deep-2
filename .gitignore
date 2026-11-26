@@ -1,3 +1,18 @@
 node_modules/
 dist/
 .DS_Store
+
+# Local environment and campaign data
+.env
+.env.*
+!.env.example
+.rd2-campaigns/
+campaign.json
+campaign.json.tmp
+campaign.lock
+pairing-key
+Play my hosted campaign.html
+
+# Local diagnostics
+*.log
+coverage/
