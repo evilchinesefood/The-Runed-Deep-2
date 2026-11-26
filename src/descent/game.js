@@ -23,6 +23,7 @@ import {
   equipPlan,
   equipmentComparison,
   copperKit,
+  cobaltMantleId,
   dropFigure,
   ensureEarlyGear,
   equipmentSlot,
@@ -477,6 +478,21 @@ function moveEnemy(state,e, tile, events) {
   Object.assign(e, point(tile));
 }
 
+function pierceThorns(state, target, amount, events, stats) {
+  if (!amount || !stats.abilities.includes("thorn-pierce")) return;
+  const x = target.x + Math.sign(target.x - state.hero.x);
+  const y = target.y + Math.sign(target.y - state.hero.y);
+  if (!clearStep(state.mine.map, target, x, y)) return;
+  const foe = visibleEnemies(state).find(other => other.x === x && other.y === y);
+  if (foe) strike(state, foe, amount, events, target, "thorn-pierce", stats);
+}
+
+function retaliate(state, attacker, stats, events) {
+  if (stats.thorns <= 0) return;
+  strike(state, attacker, stats.thorns, events, state.hero, "thorns", stats);
+  pierceThorns(state, attacker, stats.thorns, events, stats);
+}
+
 function enemyHit(state, e, base, stats, events) {
   if (stats.block > 0 && roll(state, 100) < stats.block) {
     events.push({ type: "block", target: "hero", ...point(state.hero) });
@@ -484,7 +500,7 @@ function enemyHit(state, e, base, stats, events) {
     if (stats.abilities.includes("thorn-charge")) state.hero.thornCharge = stats.thorns;
     if (stats.thorns > 0 && stats.abilities.includes("barbed-guard")) {
       events.push({type:"barbed-guard",target:e.id,...point(e),fromX:state.hero.x,fromY:state.hero.y});
-      strike(state,e,stats.thorns,events,state.hero,"thorns",stats);
+      retaliate(state, e, stats, events);
     }
     return "";
   }
@@ -498,7 +514,7 @@ function enemyHit(state, e, base, stats, events) {
     fromX: e.x, fromY: e.y, kind: e.kind, name: e.name,
   });
   if (state.hero.hp === 0) return returnAfterDeath(state, events);
-  if (stats.thorns > 0) strike(state, e, stats.thorns, events, state.hero, "thorns", stats);
+  retaliate(state, e, stats, events);
   return "";
 }
 
@@ -1224,11 +1240,7 @@ export function attack(state, id) {
   delete state.hero.thornCharge;
   if (thorn) events.push({type:"thorn-charge",amount:thorn,...point(enemy)});
   strike(state, enemy, amount + riposte + reap + thorn, events, state.hero, critical ? "critical" : "weapon", stats);
-  if (thorn && stats.abilities.includes("thorn-pierce")) {
-    const x=enemy.x+Math.sign(enemy.x-state.hero.x), y=enemy.y+Math.sign(enemy.y-state.hero.y);
-    const pierced=visibleEnemies(state).find(foe=>foe.x===x && foe.y===y);
-    if (pierced && clearStep(state.mine.map,enemy,x,y)) strike(state,pierced,thorn,events,enemy,"thorn-pierce",stats);
-  }
+  pierceThorns(state, enemy, thorn, events, stats);
   if (stats.range>1 && stats.abilities.includes("forked-string") && state.offhand) {
     state.offhand.forkShots=((state.offhand.forkShots ?? 0)+1)%3;
     if (!state.offhand.forkShots) {
@@ -1420,6 +1432,7 @@ function claimDrop(state, id, equip, slot) {
     if (plan.error) return result(false, plan.error);
     syncVitals(state);
   } else state.pack.push(drop.item);
+  if (drop.item.id === cobaltMantleId) state.claimedMantle = true;
   state.mine.drops = state.mine.drops.filter(d => d !== drop);
   outing(state).itemIds.push(drop.item.id);
   return result(true, (equip ? "Equipped " : "Packed ") + drop.item.name + ".");

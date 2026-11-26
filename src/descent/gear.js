@@ -3,7 +3,7 @@ import { addPower, AFFIXES, ATTRIBUTES, SOCKET_RUNES, SETS, STAT_LABELS, UNIQUES
 import { addTalentPowers } from "./talents.js";
 
 const copperKitName = "Copper Pick & Buckler";
-const cobaltMantleId = "cobalt-watch-mantle";
+export const cobaltMantleId = "cobalt-watch-mantle";
 
 export const SLOT_LABELS = {
   weapon: "Weapon", offhand: "Off-hand", torso: "Body", head: "Head", hands: "Hands",
@@ -211,18 +211,26 @@ export function ensureEarlyGear(state, migrating = false) {
       armor: 0,
     };
   }
+  // Pre-claim-flag saves can still identify the original mantle by its stable
+  // ID in the hero's inventory or haul. A transferred mantle has a Stag ID.
+  if (state.torso.id === cobaltMantleId || state.pack.some(item => item.id === cobaltMantleId) ||
+      [state.haul, state.lastHaul].some(haul => haul?.itemIds?.includes(cobaltMantleId))) {
+    state.claimedMantle = true;
+  }
   const spot = state.mine.gearSpot;
-  if (
-    !spot || state.claimedMantle ||
-    (!migrating && state.floor !== state.descent.firstFloor) ||
-    Object.values(state.descent.visited).some((floor) =>
-      floor.drops.some((d) => d.id === cobaltMantleId),
-    ) ||
-    state.torso.id === cobaltMantleId ||
-    state.pack.some((item) => item.id === cobaltMantleId) ||
-    state.mine.drops.some((drop) => drop.id === cobaltMantleId)
-  )
+  if (state.claimedMantle) {
+    // Older builds could already have regenerated this drop. An active side
+    // trip keeps the real mine in its checkpoint.
+    const mineCampaign = state.rift?.checkpoint ?? state.endless?.checkpoint ?? state;
+    for (const floor of [mineCampaign.mine, ...Object.values(mineCampaign.descent.visited)]) {
+      if (floor.drops.some(drop => drop.id === cobaltMantleId))
+        floor.drops = floor.drops.filter(drop => drop.id !== cobaltMantleId);
+    }
     return;
+  }
+  if (!spot || (!migrating && state.floor !== state.descent.firstFloor) ||
+      Object.values(state.descent.visited).some(floor => floor.drops.some(d => d.id === cobaltMantleId)) ||
+      state.mine.drops.some(drop => drop.id === cobaltMantleId)) return;
   const item = {
     id: cobaltMantleId,
     name: "Cobalt Watch Mantle",

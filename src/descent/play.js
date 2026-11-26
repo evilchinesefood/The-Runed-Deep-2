@@ -1,3 +1,4 @@
+import { combatCamera, drawEnemyIndicators } from "./combat-camera.js";
 import { setWorkbench, workbenchItem } from "./workbench.js";
 import { eyeIcon, watchItemControls } from "./gear-watch-ui.js";
 import { watchedEffects, watchLabel } from "./gear-watch.js";
@@ -75,15 +76,26 @@ let walking = 0,
   facing = { x: 1, y: 0 },
   trail = [],
   lastScene = "";
-function tell(message, lock = false) {
+function tell(message, lock = false, retrySave) {
   $("notice").textContent = message;
   if (lock) {
     $("dismiss").hidden = true;
     blocked = true;
     walking++;
-    show("Shared campaign", "Reload your save", () => {
+    show("Shared campaign", retrySave ? "Save paused" : "Reload your save", () => {
       para(message);
-      choice("Reload", () => location.reload(), true);
+      if (retrySave) {
+        const button = choice("Retry save", async () => {
+          button.disabled = true;
+          if (await retrySave()) {
+            blocked = false;
+            $("dismiss").hidden = false;
+            sheet.close();
+            tell("Turn saved.");
+            showStartScreen();
+          }
+        }, true);
+      } else choice("Reload", () => location.reload(), true);
     });
   }
 }
@@ -973,7 +985,7 @@ function act(x, y, tap = true) {
   const terrain = game.mapOf(state)[y]?.[x];
   walk(x, y, { followCorridor: tap && state.area === "mine" && [".", "r", "="].includes(terrain) });
 }
-function geometry() {
+function geometry(foes) {
   const map = game.mapOf(state),
     w = board.clientWidth,
     h = board.clientHeight,
@@ -989,20 +1001,7 @@ function geometry() {
     w < 600
       ? Math.max(44, Math.round(w / 9))
       : clamp(Math.floor(w / 19), 44, 65);
-  function offset(c, n, a) {
-    return n * tile <= a
-      ? Math.round((a - n * tile) / 2)
-      : Math.round(clamp(a / 2 - (c + 0.5) * tile, a - n * tile, 0));
-  }
-  return {
-    map,
-    w,
-    h,
-    tile,
-    dpr,
-    left: offset(state.hero.x, map[0].length, w),
-    top: offset(state.hero.y, map.length, h),
-  };
+  return {map, w, h, dpr, ...combatCamera(state.hero, foes, map[0].length, map.length, w, h, tile)};
 }
 function landmarks(v) {
   const layout = [state.area, v.w, v.h, v.tile, v.top, v.left].join(",");
@@ -1060,7 +1059,8 @@ function draw(time) {
     return;
   }
   lastPaint = time;
-  const v = (view = geometry()),
+  const foes = game.visibleEnemies(state);
+  const v = (view = geometry(foes)),
     mine = state.area === "mine";
   ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
   ctx.fillStyle = mine ? "#11191a" : "#172822";
@@ -1068,7 +1068,7 @@ function draw(time) {
   ctx.translate(v.left, v.top);
   ctx.scale(v.tile / 32, v.tile / 32);
   ctx.imageSmoothingEnabled = false;
-  drawTerrain(ctx, v.map, state.area, time, mine ? state.mine : undefined);
+  drawTerrain(ctx, v.map, state.area, time, mine ? state.mine : undefined, true);
   if (mine) {
     // Use a feathered light mask so pillars cast soft shadows across the pixel floor.
     if (
@@ -1125,10 +1125,10 @@ function draw(time) {
       if (!floorMarkers.has(d.id)) floorMarkers.set(d.id, game.markers(state, d.item));
       drawMarker(ctx, d.x * 32, d.y * 32, floorMarkers.get(d.id), time);
     }
-    for (const e of game.visibleEnemies(state)) {
+    for (const e of foes) {
       const hit = frames.findLast(
         (f) =>
-          f.type === "hit" && f.target !== "hero" && f.x === e.x && f.y === e.y,
+          f.type === "hit" && f.target === e.id,
       );
       const blow = frames.findLast(
         (f) =>
@@ -1250,6 +1250,7 @@ function draw(time) {
     ctx.fillText(label, x, y);
     ctx.restore();
   }
+  if (v.indicators.length) drawEnemyIndicators(ctx, v);
   landmarks(v);
   requestAnimationFrame(draw);
 }
@@ -1296,7 +1297,10 @@ function setup() {
       }
     };
   board.addEventListener("click", (e) => {
+    if (!view) return;
     const r = board.getBoundingClientRect();
+    const mark = view.indicators.find(m => Math.hypot(e.clientX - r.left - m.x, e.clientY - r.top - m.y) <= 18);
+    if (mark) { act(mark.foe.x, mark.foe.y); return; }
     act(
       Math.floor((e.clientX - r.left - view.left) / view.tile),
       Math.floor((e.clientY - r.top - view.top) / view.tile),

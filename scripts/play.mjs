@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -22,6 +23,10 @@ const session = paired
         ),
     )
   : null;
+// A second launch may reuse only the same game and campaign on this port.
+const instance = session
+  ? "rd2-" + createHash("sha256").update(session.token).digest("hex")
+  : "rd2-local";
 const privateAddress = Object.values(networkInterfaces())
   .flat()
   .find(
@@ -98,6 +103,7 @@ const server = createServer(async (req, res) => {
     }
     const data = await readFile(file);
     res.writeHead(200, {
+      ...(file === index ? { "X-Runed-Deep-Instance": instance } : {}),
       "Content-Type": mime[path.extname(file)] || "application/octet-stream",
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-cache",
@@ -111,13 +117,12 @@ const server = createServer(async (req, res) => {
 server.on("error", async (e) => {
   if (e.code === "EADDRINUSE") {
     try {
-      const page = await fetch(origin, { signal: AbortSignal.timeout(1500) });
-      if (
-        page.ok &&
-        (await page.text()).includes(
-          "<title>The Runed Deep 2 · First Descent</title>",
-        )
-      ) {
+      const page = await fetch(origin, {
+        method: "HEAD",
+        redirect: "error",
+        signal: AbortSignal.timeout(1500),
+      });
+      if (page.ok && page.headers.get("X-Runed-Deep-Instance") === instance) {
         console.log("The Runed Deep 2 is running at " + origin);
         openGame();
         return;

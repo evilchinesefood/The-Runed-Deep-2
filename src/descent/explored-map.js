@@ -8,6 +8,9 @@ export function surveyFloor(state) {
   if (state.area !== "mine") return;
   const { hero, mine } = state;
   revealTerrain(mine, hero, sightRadius(state), (x, y) => visibleAt(state, x, y));
+  for (const feature of [...(mine.traps ?? []), ...(mine.caches ?? [])]) {
+    if (!feature.seen && visibleAt(state, feature.x, feature.y)) feature.seen = true;
+  }
   if (mine.sensedFoes) {
     // Keep the original signal in darkness. Clear it when the hero can see
     // the marked tile is empty, or update it when the foe is visible again.

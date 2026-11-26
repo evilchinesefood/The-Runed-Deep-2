@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attack, createGame, markers, step } from "../src/descent/game.js";
-import { dropFigure, heroAppearance, protection } from "../src/descent/gear.js";
+import { attack, createGame, equipDrop, markers, portal, salvageStored, step, takeDrop } from "../src/descent/game.js";
+import { dropFigure, ensureEarlyGear, heroAppearance, protection } from "../src/descent/gear.js";
 import { GEAR_CATALOG, rollGear } from "../src/descent/gear-catalog.js";
 
 function fight(state) {
@@ -73,4 +73,31 @@ test("Floor 1 rolls the maul, three mine weapons and bow with distinct worn and 
     assert.equal(heroAppearance({weapon: item}).weaponStyle, GEAR_CATALOG[item.style].visual);
   }
   assert.deepEqual(rolled, new Set(["ember-maul", "watch-sword", "verdigris-axe", "cinder-flail", "shaft-bow"]));
+});
+
+test("the original mantle stays claimed after packing, equipping, or salvaging it and reloading", () => {
+  for (const claim of [takeDrop, equipDrop]) {
+    const state = createGame(3);
+    const mantle = state.mine.drops.find(d => d.id === "cobalt-watch-mantle");
+    state.area = "mine";
+    state.mine.enemies = [];
+    Object.assign(state.hero, {x:mantle.x, y:mantle.y});
+    assert.ok(claim(state,mantle.id).ok);
+    assert.equal(state.claimedMantle,true);
+    assert.ok(portal(state).ok);
+    if (claim === takeDrop) assert.ok(salvageStored(state,mantle.id).ok);
+    const loaded = JSON.parse(JSON.stringify(state));
+    ensureEarlyGear(loaded);
+    assert.ok(!loaded.mine.drops.some(d => d.id === mantle.id));
+  }
+});
+
+test("a legacy haul proves the starter mantle was claimed, even after it left inventory", () => {
+  const state = createGame(3);
+  const id = "cobalt-watch-mantle";
+  assert.ok(state.mine.drops.some(d => d.id === id));
+  state.lastHaul = {itemIds:[id]};
+  ensureEarlyGear(state);
+  assert.equal(state.claimedMantle,true);
+  assert.ok(!state.mine.drops.some(d => d.id === id));
 });

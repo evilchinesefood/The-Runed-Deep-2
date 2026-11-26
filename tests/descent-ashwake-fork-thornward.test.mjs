@@ -68,21 +68,30 @@ test("the third arrow forks forward to two visible foes, survives reload and nev
   assert.ok(arrows.every(e=>e.amount===4));assert.equal(loaded.offhand.forkShots,0);
 });
 
-test("two Thornward pieces prime one strike; only spending a three-piece charge pierces",()=>{
+test("two Thornward pieces prime one strike; three pierce on retaliation and on spending the charge",()=>{
   for(const pieces of [2,3]){
     const s=mine();s.rng=2000;s.offhand=item("briar-buckler",{set:"thornward"});s.hands=item("grip-gloves",{set:"thornward"});
     if(pieces===3)s.cloak=item("shaft-cloak",{set:"thornward"});
     const lead=foe(s,"source",4,4,100,false),back=foe(s,"behind",5,4);
+    back.staggered = true;
     const blocked=heal(s);const thorns=buildStats(s).thorns;
     assert.ok(blocked.events.some(e=>e.type==="block"));assert.equal(s.hero.thornCharge,thorns);
-    assert.equal(back.hp,60);
+    const pierce = pieces === 3 ? thorns : 0;
+    assert.equal(back.hp,60-pierce);
+    lead.recovering = back.recovering = true;
     s.rng=0;
     const strike=attack(s,lead.id);
     assert.equal(strike.events.find(e=>e.kind==="weapon").amount,8+thorns);
     assert.equal(strike.events.filter(e=>e.kind==="thorn-pierce").length,pieces===3?1:0);
-    assert.equal(back.hp,pieces===3?60-thorns:60);
+    assert.equal(back.hp,60-2*pierce);
     assert.equal(s.hero.thornCharge,undefined);
-    assert.ok(!attack(s,lead.id).events.some(e=>e.kind==="thorn-pierce"));
+    // An uncharged hit alone never pierces; the ensuing enemy retaliation does.
+    const next = attack(s,lead.id);
+    assert(!next.events.some(e => e.type === "thorn-charge"));
+    const incoming = next.events.findIndex(e => e.type === "hit" && e.target === "hero");
+    assert(incoming >= 0);
+    assert(!next.events.slice(0,incoming).some(e => e.kind === "thorn-pierce"));
+    assert.equal(next.events.slice(incoming).filter(e => e.kind === "thorn-pierce").length,pieces === 3 ? 1 : 0);
     assert.equal(dropFigure(s.hands),"thornward-gauntlets");
   }
 });

@@ -345,7 +345,7 @@ function terrainCanvas(map) {
   return canvas;
 }
 
-export function drawTerrain(ctx, map, area, time = 0, mine) {
+export function drawTerrain(ctx, map, area, time = 0, mine, surveyedOnly = false) {
   ctx.imageSmoothingEnabled = false;
   const revision = roomArtRevision(area === "mine" ? mine.style : undefined);
   let art;
@@ -381,7 +381,7 @@ export function drawTerrain(ctx, map, area, time = 0, mine) {
     art = mineScenery;
   }
   ctx.drawImage(art.canvas, 0, 0);
-  if (area === "mine") drawMineDetails(ctx, map, art, time, mine);
+  if (area === "mine") drawMineDetails(ctx, map, art, time, mine, surveyedOnly);
   for (const [x, y, r] of art.lights) {
     const cycle =
       Math.sin(time * 0.004 + x * 0.37) + Math.sin(time * 0.007 + y);

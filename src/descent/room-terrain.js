@@ -559,7 +559,7 @@ export function paintMine(c, map, mine, lights, tracks) {
   return { pools, doors, skin };
 }
 
-export function drawMineDetails(c, map, scenery, time, mine) {
+export function drawMineDetails(c, map, scenery, time, mine, surveyedOnly = false) {
   const skin = scenery.skin;
   for (const [x, y] of scenery.pools) {
     const phase = (time * 0.00045 + noise(x, y, 0)) % 1;
@@ -581,7 +581,8 @@ export function drawMineDetails(c, map, scenery, time, mine) {
       map[d.y][d.x] === "/",
       skin.door,
     );
-  for (const trap of mine.traps ?? [])
+  for (const trap of mine.traps ?? []) {
+    if (surveyedOnly && !trap.seen && !trap.spent) continue;
     drawSprite(
       c,
       skin,
@@ -589,7 +590,9 @@ export function drawMineDetails(c, map, scenery, time, mine) {
       trap.x * TILE,
       trap.y * TILE,
     );
+  }
   for (const cache of mine.caches ?? []) {
+    if (surveyedOnly && !cache.seen && !cache.detected && !cache.claimed) continue;
     const kind = cache.claimed ? cache.kind + ":open" : cache.kind;
     if (kind && skin.sprites[kind]) {
       drawSprite(c, skin, kind, cache.x * TILE, cache.y * TILE);

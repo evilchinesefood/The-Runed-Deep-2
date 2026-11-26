@@ -67,3 +67,13 @@ test("a scrolled phone chart maps touches to the same explored tiles as a fresh 
   left -= 300;
   assert.deepEqual(chart.tileAt(left + chart.heroX + 24 * 16, 50 + chart.heroY), {x: 37, y: 3});
 });
+
+test("a wall hides untouched traps and caches until they enter line of sight", () => {
+  const mine = {map:["#######","#..+..#","#######"],enemies:[],traps:[{x:4,y:1}],caches:[{x:5,y:1}]};
+  const state = {area:"mine",hero:{x:2,y:1},mine};
+  surveyFloor(state);
+  assert.ok(!mine.traps[0].seen && !mine.caches[0].seen);
+  mine.map[1] = "#../..#";
+  surveyFloor(state);
+  assert.ok(mine.traps[0].seen && mine.caches[0].seen);
+});

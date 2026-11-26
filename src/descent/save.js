@@ -20,9 +20,10 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
   const cookieToken = webPairing && document.cookie.match(/(?:^|; *)rd2_pair=([a-f0-9]{64})(?:;|$)/)?.[1];
   const token = incoming || read(pairingKey) || cookieToken;
   const localKey = token ? SLOT + ":paired:" + token.slice(0, 10) : SLOT;
-  let state = read(localKey),
+  const cached = read(localKey);
+  let pending = token && cached?.queuedWrite ? cached : null;
+  let state = pending ? pending.state : cached,
     rev = 0,
-    pending = null,
     saving = false,
     stopped = false;
   async function remote(method, data) {
@@ -36,6 +37,57 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
       body: data && JSON.stringify(data),
     });
   }
+  function saveQueue() {
+    try {
+      write(localKey, pending);
+    } catch {
+      // Keep sending to the paired host even if this browser's cache is full.
+      notify("This browser could not cache your turn. Keep this tab open until it saves.");
+    }
+  }
+  function clearQueue() {
+    // A second tab may have saved to this browser key while the PUT ran.
+    if (read(localKey)?.queuedWrite === pending.queuedWrite) localStorage.removeItem(localKey);
+    pending = null;
+  }
+  function reconcile(latest) {
+    if (!pending || latest.revision === pending.revision) return;
+    const accepted = latest.state?._pairedWrite;
+    if (latest.revision === pending.revision + 1 && pending.attempts.includes(accepted)
+        && accepted !== pending.queuedWrite) {
+      // The previous PUT succeeded before its reply was lost. The queued
+      // snapshot also includes newer turns, so replay it against that revision.
+      pending.revision = latest.revision;
+      pending.attempts = [];
+      saveQueue();
+    } else {
+      // The latest turn is already on the host, or another device advanced it.
+      const conflict = latest.revision !== pending.revision + 1 || accepted !== pending.queuedWrite;
+      clearQueue();
+      return conflict;
+    }
+    return false;
+  }
+  const retryMessage = "Your turn has not been confirmed. Keep this tab open and retry when connected.";
+  async function retrySave() {
+    try {
+      const response = await remote("GET");
+      if (!response.ok) throw Error();
+      const latest = await response.json();
+      if (reconcile(latest)) {
+        notify("Another device advanced this save. Reload to resume there.", true);
+        return false;
+      }
+      rev = latest.revision;
+      stopped = false;
+      if (pending) await flush();
+      else status("Saved to host");
+      return !stopped;
+    } catch {
+      notify(retryMessage, true, retrySave);
+      return false;
+    }
+  }
   let resumed = false;
   if (token) {
     try {
@@ -47,11 +99,26 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
         const path = new URL(".", location.href).pathname;
         document.cookie = `rd2_pair=${token}; Path=${path}; Max-Age=31536000; Secure; SameSite=Strict`;
       }
-      if (incoming || cookieToken) write(pairingKey, token);
-      if (incoming) {
-        history.replaceState(null, "", location.pathname + location.search);
+      if (incoming || cookieToken) {
+        try {
+          write(pairingKey, token);
+          if (incoming) history.replaceState(null, "", location.pathname + location.search);
+        } catch {
+          // Keep the private fragment available for reload if storage is disabled.
+        }
       }
-      if (latest.state) { state = latest.state; resumed = true; }
+      const hadPending = !!pending;
+      reconcile(latest);
+      if (pending) {
+        state = structuredClone(pending.state);
+        resumed = true;
+        await flush();
+        if (stopped) throw Error();
+      } else if (latest.state || hadPending) {
+        state = latest.state;
+        resumed = !!state;
+      }
+      if (state) delete state._pairedWrite;
     } catch {
       throw Error(
         "Your paired save is unavailable. Reconnect to the host and reload to resume.",
@@ -67,28 +134,33 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
     try {
       while (pending) {
         const snapshot = pending;
-        pending = null;
+        if (!snapshot.attempts.includes(snapshot.queuedWrite)) {
+          snapshot.attempts.push(snapshot.queuedWrite);
+          saveQueue();
+        }
         const response = await remote("PUT", {
-          revision: rev,
-          state: snapshot,
+          revision: snapshot.revision,
+          state: { ...snapshot.state, _pairedWrite: snapshot.queuedWrite },
         });
         if (response.status === 409) {
+          // Keep the journal until reload can tell an accepted PUT with a lost
+          // reply from an actual competing device.
           stopped = true;
-          notify(
-            "Another device advanced this save. Reload to resume there.",
-            true,
-          );
+          notify("Check the newer host save before continuing.", true, retrySave);
           break;
         }
         if (!response.ok) throw Error();
         rev = (await response.json()).revision;
+        if (pending === snapshot) clearQueue();
+        else {
+          pending.revision = rev;
+          pending.attempts = [];
+          saveQueue();
+        }
       }
     } catch {
       stopped = true;
-      notify(
-        "Save connection lost. Reconnect and reload before continuing.",
-        true,
-      );
+      notify(retryMessage, true, retrySave);
     } finally {
       saving = false;
       status(stopped ? "Sync paused" : "Saved to host");
@@ -114,11 +186,11 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
         !latest.state
       )
         return false;
+      delete latest.state._pairedWrite;
       prepareCampaign(latest.state);
       for (const key of Object.keys(state)) if (!(key in latest.state)) delete state[key];
       Object.assign(state, latest.state);
       rev = latest.revision;
-      write(localKey, state);
       status("Saved to host");
       return true;
     },
@@ -140,15 +212,24 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
     },
     store() {
       try {
-        write(localKey, state);
-        if (!token) status("Saved here");
+        if (token) {
+          if (stopped) return;
+          const bytes = crypto.getRandomValues(new Uint32Array(4));
+          pending = {
+            queuedWrite: Array.from(bytes, n => n.toString(16).padStart(8, "0")).join(""),
+            revision: rev,
+            attempts: pending?.attempts.slice() ?? [],
+            state: structuredClone(state),
+          };
+          if (saving) saveQueue();
+          else void flush();
+        } else {
+          write(localKey, state);
+          status("Saved here");
+        }
       } catch {
         status("Save failed");
         notify("This browser could not write its save. Keep this tab open.");
-      }
-      if (token) {
-        pending = structuredClone(state);
-        void flush();
       }
     },
   };
