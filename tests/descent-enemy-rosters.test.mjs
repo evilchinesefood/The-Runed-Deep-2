@@ -38,7 +38,7 @@ test("generated descents introduce all ordinary roles in three floors and match 
       }
     }
   }
-  assert.equal(seen.size, 40);
+  assert.equal(seen.size, 50);
   assert.equal(enemyDefinition({kind:"kobold", name:"Strongbox Keeper"}).role, "keeper");
   assert.equal(enemyDefinition({kind:"kobold", name:"Kobold"}).role, "raider");
 });
@@ -65,5 +65,5 @@ test("the ten silhouettes per theme are distinct and windups visibly change each
     }
     assert.equal(contours.size, 10);
   }
-  assert.equal(Object.keys(ENEMIES).length, 40);
+  assert.equal(Object.keys(ENEMIES).length, 50);
 });

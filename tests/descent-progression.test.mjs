@@ -28,7 +28,7 @@ function takeStairs(state, down) {
   return step(state, target.x, target.y);
 }
 
-test("each saved expedition plays all four consecutive 3–5-floor styles and comes home with its gear", () => {
+test("each saved expedition plays all five consecutive 3–5-floor styles and comes home with its gear", () => {
   const configurations = new Set();
   for (const seed of [33, 525, 9342, 3498, 9942, 99991]) {
     const state = createGame(seed);
@@ -38,7 +38,7 @@ test("each saved expedition plays all four consecutive 3–5-floor styles and co
       pack = state.pack;
     configurations.add(lengths.join());
     state.gold = 56;
-    for (const [i, style] of ["winch", "cut", "barrow", "cloister"].entries()) {
+    for (const [i, style] of ["winch", "cut", "barrow", "cloister", "glassworks"].entries()) {
       assert.ok(lengths[i] >= 3 && lengths[i] <= 5);
       const plans = new Set();
       for (let n = 1; n <= lengths[i]; n++) {

@@ -1,0 +1,26 @@
+#sheet-body .build-intro { margin: 6px 0; }
+#sheet-body .creation-loadout {
+  display:grid; grid-template-columns:48px minmax(0,1fr) minmax(0,1fr);
+  gap:5px 8px; align-items:start; margin:10px 0; padding-top:8px;
+  border-top:1px solid var(--edge);
+}
+.creation-loadout canvas { width:48px;height:48px;align-self:end;image-rendering:pixelated;background:var(--panel);border-radius:4px; }
+.creation-loadout .creation-picker { display:grid;gap:3px;margin:0;color:var(--muted);font-size:.85rem; }
+.creation-loadout .creation-picker select { min-width:0;max-width:100%;width:100%;font-size:.95rem; }
+.creation-loadout .creation-preview { grid-column:1/-1;margin:0;line-height:1.25; }
+#sheet-body .attribute-pick, #sheet-body .talent-pick { text-align:left; }
+.attribute-pick small, .talent-pick small { display:block;margin-top:3px;color:var(--muted);font-weight:400; }
+.talent-locked { margin:10px 0; border-block:1px solid var(--edge); }
+.talent-locked summary { min-height:44px;align-content:center;cursor:pointer;color:var(--amber); }
+.talent-locked div { padding:5px 8px;color:var(--muted); }
+.talent-index { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px; }
+.talent-index .choice { margin:0;text-align:left; }
+#sheet-body .spell-card { display:grid;grid-template-columns:1fr auto;gap:4px 8px;text-align:left;padding:10px 12px; }
+.spell-card span { color:var(--ice);font-variant-numeric:tabular-nums;font-size:.88em; }
+#sheet-body .spell-card small { grid-column:1/-1;margin:0;font-weight:400; }
+#sheet-body .spell-card:disabled { opacity:.8; }
+#sheet-body .spell-card .spell-status { color:var(--amber); }
+
+#sheet-body .spell-card { border-left: 3px solid var(--amethyst-edge); }
+#sheet-body .attribute-pick { border-left: 3px solid var(--sapphire-edge); }
+#sheet-body .talent-pick { border-left: 3px solid var(--amber); }

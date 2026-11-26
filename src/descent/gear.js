@@ -164,7 +164,7 @@ export function copperKit(id) {
 }
 
 export function dropFigure(item) {
-  const visual = GEAR_CATALOG[item.style]?.visual;
+  const visual = UNIQUES[item.unique]?.visual ?? GEAR_CATALOG[item.style]?.visual;
   if (visual) return visual;
   if (equipmentSlot(item) === "torso") return "mantle";
   return isCopperKit(item) ? "copper-kit" : "axe";
@@ -177,14 +177,14 @@ export function heroAppearance(state) {
       .map(slot => dropFigure(state[slot])),
     weaponStyle: GEAR_CATALOG[state.weapon.style]?.visual,
     torsoStyle: GEAR_CATALOG[state.torso?.style]?.visual,
-    knife: state.weapon.id === "starting-knife",
+    knife: (state.weapon.originalLook ?? state.weapon.id) === "starting-knife",
     copperKit: isCopperKit(state.weapon),
     storm: buildStats(state).abilities.includes("chain"),
     forged: state.weapon.bonus > 0 || state.weapon.enchantment > 0,
     armorEtched: Boolean(state.torso?.enchantment || state.torso?.armorBonus),
     armorSealed: Boolean(state.torso?.locked),
     weaponSealed: Boolean(state.weapon.locked),
-    mantle: state.torso?.id === cobaltMantleId,
+    mantle: (state.torso?.originalLook ?? state.torso?.id) === cobaltMantleId,
   };
 }
 
@@ -199,7 +199,7 @@ export function ensureEarlyGear(state, migrating = false) {
   }
   const spot = state.mine.gearSpot;
   if (
-    !spot ||
+    !spot || state.claimedMantle ||
     (!migrating && state.floor !== state.descent.firstFloor) ||
     Object.values(state.descent.visited).some((floor) =>
       floor.drops.some((d) => d.id === cobaltMantleId),

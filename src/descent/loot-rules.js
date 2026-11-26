@@ -17,6 +17,8 @@ export const STAT_LABELS = {
 };
 
 export const ABILITIES = {
+  ignite: {name:"Ignite", description:"Weapon and Cleave hits light a foe for 2 turns. Each tick deals one quarter of weapon damage."},
+  detonate: {name:"Detonate", description:"A melee strike against a burning foe deals an extra weapon hit in a 2-tile blast. Other burning foes caught in it explode too."},
   chain: {name: "Chain Lightning", description: "Arc to a second visible foe within 3 tiles for half damage."},
   cleave: {name: "Cleave", description: "Hit every other adjacent foe for half damage."},
   frost: {name: "Frostbind", description: "Freeze your primary target on hit. Survivors skip their next action and stay icy through your next turn."},
@@ -44,6 +46,8 @@ export const AFFIXES = {
 };
 
 export const RUNES = {
+  tinder: {name:"Tinder Rune", ability:"ignite", description:ABILITIES.ignite.description},
+  blast: {name:"Blast Rune", ability:"detonate", description:ABILITIES.detonate.description},
   shard: {name:"Shard Rune", ability:"shatter", description: ABILITIES.shatter.description},
   conduit: {name:"Conduit Rune", ability:"conduit", description: ABILITIES.conduit.description},
   storm: {name:"Storm Rune", ability:"chain", description: ABILITIES.chain.description},
@@ -54,8 +58,10 @@ export const RUNES = {
 };
 
 // Existing socket and pouch saves store a rune ID. A fused rune is another
-// ID in those same fields. Only the seven base recipes are rolled or crafted.
+// ID in those same fields. Only the base recipes are rolled or crafted.
 const secondRanks = {
+  tinder: {stats:{might:3}, description:"Weapon and Cleave hits ignite foes for 2 turns. Gain +3 Might."},
+  blast: {stats:{might:4}, description:"Melee hits detonate burning foes. Gain +4 Might."},
   shard: {bonusAbility:"paired-shards", description:"Frozen kills release two shards per nearby foe. Each shard can arc."},
   conduit: {bonusAbility:"mana-current", description:"Lightning freezes its targets and restores 1 Mana per lightning hit."},
   storm: {bonusAbility:"storm-surge", description:"Weapon and shard lightning arcs deal 75% of the triggering hit."},
@@ -72,6 +78,8 @@ for (const [id, upgrade] of Object.entries(secondRanks)) {
 }
 
 export const UNIQUES = {
+  glassblower: {name:"Glassblower’s Grips", family:"grip-gloves", visual:"kiln-mitts", ability:"ignite"},
+  "furnace-heart": {name:"Furnace Heart", family:"kiln-breaker", ability:"ignite"},
   hailstone: {name:"Hailstone Band", family:"iron-band", ability:"shatter"},
   stormglass: {name:"Stormglass Torc", family:"amber-torque", ability:"conduit"},
   breaker: {name:"Jötunn’s Wedge", family:"ember-maul", ability:"cleave", stats:{might:2}},
@@ -131,7 +139,7 @@ export function itemDetails(item) {
   const family = GEAR_CATALOG[item.style];
   if (family?.range || family?.hands === 2)
     rows.push(["Reach", (family.range ?? 1) + " tiles" + (family.hands === 2 ? " · two-handed" : "")]);
-  if (family?.stats) rows.push(["Innate", powerText(family)]);
+  if (family?.stats || family?.ability) rows.push(["Innate", powerText(family)]);
   if (item.effect) {
     const effect = Object.values(ABILITIES).find(ability => ability.name === item.effect);
     rows.push(["On hit", item.effect + (effect ? " · " + effect.description : "")]);

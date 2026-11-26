@@ -30,7 +30,7 @@ Open the [local game](http://127.0.0.1:4319/) or the [seeded floor preview](http
 | Phone controls and canvas rendering | [Game entry point](src/descent/play.js) · [Terrain](src/descent/terrain.js) · [Figures](src/descent/figures.js) |
 | Save compatibility and device pairing | [Browser save](src/descent/save.js) · [Host save](scripts/shared-campaign.mjs) · [Tests](tests/) |
 
-The baseline includes Cinder Winch, Drowned Cut, Barrow Breach and Frostbound Cloister, each lasting three to five seeded floors. The explored map remembers your route. Gear changes the hero’s silhouette, and earned loot survives an early death. See the [map studies](public/mine-maps/index.html) and [equipment screenshots](public/gear-studies/index.html).
+The mine includes Cinder Winch, Drowned Cut, Barrow Breach, Frostbound Cloister and the Glassworks, each lasting three to five seeded floors. The explored map remembers your route. Gear changes the hero’s silhouette, and earned loot survives an early death. See the [map studies](public/mine-maps/index.html) and [equipment screenshots](public/gear-studies/index.html).
 
 Continue development on `main`. The tag `baseline/phone-first-v1` marks this starting point. The tag `archive/3d-prototype` preserves the previous splat-based expedition game, including its artwork and tests.
 
@@ -42,11 +42,13 @@ Kills grant XP, including kills from secondary gear effects. The first level tak
 
 Brute, Deadeye and Mystic each suggest stats, gear and a starting spell in one tap. Every third level earns a permanent talent pick. Choose from nine five-rank trees in the pack. Four spell paths teach attack, protection, exploration and control magic. [See all ranks and Spirit requirements](docs/hero-progression.md).
 
-Existing heroes keep their stats and start earning XP. To create a replacement, choose **New hero** in the field guide and confirm. In a paired campaign this replaces the shared hero for both devices.
+Open **Your heroes** at the Resting Stag or in **Menu** to start or resume a second build. Existing campaigns occupy Hero 1. Each slot keeps its own exact position, gear, gold, talents, boss records and Endless Depths. You resume the last active hero when you reopen the game. Starting one slot over requires confirmation and preserves the other hero and the chest.
+
+At the Resting Stag, open **Shared chest**. Deposit an item from your pack, switch heroes, then take it into the other hero’s pack. The chest holds 12 pieces of gear. Its contents and both slots travel together in a paired save.
 
 ## Fighting in the mines
 
-Each of the four sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
+Each of the five sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
 
 | Incoming attack | How to read it |
 | --- | --- |
@@ -56,6 +58,8 @@ Each of the four sections has ten non-boss inhabitants. The first floor introduc
 | Fuse Bomb | The bomb threatens the target and its four cardinal neighbors. A clear diagonal step can escape it. |
 | Bull Rush | The beast marks a lane, then charges along it and takes a turn to recover. |
 | Rune Cross | The caster marks four lines extending from itself. Step into a gap between the arms of the cross. |
+
+After the Cloister, the Glassworks adds three to five floors of volcanic glass, furnaces and cooling channels. A Tinder Rune or Glassblower’s Grips can ignite foes. Strike a burning enemy in melee with a Kiln Breaker to detonate it. Other burning foes caught within two tiles explode in turn. Eligible loot can roll throughout the mine, and the Glassworks favors the combination.
 
 A guard's chest contains double cache gold and a top-base item with at least two affixes, always rare or better. See the [strongbox reward rules](docs/loot-progression.md). Visit the Resting Stag to preview and retrain your attributes. The first change is free, then each visit costs four gold per hero level when you confirm a change.
 
@@ -88,6 +92,10 @@ After victory, tap **Claim**. The haul recap shows turns spent in the boss chamb
 
 Clear Tier 1 in Cinder Winch, Drowned Cut, Barrow Breach, and Frostbound Cloister to earn the four seals. The mine entrance shows which guardians still hold one. Existing tier unlocks count automatically. With all four seals, open **The Last Binding** to face Sigrun Chaincutter in a single chamber. Her first defeat ends the campaign and earns a level-16 rare-or-better reward. Claim it in town, return to your exact mine tile, or challenge her again for a faster clear.
 
+## Endless Descent
+
+After defeating Sigrun, visit the mine entrance and choose **Endless Descent**. Each depth has three short generated floors. Defeat the Depth Warden on the last floor and take the stairs to unlock one higher depth. Choose when to enter it or replay an unlocked depth. The mine portal holds your place while you hunt. Depth 1 awards level 18–20 gear. Each depth above it adds four item levels and increases enemy Life and damage.
+
 ## Between runs
 
 The mine entrance offers **Continue** or a fresh hunt on Normal or Hard. Pick any section you have reached to begin at its first floor and hunt its favored gear. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.
@@ -96,4 +104,4 @@ For a fresh descent, choose one optional modifier before selecting Normal or Har
 
 At the blacksmith, open **Rune pouch** to fuse two matching loose runes into one Rank II rune. See the [rune effects and fusion rules](docs/loot-progression.md).
 
-Review the latest haul from the pack. The pack groups finds by equipment type. Open **Equipped gear** for all 11 slots or **Character stats** to see how attributes, powers and sets combine. Tap a quiet corridor to follow its bends to the next junction or obstacle. On the explored map, drag to pan and tap explored ground to walk there. Once you discover the downstairs, **↓ Stairs** retraces an explored route to the landing. Travel pauses for enemies and newly visible doors, stairs, loot, traps, or caches. Tap the stairs themselves when you want to change floors. Tap the latest message for recent turns. When using a paired campaign, wait for **Saved to host** before switching devices.
+Review the latest haul from the pack. The pack groups finds by equipment type. Open **Equipped gear** for all 11 slots or **Character stats** to see how attributes, powers and sets combine. Tap a quiet corridor to follow its bends to the next junction or obstacle. On the explored map, drag to pan and tap explored ground to walk there. Once you discover the downstairs, **↓ Stairs** retraces an explored route to the landing. Travel pauses for enemies and newly visible doors, stairs, loot, traps, or caches. Tap the stairs themselves when you want to change floors. Tap the latest message for recent turns. On a paired campaign, let **Saving…** finish before switching devices. **Menu** shows the campaign save location and pairing options.

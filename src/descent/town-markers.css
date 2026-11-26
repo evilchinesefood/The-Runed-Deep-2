@@ -1,0 +1,27 @@
+.town-pin { position: absolute; display: flex; align-items: center; height: 44px; }
+.town-pin[hidden], #service-help[hidden] { display: none; }
+.town-pin .landmark {
+  position: static;
+  transform: none;
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+.town-pin .landmark span {
+  padding: 4px 7px;
+  background: #1b1d28f5;
+  border: 1px solid #ae9877;
+}
+.landmark-help {
+  display: grid; place-content: center; position: relative;
+  width: 44px; height: 44px; border: 0; background: transparent;
+  color: #ffdf91; font: 700 16px Georgia, serif; isolation: isolate;
+}
+.landmark-help::before {
+  content: ""; position: absolute; z-index: -1; inset: 9px;
+  background: #262236; border: 1px solid #deb66f; border-radius: 50%; box-shadow: 0 2px 4px #0009;
+}
+#service-help { margin-left: auto; color: #ffdc92; }
+#service-help:not([hidden]) + #dismiss { margin-left: 0; }
+.service-name { font-size: 17px; color: #f2c892; margin: 0 0 4px; }
+.service-description { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid #444353; }

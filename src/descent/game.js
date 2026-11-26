@@ -1,7 +1,8 @@
+import { effectiveMineFloor, endlessDescent, endlessProgress, ENDLESS_FLOORS } from "./endless.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import { activeRiftId, activeRiftTier, campaignComplete, campaignSeals, makeRiftMine, riftAccess, riftCampaign, riftDefinition, RIFTS, SEAL_RIFTS, RIFT_DEPTH, RIFT_TIERS, unlockNextRiftTier } from "./rift.js";
 import { planEnemyAttack, recoversAfter } from "./enemy-attacks.js";
-import { enemyDefinition, floorEnemies } from "./enemy-catalog.js";
+import { ENEMY_ROSTERS, enemyDefinition, floorEnemies } from "./enemy-catalog.js";
 import { SPELLS, spellDamage } from "./spells.js";
 import { scryFloor } from "./mine-survey.js";
 import { FORGE_TILE, smithPreview, weaponDamage, workGear } from "./blacksmith.js";
@@ -132,13 +133,14 @@ function makeMine(state, rng = state) {
     (count) => roll(rng, count),
     progress.style,
     (offset + progress.sectionFloor - 1) % 3,
+    Boolean(state.endless),
   );
   const { spawns, ...mine } = layout;
   const rosterId = getMineTheme(progress.style).enemyRoster ?? "winch";
   const roster = floorEnemies(rosterId, progress.sectionFloor, spawns, mine.caches, count => roll(rng, count));
   const enemies = spawns.map(({ x, y }, i) => {
     const enemy = roster[i];
-    const normalHp = enemy.hp + 3 * (state.floor - 1);
+    const normalHp = enemy.hp + 3 * (effectiveMineFloor(state) - 1);
     const maxHp = state.descent.difficulty === "hard" ? Math.ceil(normalHp * 1.5) : normalHp;
     return { x, y, id:"foe-" + i, kind:enemy.id, name:enemy.name, hp:maxHp, maxHp };
   });
@@ -152,29 +154,42 @@ function makeMine(state, rng = state) {
       elite.hp = elite.maxHp;
     }
   }
+  if (state.endless && state.floor === ENDLESS_FLOORS) {
+    const guard = ENEMY_ROSTERS[rosterId].keeper;
+    const hp = 2 * (guard.hp + 3 * (effectiveMineFloor(state) - 1));
+    enemies.push({...mine.exit, id:"depth-warden", kind:guard.id, name:"Depth Warden", hp, maxHp:hp, endlessGuard:true});
+  }
+  if (state.endless) delete mine.gearSpot;
   return { ...mine, enemies, drops: [] };
 }
 
 export function upgradeMineLayout(state) {
   if (!state.riftProgress && (state.riftDifficulty || state.lastHaul?.rift === "cleared" || (state.rift && activeRiftId(state) === "winch"))) state.riftProgress = {...riftAccess(state)};
-  if (state.rift) return false;
-  if (state.mine.layoutVersion >= 3) {
+  // Upgrade the saved mine behind a side trip, leaving the arena untouched.
+  const campaign = (state.rift || state.endless) ? (state.rift ?? state.endless).checkpoint : state;
+  if (!campaign?.mine) return false;
+  if (campaign.mine.layoutVersion >= 3) {
     let changed = false;
-    if (!state.descent.styles) {
-      state.descent.styles = [...legacyMineStyles];
+    const descent = campaign.descent;
+    if (!descent.styles) {
+      descent.styles = MINE_SEQUENCE.slice(0, descent.lengths.length);
       changed = true;
     }
-    const descent = state.descent;
-    if (descent.lengths.length === legacyMineStyles.length &&
-        descent.styles.length === legacyMineStyles.length &&
-        legacyMineStyles.every((id, i) => id === descent.styles[i])) {
-      const { minFloors, maxFloors } = getMineTheme("cloister");
-      descent.styles.push("cloister");
-      descent.lengths.push(minFloors + (state.rng >>> 0) % (maxFloors - minFloors + 1));
+    // Only extend a published campaign prefix. Keep its explored floor data,
+    // section lengths, random state, and custom theme orders unchanged.
+    for (const id of ["cloister", "glassworks"]) {
+      const index = MINE_SEQUENCE.indexOf(id);
+      if (descent.styles.length !== index || descent.lengths.length !== index ||
+          !descent.styles.every((style, i) => style === MINE_SEQUENCE[i])) continue;
+      const {minFloors, maxFloors} = getMineTheme(id);
+      descent.styles.push(id);
+      const seed = state.rng >>> 0;
+      const sectionRoll = id === "cloister" ? seed : Math.floor(seed / 3);
+      descent.lengths.push(minFloors + sectionRoll % (maxFloors - minFloors + 1));
       changed = true;
     }
     // Keep a previously explored floor exactly where the player left it.
-    for (const mine of [state.mine, ...Object.values(state.descent.visited)]) {
+    for (const mine of [campaign.mine, ...Object.values(descent.visited)]) {
       if (!mine.traps || !mine.caches) {
         mine.traps ??= [];
         mine.caches ??= [];
@@ -183,6 +198,7 @@ export function upgradeMineLayout(state) {
     }
     return changed;
   }
+  if (campaign !== state) return false;
   const old = state.mine,
     rng = { rng: state.rng };
   state.descent = newDescent(rng);
@@ -404,8 +420,8 @@ function bankOrdinary(state, amount) {
 }
 function returnAfterDeath(state, events) {
   delete state.hero.spellEffects;
-  if (state.rift) {
-    const message = finishRift(state, "defeated", events);
+  if (state.rift || state.endless) {
+    const message = state.rift ? finishRift(state, "defeated", events) : finishEndless(state, "defeated", events);
     Object.assign(state.hero, {hp:state.hero.maxHp, mp:state.hero.maxMp});
     events.push({type:"death", ...point(state.hero)});
     return message;
@@ -450,7 +466,7 @@ function enemyHit(state, e, base, stats, events) {
     return "";
   }
   const modifierDamage = activeMineModifier(state) === "blood" ? 3 : e.mineElite ? 2 : 0;
-  const amount = Math.max(1, base + modifierDamage + Math.floor((state.floor - 1) / 2) +
+  const amount = Math.max(1, base + modifierDamage + Math.floor((effectiveMineFloor(state) - 1) / 2) +
     (state.rift ? RIFT_TIERS[activeRiftTier(state) - 1].damageBonus : state.descent.difficulty === "hard" ? 2 : 0) - stats.armor -
     (spellActive(state, "shield") ? SPELLS.shield.power : 0));
   state.hero.hp = Math.max(0, state.hero.hp - amount);
@@ -471,6 +487,15 @@ function intentEvent(type, e, intent) {
 function enemyTurn(state, events) {
   const map = mapOf(state);
   const stats = buildStats(state);
+  // Apply only older burns, once per spent turn; a fresh flame is always
+  // visible for the player's next decision. Tick damage uses its original roll.
+  for (const foe of [...state.mine.enemies]) {
+    const fire = foe.burning;
+    if (!fire || !foe.hp || fire.turn >= state.turn) continue;
+    fire.turn = state.turn;
+    if (--fire.remaining === 0) delete foe.burning;
+    strike(state, foe, fire.damage, events, foe, "burn", stats);
+  }
   for (const e of state.mine.enemies) delete e.chilled;
   for (const e of state.mine.enemies) {
     if (e.hp === 0) continue; // A previous attacker may have died to thorns and shattered.
@@ -590,8 +615,7 @@ export function enterFinale(state) {
 function startRift(state, id, tier) {
   const destination = riftDefinition(id);
   const mine = makeRiftMine(0, tier, id);
-  const checkpoint = {mine:state.mine, descent:state.descent, floor:state.floor,
-    returnTile:point(state.returnTile ?? state.mine.entry)};
+  const checkpoint = mineCheckpoint(state);
   // Preserve any legacy Cinder clear before a new haul replaces its recap.
   if (!state.riftProgress) state.riftProgress = {...riftAccess(state)};
   state.reachedThemes = [...reachedThemes(state)];
@@ -608,9 +632,55 @@ function startRift(state, id, tier) {
   return result(true, destination.title + " · " + mine.plan, [{type:"rift-room", stage:0}]);
 }
 
-// All dropped Rift gear is already earned. Collect it before discarding an arena.
-function collectRiftDrops(state) {
-  const drops = state.mine.drops.filter(drop => drop.earned);
+function mineCheckpoint(state) {
+  return {mine:state.mine, descent:state.descent, floor:state.floor,
+    returnTile:point(state.returnTile ?? state.mine.entry)};
+}
+
+export function enterEndless(state, depth = endlessProgress(state).selected) {
+  if (state.area !== "town" || at(TOWN_MAP,state.hero.x,state.hero.y) !== "E" || !campaignComplete(state))
+    return result(false, "Defeat Sigrun, then visit the mine entrance.");
+  const progress = endlessProgress(state);
+  if (!Number.isSafeInteger(depth) || depth < 1 || depth > progress.unlocked)
+    return result(false, "Clear the previous depth to enter this one.");
+  state.endless = {depth, checkpoint:mineCheckpoint(state)};
+  state.endlessProgress = {...progress, selected:depth};
+  state.descent = endlessDescent(state);
+  state.floor = 1;
+  state.mine = makeMine(state);
+  state.returnTile = null;
+  const entered = enterMine(state);
+  entered.message = "Endless Descent · Depth " + depth + " · Floor 1 of " + ENDLESS_FLOORS;
+  return entered;
+}
+
+function finishEndless(state, outcome, events) {
+  const {depth, checkpoint} = state.endless;
+  const floors = [state.mine,...Object.values(state.descent.visited)];
+  const recovered = floors.flatMap(mine => collectEarnedDrops(state,mine));
+  closeOuting(state,outcome === "defeated" ? recovered : []);
+  state.lastHaul.endless = {depth,outcome,floor:state.floor};
+  if (outcome === "cleared" && depth === state.endlessProgress.unlocked) {
+    state.lastHaul.endless.unlocked = ++state.endlessProgress.unlocked;
+  }
+  Object.assign(state,checkpoint);
+  delete state.endless;
+  state.area = "town";
+  Object.assign(state.hero,townStart);
+  events.push({type:"haul"});
+  return (outcome === "cleared" ? "Depth " + depth + " cleared." : outcome === "defeated" ? "You wake at the Resting Stag." : "You left the endless descent.") +
+    " Your mine portal is waiting.";
+}
+
+export function leaveEndless(state) {
+  if (!state.endless) return result(false, "You are outside the endless descent.");
+  const events = [];
+  return result(true,finishEndless(state,"retreated",events),events);
+}
+
+// Bank the earned gear before discarding an expedition floor.
+function collectEarnedDrops(state, mine = state.mine) {
+  const drops = mine.drops.filter(drop => drop.earned);
   for (const drop of drops) {
     state.pack.push(drop.item);
     outing(state).itemIds.push(drop.item.id);
@@ -622,7 +692,7 @@ function finishRift(state, outcome, events) {
   const id = activeRiftId(state);
   const campaign = riftCampaign(state, id);
   const checkpoint = state.rift.checkpoint;
-  const collected = collectRiftDrops(state);
+  const collected = collectEarnedDrops(state);
   closeOuting(state, outcome === "defeated" ? collected : []);
   state.lastHaul.rift = outcome;
   state.lastHaul.riftId = id;
@@ -662,7 +732,12 @@ function requestRiftExit(state) {
     result(false, "Leave this Rift and return to town?", [], true, "rift-retreat");
 }
 
-function riftStairBlock(state, down) {
+function stairBlock(state, down) {
+  if (state.endless) {
+    if (!down && state.floor === 1) return result(false,"Return to town?",[],true,"endless-retreat");
+    if (down && state.mine.enemies.some(e => e.endlessGuard))
+      return result(false,"Defeat the Depth Warden to clear this depth.");
+  }
   if (!state.rift) return null;
   if (!down && !state.rift.cleared) return requestRiftExit(state);
   if (down && state.mine.enemies.length) return result(false, "Defeat " + state.mine.enemies[0].name + " to open the gate.");
@@ -700,6 +775,7 @@ function enterMine(state, useReturn = false) {
   ]);
 }
 export function portal(state) {
+  if (state.endless) return result(false,"Leave this depth?",[],true,"endless-retreat");
   if (state.rift) return requestRiftExit(state);
   if (state.area === "town") {
     if (!state.returnTile) return result(false, "Walk to the mine entrance.");
@@ -717,12 +793,16 @@ export function portal(state) {
   ]);
 }
 function useStairs(state, down) {
+  if (state.endless && down && state.floor === ENDLESS_FLOORS) {
+    const events = [];
+    return result(true,finishEndless(state,"cleared",events),events);
+  }
   if (state.rift) {
     if (state.rift.cleared) return leaveRift(state);
     const stage = state.rift.stage + 1;
     const id = activeRiftId(state);
     const mine = makeRiftMine(stage, activeRiftTier(state), id);
-    collectRiftDrops(state);
+    collectEarnedDrops(state);
     state.rift.stage = stage;
     if (mine.enemies.some(foe => foe.riftRank === "boss")) state.rift.keeperEntryTurn = state.turn;
     state.mine = mine;
@@ -758,10 +838,10 @@ function useStairs(state, down) {
   descent.visited[state.floor] = state.mine;
   state.floor = next;
   outing(state).floor = Math.max(outing(state).floor, next);
-  state.deepest = Math.max(state.deepest, next);
+  if (!state.endless) state.deepest = Math.max(state.deepest, next);
   state.mine = descent.visited[next] || makeMine(state);
   delete descent.visited[next];
-  if (!state.reachedThemes?.includes(state.mine.style)) state.reachedThemes = [...reachedThemes(state)];
+  if (!state.endless && !state.reachedThemes?.includes(state.mine.style)) state.reachedThemes = [...reachedThemes(state)];
   ensureEarlyGear(state);
   Object.assign(state.hero, down ? state.mine.entry : state.mine.exit);
   return result(true, "Mine · Floor " + next, [
@@ -773,7 +853,7 @@ export function useCurrentStairs(state) {
   const tile = at(mapOf(state), state.hero.x, state.hero.y);
   if (state.area !== "mine" || (tile !== "<" && tile !== ">"))
     return result(false, "There are no stairs here.");
-  const block = riftStairBlock(state, tile === ">");
+  const block = stairBlock(state, tile === ">");
   if (block) return block;
   state.turn++;
   return useStairs(state, tile === ">");
@@ -789,7 +869,7 @@ function resolveMineTile(state, x, y, approach, events) {
     trap.spent = true;
     const amount = Math.max(
       1,
-      4 + Math.floor((state.floor - 1) / 2) - buildStats(state).armor,
+      4 + Math.floor((effectiveMineFloor(state) - 1) / 2) - buildStats(state).armor,
     );
     state.hero.hp = Math.max(0, state.hero.hp - amount);
     events.push({ type: "trap", kind: trap.kind, target: "hero", amount, x, y });
@@ -840,7 +920,7 @@ export function step(state, x, y) {
     return result(false, "Tap the enemy to attack.");
   if (state.area === "mine") {
     if ("<>".includes(at(map, x, y))) {
-      const block = riftStairBlock(state, at(map, x, y) === ">");
+      const block = stairBlock(state, at(map, x, y) === ">");
       if (block) return block;
     }
     const box = state.mine.caches?.find((c) => c.kind === "strongbox" && !c.claimed && c.x === x && c.y === y);
@@ -912,7 +992,7 @@ function spoils(state, enemy, events) {
 
   const id = "loot-" + state.kills;
   let item;
-  if (first && !state.rift) {
+  if (first && !state.rift && !state.endless) {
     item = copperKit(id);
   } else {
     const slot = milestone ? (state.kills % 10 === 5 ? "weapon" : "torso") : randomLootSlot(state, n => roll(state, n));
@@ -938,6 +1018,12 @@ function awardKill(state, enemy, stats, events) {
   }
   awardExperience(state, enemy, events, Boolean(chest));
   spoils(state, enemy, events);
+  if (enemy.endlessGuard && state.endless) {
+    const id = "warden-loot-" + state.kills;
+    const item = rollStrongboxGear(state,id,n => roll(state,n));
+    state.mine.drops.unshift({...point(enemy),id,item,earned:true});
+    events.push({type:"drop",...point(enemy),id,kind:dropFigure(item)}, {type:"depth-warden",name:item.name});
+  }
   if (enemy.mineElite && activeMineModifier(state) === "elite") {
     const id = "elite-loot-" + state.kills;
     const random = n => roll(state, n);
@@ -987,6 +1073,21 @@ function strike(state, enemy, amount, events, from, kind, stats, spellId) {
     if (!target?.hp) continue; // An earlier hit in this volley already killed it.
     delete target.sleepUntil;
     const primary = hit.kind === "weapon" || hit.kind === "critical";
+    const detonates = target.burning && (hit.kind === "blast" || (primary && stats.range === 1 && has("detonate")));
+    if (detonates) {
+      // Consume before queueing any blast. A burning foe can chain exactly
+      // once, even when several neighbors overlap or the initial hit is lethal.
+      delete target.burning;
+      events.push({type:"detonate",target:target.id,...point(target)});
+      for (const nearby of visibleEnemies(state)) {
+        if (distance(nearby,target) <= 2 && (nearby !== target || primary))
+          hits.push({enemy:nearby,amount:stats.damage,from:target,kind:"blast"});
+      }
+    } else if ((primary || hit.kind === "cleave") && has("ignite") && hit.amount < target.hp) {
+      const fresh = !target.burning;
+      target.burning = {turn:state.turn, remaining:2, damage:Math.max(1,Math.ceil(stats.damage/4))};
+      if (fresh) events.push({type:"ignite",target:target.id,name:target.name,...point(target)});
+    }
     const freeze = hit.kind === "cold" ? hit.spellId : primary && has("frost") ? "frost" :
       hit.kind === "lightning" && has("conduit") ? "conduit" : null;
     if (freeze) {

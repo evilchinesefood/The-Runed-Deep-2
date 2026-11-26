@@ -18,8 +18,9 @@ At the mine entrance, **Start a fresh descent** shows each section’s favored l
 | Drowned Cut | Bows, Tidewarden coats, fitted Rime Runes |
 | Barrow Breach | Cursed gear, burial armor and cleavers, Vampiric affixes and Blood Runes |
 | Frostbound Cloister | Rings, torcs and fitted Shard, Conduit and Storm Runes |
+| The Glassworks | Kiln Breakers, Glassblower’s Grips, Furnace Heart and fitted Tinder and Blast Runes |
 
-These preferences apply when equipment is generated. Every eligible family and rune can still appear in any section. Rolled equipment can arrive with a removable rune already fitted, including common gear. The chance of a fitted rune is 6% in Cinder Winch and Barrow Breach, 16% in Drowned Cut and 22% in Frostbound Cloister. A curse rolls on 22% of Barrow gear and 6% elsewhere. Town affix rerolls use the standard pool.
+These preferences apply when equipment is generated. Every eligible family and rune can still appear in any section. Rolled equipment can arrive with a removable rune already fitted, including common gear. The chance of a fitted rune is 6% in Cinder Winch and Barrow Breach, 16% in Drowned Cut, 18% in the Glassworks and 22% in Frostbound Cloister. A curse rolls on 22% of Barrow gear and 6% elsewhere. Town affix rerolls use the standard pool.
 
 On the ground, a green **↑** means equipping the item improves at least one stat or adds an active ability without losing another. Amber **⇅** means you gain something and give something up. Tap the item to see both sides, including the shield a bow would stow. A purely cosmetic swap gets no comparison marker. The hammer still identifies a stronger weapon base for the blacksmith, and the diamond still flags noteworthy properties.
 
@@ -72,6 +73,8 @@ At the blacksmith, recover a rune from unsealed gear or craft a copy in the rune
 | Blood | Restore four Life per primary weapon hit. |
 | Iron | Gain 16 percentage points of block chance. |
 | Ember | Gain four Might. |
+| Tinder | Ignite on weapon and Cleave hits, and gain three Might. |
+| Blast | Detonate on melee hits against burning foes, and gain four Might. |
 
 ## Add a new loot type
 
@@ -89,3 +92,9 @@ At the blacksmith, recover a rune from unsealed gear or craft a copy in the rune
 4. Run `npm run check`. Exercise a drop, equip, swap, smith action and reload in an isolated phone-sized campaign. Check the effective stat or ability in a fight.
 
 The original game supplied the weighted affixes, critical rolls, unique signatures, sockets and cleansable curses. RD2 combines these with the existing early guaranteed upgrades, pick-a-line rerolls and one workshop. [Original affix rules](https://github.com/evilchinesefood/The-Runed-Deep/blob/3a77a5b218c0f263f84c7d3a7532bad1428d6f97/src/data/Enchantments.ts) · [Original loot generator](https://github.com/evilchinesefood/The-Runed-Deep/blob/3a77a5b218c0f263f84c7d3a7532bad1428d6f97/src/systems/items/loot.ts)
+
+## Glassworks fire gear
+
+The two-handed **Kiln Breaker** enters the ordinary weapon pool on floor 4. Its innate Detonate power triggers on a melee hit against an already-burning foe. **Glassblower’s Grips** grant Ignite, and **Furnace Heart** combines both powers on the hammer. The Tinder and Blast runes let other loadouts use either power. Both runes support fusion. Glassworks favors these items and sockets. Other destinations can still roll them.
+
+Ignite marks surviving weapon and Cleave targets with a flame and two embers. One ember burns away on each subsequent spent turn, dealing a quarter of the weapon damage at ignition, rounded up. Further igniting hits refresh the timer. A detonating strike consumes the flame and deals an extra weapon hit to the target and visible enemies within two tiles. Every burning neighbor caught in the blast explodes once, extending the chain. Ranged attacks can prime the group before a melee finisher.

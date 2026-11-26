@@ -77,9 +77,22 @@ export const MINE_THEMES = {
     trap: "ice-thorns",
     trapName: "Ice thorns",
   },
+  glassworks: {
+    title: "The Glassworks", region: "Below the mines",
+    minFloors: 3, maxFloors: 5, skin: "glassworks", enemyRoster: "glassworks",
+    loot: {
+      hint: "Kiln hammers, Ignite and Detonate",
+      slots: {weapon:3, hands:3}, families: {"kiln-breaker":6, "grip-gloves":3},
+      uniques: {glassblower:5, "furnace-heart":5},
+      runeChance: 18, runes: {tinder:6, blast:6},
+    },
+    layout: {network:"glassworks", caverns:3, flooded:true, rail:false},
+    setPieces:["pot-furnace","casting-bed"], props:["glass-batch","blowpipes"],
+    trap:"flash-vent", trapName:"Flash vent",
+  },
 };
 
-export const MINE_SEQUENCE = ["winch", "cut", "barrow", "cloister"];
+export const MINE_SEQUENCE = ["winch", "cut", "barrow", "cloister", "glassworks"];
 
 export function getMineTheme(id) {
   const theme = MINE_THEMES[id];

@@ -37,6 +37,18 @@ const entries = {
     chanter: ["Grave Cantor", 12, 5],
     keeper: ["Oathvault Keeper", 28, 7],
   },
+  glassworks: {
+    rat: ["Cinder Newt", 10, 4],
+    raider: ["Furnace Tender", 16, 4],
+    slinger: ["Cullet Slinger", 11, 5],
+    skitter: ["Splinter Beetle", 8, 6],
+    brute: ["Crucible Hauler", 23, 5],
+    lancer: ["Blowpipe Lancer", 15, 6],
+    charger: ["Obsidian Ram", 17, 6],
+    bombardier: ["Firepot Hurler", 12, 6],
+    chanter: ["Annealing Cantor", 13, 7],
+    keeper: ["Kiln Keeper", 28, 9],
+  },
   cloister: {
     rat: ["Rime Rat", 8, 3],
     raider: ["Vesper Warden", 14, 3],
@@ -110,6 +122,7 @@ const favored = {
   winch: ["slinger", "raider", "bombardier", "brute"],
   cut: ["skitter", "lancer", "bombardier", "charger"],
   barrow: ["brute", "raider", "charger", "chanter"],
+  glassworks: ["brute","lancer","bombardier","raider"],
   cloister: ["slinger", "lancer", "chanter", "skitter"],
 };
 

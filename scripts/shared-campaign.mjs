@@ -52,7 +52,8 @@ export async function sharedCampaign(dir) {
     let bytes = 0;
     for await (const chunk of req) {
       bytes += chunk.length;
-      if (bytes > 524288) {
+      // Two full, separately explored mine campaigns travel in one revision.
+      if (bytes > 4 * 1024 * 1024) {
         send(413, {});
         return;
       }

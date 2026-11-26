@@ -1,3 +1,4 @@
+import "./character-menus.css";
 import { knownSpellIds } from "./spell-learning.js";
 import { buildStats } from "./gear.js";
 import { SPELLS, spellDamage } from "./spells.js";
@@ -18,13 +19,24 @@ export function openSpellbook(state, { show, add, choice, cast }) {
       add("h3", label, "pack-group");
       for (const spell of entries) {
         const reason = spellUnavailable(state, spell.id);
-        const value = spell.category === "attack" ? " · " + spellDamage(spell, spirit) + " damage" : "";
-        const button = choice(spell.name + " · " + spell.cost + " mana" + value, () => cast(spell), false, Boolean(reason));
+        const button = choice("", () => cast(spell), false, Boolean(reason));
+        button.classList.add("spell-choice", "spell-card");
+        const title = document.createElement("strong");
+        title.textContent = spell.name;
+        const cost = document.createElement("span");
+        cost.textContent = spell.cost + " mana";
         const detail = document.createElement("small");
+        detail.textContent = spell.category === "attack"
+          ? spell.description.replace(spell.power + " + Spirit damage", spellDamage(spell, spirit) + " damage")
+          : spell.description;
+        button.append(title, cost, detail);
         const turns = (state.hero.spellEffects?.[spell.id] ?? 0) - state.turn;
-        detail.textContent = [spell.description, turns > 0 ? "Currently active." : "", reason].filter(Boolean).join(" ");
-        button.append(detail);
-        button.classList.add("spell-choice");
+        if (turns > 0 || reason) {
+          const status = document.createElement("small");
+          status.className = "spell-status";
+          status.textContent = [turns > 0 ? "Active · " + turns + (turns === 1 ? " turn" : " turns") : "", reason].filter(Boolean).join(" · ");
+          button.append(status);
+        }
       }
     }
   });

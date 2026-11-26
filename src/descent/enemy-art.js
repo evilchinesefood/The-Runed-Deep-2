@@ -6,6 +6,7 @@ const palettes = {
   winch:  {d:"#453a39", s:"#776053", m:"#a4805c", l:"#d1af79", f:"#8ca069", h:"#c3d59a", a:"#b45239", b:"#fbab64", g:"#ffd28a"},
   cut:    {d:"#30464a", s:"#46676a", m:"#719393", l:"#a6bdb0", f:"#81a997", h:"#bfd4ad", a:"#8c6342", b:"#edba74", g:"#aff2d3"},
   barrow: {d:"#443949", s:"#615464", m:"#94828c", l:"#c1aaa5", f:"#ac9b7a", h:"#e9d5ae", a:"#8e4654", b:"#e59d8c", g:"#ffdbac"},
+  glassworks:{d:"#312e3c",s:"#4f4656",m:"#817080",l:"#b7a7ae",f:"#ad7552",h:"#edc594",a:"#a44535",b:"#f88b3e",g:"#ffe18a"},
   cloister:{d:"#344350", s:"#546878", m:"#819bad", l:"#bdd7de", f:"#a9bcca", h:"#dfebdf", a:"#655e91", b:"#b8b7ef", g:"#c4fffb"},
 };
 const outline = "#202029";
@@ -157,6 +158,11 @@ function costume(c, theme, x, y, p, flash) {
     shape(c, [[x-2,y+3],[x+1,y],[x+8,y-1],[x+13,y+3],[x+13,y+5],[x+3,y+4]], ink(p.s));
     stroke(c, x+1,y+2,x+10,y+2, ink(p.l));
     stroke(c, x+2,y+5,x-1,y+10, ink(p.a), 2);
+  } else if (theme === "glassworks") {
+    shape(c,[[x-1,y+1],[x+1,y-2],[x+8,y-2],[x+12,y+1],[x+10,y+6],[x+7,y+4],[x+2,y+5]],ink(p.s));
+    box(c,x+2,y+1,7,2,ink(p.g));
+    box(c,x+4,y+1,1,2,ink(p.d));
+    stroke(c,x+9,y+3,x+12,y+8,ink(p.m),2);
   } else if (theme === "barrow") {
     handle(c, x+1,y+4,x-2,y-2, p.h, flash);
     handle(c, x+9,y+3,x+12,y-1, p.h, flash);
@@ -180,6 +186,8 @@ function beastFigure(c, enemy, p, wind, swing, flash) {
     printBody(c,crawler,3,14,p,flash);
     if (theme === "cut") {
       box(c,22,15,5,4,ink(p.l)); box(c,25,13,3,2,ink(p.h)); box(c,22,13,2,2,ink(p.h));
+    } else if (theme === "glassworks") {
+      for (const x of [7,12,17]) shape(c,[[x,18],[x+4,10],[x+4,17]],ink(p.l));
     } else if (theme === "cloister") {
       shape(c,[[10,16],[13,9],[15,17]],ink(p.g));
       shape(c,[[6,18],[6,13],[10,16]],ink(p.l));
@@ -194,6 +202,7 @@ function beastFigure(c, enemy, p, wind, swing, flash) {
     printBody(c,beast,4,14,p,flash);
     if (theme === "cut") shape(c,[[8,16],[10,12],[12,15],[14,11],[16,15]],ink(p.m));
     if (theme === "barrow") for (const dx of [8,11,14]) stroke(c,dx,19,dx+1,23,ink(p.h));
+    if (theme === "glassworks") shape(c,[[7,17],[8,12],[11,16],[14,11],[16,16]],ink(p.b));
     if (theme === "cloister") stroke(c,8,17,15,15,ink(p.g),2);
     return;
   }

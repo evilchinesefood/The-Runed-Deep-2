@@ -71,31 +71,9 @@ export function showWorkshop(state, ui, initialSlot = "weapon") {
         choice("Back to workshop", () => open(slot));
       });
     }
-    show("Town · Workshop", "The Blacksmith", () => {
-      const select = add("select", "", "choice");
-      select.setAttribute("aria-label", "Equipped gear to work on");
-      for (const [id, label] of Object.entries(SLOT_LABELS)) {
-        if (state[id]) select.add(new Option(label + " · " + state[id].name, id));
-      }
-      select.value = slot;
-      select.onchange = () => open(select.value);
-      stat(item.name, p.value + " " + p.stat);
-      stat("Workshop supplies", state.gold + " gold · " + state.ordinary + " scrap");
-      if (note) add("p", note, "sheet-note");
-      if (p.locked) {
-        para("Sealed at the forge. Its final bonus is permanent.");
-      } else if (p.enchant.offers) {
-        para("Choose an enchantment for " + item.name + ".");
-        for (const value of p.enchant.offers)
-          choice("Take +" + value + " · " + (p.value - p.enchant.current + value) + " " + p.stat, () => work("choose", value));
-        choice("Keep current +" + p.enchant.current, () => work("keep"));
-      } else if (p.reforge.offer) {
-        const {index, replacement} = p.reforge.offer;
-        choice("Replace with " + affixText(replacement), () => work("accept-affix"));
-        choice("Keep " + affixText(item.affixes[index]), () => work("keep-affix"));
-      } else {
-        choice("Temper · " + p.value + " → " + p.temper.after + " " + p.stat + " · " + p.temper.gold + " gold",
-          () => work("temper"), true, !affordable(p.temper));
+    function tune() {
+      show("Blacksmith · Enchant & finish", item.name, () => {
+        stat("Supplies", state.gold + " gold · " + state.ordinary + " scrap");
         choice("Reroll enchantment (+" + p.enchant.current + ") · " + p.enchant.gold + " gold",
           () => work("enchant"), false, !affordable(p.enchant));
         if (item.affixes?.length) choice("Reroll an affix · " + p.reforge.gold + " gold", () => {
@@ -120,6 +98,36 @@ export function showWorkshop(state, ui, initialSlot = "weapon") {
             choice("Back to workshop", () => open(slot));
           });
         });
+        choice("Back to workshop", () => open(slot));
+      });
+    }
+    show("Town · Workshop", "The Blacksmith", () => {
+      const select = add("select", "", "choice");
+      select.setAttribute("aria-label", "Equipped gear to work on");
+      for (const [id, label] of Object.entries(SLOT_LABELS)) {
+        if (state[id]) select.add(new Option(label + " · " + state[id].name, id));
+      }
+      select.value = slot;
+      select.onchange = () => open(select.value);
+      stat("Current " + p.stat, p.value);
+      stat("Workshop supplies", state.gold + " gold · " + state.ordinary + " scrap");
+      if (note) add("p", note, "sheet-note");
+      if (p.locked) {
+        para("Sealed at the forge. Its final bonus is permanent.");
+      } else if (p.enchant.offers) {
+        para("Choose an enchantment for " + item.name + ".");
+        for (const value of p.enchant.offers)
+          choice("Take +" + value + " · " + (p.value - p.enchant.current + value) + " " + p.stat, () => work("choose", value));
+        choice("Keep current +" + p.enchant.current, () => work("keep"));
+      } else if (p.reforge.offer) {
+        const {index, replacement} = p.reforge.offer;
+        choice("Replace with " + affixText(replacement), () => work("accept-affix"));
+        choice("Keep " + affixText(item.affixes[index]), () => work("keep-affix"));
+      } else {
+        choice("Temper · " + p.value + " → " + p.temper.after + " " + p.stat + " · " + p.temper.gold + " gold",
+          () => work("temper"), true, !affordable(p.temper));
+        choice("Enchant & finish", tune);
+
       }
       choice("Rune pouch · " + (SOCKET_RUNES[item.rune]?.name ?? "Empty socket"), () => pouch());
       function sell(reserve) {
@@ -130,7 +138,7 @@ export function showWorkshop(state, ui, initialSlot = "weapon") {
         choice("Sell surplus · keep " + p.rune.parts + " scrap for a rune", () => sell(p.rune.parts));
       if (state.ordinary)
         choice("Sell " + state.ordinary + " scrap · gain " + state.ordinary * 6 + " gold", () => sell(0));
-    });
+    }, "F");
   }
   open(initialSlot);
 }

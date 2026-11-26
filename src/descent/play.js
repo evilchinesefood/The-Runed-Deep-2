@@ -1,5 +1,11 @@
+import { lodgeOf, selectHero, replaceActiveHero } from "./lodge.js";
+import { heroSlots, sharedChest } from "./lodge-ui.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import "./style.css";
+import "./town-ui.css";
+import "./town-markers.css";
+import { townServices } from "./town-services.js";
+
 import qrcode from "qrcode-generator";
 import * as game from "./game.js";
 import { riftDefinition, activeRiftId, activeRiftTier, restoreKeeperBests } from "./rift.js";
@@ -21,7 +27,7 @@ import { getMineTheme } from "./mine-themes.js";
 import { enemyDefinition } from "./enemy-catalog.js";
 import { warningTiles, warningText, drawWarningTiles, drawWindupBadge, drawEnemyReleases } from "./enemy-warnings.js";
 import { drawTerrain } from "./terrain.js";
-import { drawFrost, drawLootEffects } from "./loot-effect-art.js";
+import { drawBurning, drawFrost, drawLootEffects } from "./loot-effect-art.js";
 import { drawFigure, drawMarker } from "./figures.js";
 import { paintIcon } from "./icons.js";
 import {
@@ -38,7 +44,7 @@ const $ = (id) => document.getElementById(id);
 const board = $("board"),
   ctx = board.getContext("2d"),
   sheet = $("sheet");
-const labels = { I: "Resting Stag", F: "Blacksmith", E: "Mine entrance" };
+
 const pins = new Map();
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -76,16 +82,21 @@ function clearAim() {
   aimedSpell = undefined;
   $("cancel-aim").hidden = true;
 }
-function show(tag, title, body) {
+function show(tag, title, body, service) {
   clearAim();
   walking++;
   trail = [];
+  const help = $("service-help");
+  help.hidden = !service;
+  help.onclick = service ? () => explainService(service, () => show(tag, title, body, service)) : null;
+  if (service) help.setAttribute("aria-label", "About " + townServices[service].name);
   $("sheet-tag").textContent = tag;
   $("sheet-title").textContent = title;
   $("sheet-body").replaceChildren();
   body();
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
+  $("sheet-body").scrollTop = 0;
 }
 function add(tag, text, cls) {
   const el = document.createElement(tag);
@@ -128,8 +139,11 @@ function hud() {
   $("run-exit").hidden = town || !exit || state.mine.survey?.[exit.y]?.[exit.x] !== ">";
   $("run-exit").disabled = foes.length > 0 || Boolean(state.rift && state.mine.enemies.length);
   if (town) {
-    $("region").textContent = "Midgard · Town";
-    $("place").textContent = "The Resting Stag";
+    $("region").textContent = "Town";
+    $("place").textContent = "Midgard";
+  } else if (state.endless) {
+    $("region").textContent = "Endless Descent · Depth " + state.endless.depth;
+    $("place").textContent = getMineTheme(state.mine.style).title + " · Floor " + state.floor + "/3";
   } else if (state.rift) {
     const rift = state.rift;
     const destination = riftDefinition(activeRiftId(state));
@@ -156,11 +170,17 @@ function hud() {
     );
   }
   $("gold").textContent = state.gold;
-  $("heal").disabled = Boolean(game.spellUnavailable(state, "heal-minor-wounds"));
-  $("portal-label").textContent = state.rift ? (state.rift.cleared ? "Claim" : "Leave") : "Portal";
+  const pending = h.progression.points + availableTalents(state);
+  $("pack-points").hidden = !pending;
+  $("pack-points").textContent = pending;
+  $("pack").setAttribute("aria-label", pending ? "Pack, " + pending + " unspent upgrades" : "Pack");
+  const healReason = game.spellUnavailable(state, "heal-minor-wounds");
+  $("heal").disabled = Boolean(healReason);
+  $("heal").title = healReason || "Cast Heal Minor Wounds";
+  $("portal-label").textContent = state.endless ? "Leave" : state.rift ? (state.rift.cleared ? "Claim" : "Leave") : town && state.returnTile ? "Return" : "Portal";
   $("portal").disabled = town
     ? !state.returnTile
-    : !state.rift && foes.length > 0;
+    : !state.rift && !state.endless && foes.length > 0;
 }
 function apply(result) {
   if (result.message) tell(result.message);
@@ -171,10 +191,15 @@ function apply(result) {
     lastScene = map;
   }
   const events = result.events ?? [];
+  const blasts = events.filter(e=>e.type==="detonate").length;
+  if (blasts) tell(blasts === 1 ? "Detonation · burning foe exploded" : "Chain detonation · " + blasts + " blasts");
+  else if (events.some(e=>e.type==="ignite")) tell("Ignited · burns for 2 turns");
   const riftLoot = events.find(e => e.type === "rift-reward");
   if (riftLoot) tell(riftLoot.name + (riftLoot.rank === "boss" ? " earned. Claim your haul." : " earned. The stairs are open."));
   const eliteLoot = events.find(e => e.type === "elite-reward");
   if (eliteLoot) tell("Elite Hunt reward · " + eliteLoot.name);
+  const warden = events.find(event => event.type === "depth-warden");
+  if (warden) tell("Depth Warden defeated. Take the downstairs to clear this depth.");
   const level = events.findLast(e => e.type === "level");
   if (level) {
     const talent = events.some(event => event.type === "level" && event.talent);
@@ -191,11 +216,12 @@ function apply(result) {
     save.store();
     hud();
   }
+  if (result.interaction === "endless-retreat") townUI.exitEndless();
   if (result.interaction === "rift-retreat") townUI.exitRift();
   if (result.interaction === "entrance") townUI.entrance();
   const haul = state.lastHaul;
   if (events.some(event => event.type === "haul") && haul &&
-      (haul.rift || haul.itemIds.length || haul.ordinary || haul.gold || events.some(event => event.type === "death"))) {
+      (haul.rift || haul.endless || haul.itemIds.length || haul.ordinary || haul.gold || events.some(event => event.type === "death"))) {
     townUI.recap();
   }
   if (result.interaction === "forge") smith();
@@ -218,14 +244,24 @@ function spells() {
 function smith() {
   showWorkshop(state, { show, add, choice, stat, para, apply });
 }
+function explainService(type, back) {
+  const {name, options} = townServices[type];
+  show("Town services", name, () => {
+    for (const [label, description] of options) {
+      add("h3", label, "service-name");
+      add("p", description, "service-description");
+    }
+    choice(back ? "Back to " + name : "Back to town", back ?? (() => sheet.close()));
+  });
+}
 function inn() {
   show("Town · Inn", "The Resting Stag", () => {
-    stat("Health", state.hero.hp + " / " + state.hero.maxHp);
-    stat("Mana", state.hero.mp + " / " + state.hero.maxMp);
+    choice("Shared chest · " + lodgeOf(state).chest.length + " stored", () => sharedChest(state, pointUI, inn));
+    choice("Your heroes", () => openHeroes(inn));
     const fee = retrainingQuote(state).gold;
     choice("Retrain attributes · " + (fee ? fee + " gold" : "Free"), () => retrainSheet(state, pointUI, inn));
-    choice("Back to town", () => sheet.close(), true);
-  });
+    choice("Back to town", () => sheet.close());
+  }, "I");
 }
 function heroPortrait(appearance, label) {
   const card = document.createElement("figure");
@@ -247,9 +283,25 @@ function wornPreview(preview) {
 }
 
 let packView = "All";
+function gearDetails(title, rows) {
+  if (!rows.length) return;
+  const panel = add("details", "", "gear-details");
+  const toggle = document.createElement("summary");
+  toggle.textContent = title;
+  panel.append(toggle);
+  for (const [name, value] of rows) {
+    const row = document.createElement("div");
+    row.className = "stat";
+    const amount = document.createElement("strong");
+    amount.textContent = value;
+    row.append(name, amount);
+    panel.append(row);
+  }
+}
 function itemInfo(item) {
-  for (const [label, value] of itemDetails(item)) stat(label, value);
-  if (item.locked) stat("Finish", "Permanently sealed");
+  const rows = itemDetails(item);
+  if (item.locked) rows.push(["Finish", "Permanently sealed"]);
+  gearDetails("Item details · " + (item.rarity ?? "common"), rows);
 }
 function compareItem(item, position, selectPosition) {
   const plan = equipPlan(state, item, position);
@@ -275,45 +327,67 @@ function compareItem(item, position, selectPosition) {
   for (const displaced of plan.displaced) {
     if (displaced.id !== state[plan.slot]?.id) stat("Moves to pack", displaced.name);
   }
-  for (const [label, value] of compareGear(state, item, plan.slot, comparison)) stat(label, value);
+  const rows = compareGear(state, item, plan.slot, comparison);
+  const full = Object.entries(statNames).map(([key,label]) => {
+    const row = rows.find(([name])=>name === label);
+    if (row) return row;
+    const unit = ["crit","block"].includes(key) ? "%" : "";
+    return [label, String(comparison.before[key]) + unit + " · unchanged"];
+  });
+  for (const key of ["damage","armor"]) {
+    const [label,value] = full.find(([name])=>name === statNames[key]);
+    stat(label,value);
+  }
+  for (const label of ["Gain effect", "Lose effect"]) {
+    const names = rows.filter(row => row[0] === label).map(row => row[1]);
+    if (names.length) stat(label, names.join(" · "));
+  }
+  const extra = rows.filter(([name])=>!full.some(([label])=>label === name));
+  gearDetails("Full comparison", [...full,...extra]);
   return true;
 }
-function inspectStored(item, position = equipPosition(state, item)) {
+function inspectStored(item, position = equipPosition(state, item), back = {label:"Back to pack",open:pack}) {
   const worn = wornPosition(state, item);
   show(worn ? "Equipped · " + SLOT_LABELS[worn] : "From your pack", item.name, () => {
     if (worn) {
-      stat("Equipped", itemStat(item));
+      stat(SLOT_LABELS[worn], itemStat(item));
+      for (const [label,value] of itemDetails(item)) {
+        if (["Innate","On hit","Socket",item.name].includes(label) && value !== "Empty")
+          stat(label === item.name ? "Signature" : label, String(value).split(" · ")[0]);
+      }
       if (worn !== "weapon" && worn !== "torso") choice("Move to pack", () => {
         apply(game.unequipStored(state, worn));
-        pack();
+        back.open();
       });
-    } else if (compareItem(item, position, slot => inspectStored(item, slot))) {
+    } else if (compareItem(item, position, slot => inspectStored(item, slot, back))) {
       choice("Equip " + item.name, () => {
         apply(game.equipStored(state, item.id, position));
-        pack();
+        back.open();
       }, true);
     }
     itemInfo(item);
     choice(item.favorite ? "Remove star" : "Star this item", () => {
       item.favorite = !item.favorite;
       save.store();
-      inspectStored(item, position);
+      inspectStored(item, position, back);
     });
     if (!worn && !item.favorite && !item.locked && state.area === "town") {
       choice("Salvage for 2 ordinary pieces", () => {
         show("Salvage", item.name, () => {
           para("Break this item down into two ordinary pieces for the workshop.");
-          choice("Salvage item", () => { apply(game.salvageStored(state, item.id)); pack(); }, true);
-          choice("Keep item", () => inspectStored(item, position));
+          choice("Salvage item", () => { apply(game.salvageStored(state, item.id)); back.open(); }, true);
+          choice("Keep item", () => inspectStored(item, position, back));
         });
       });
     }
-    choice("Back to pack", pack);
+    choice(back.label, back.open);
   });
 }
 
 function equipmentSheet() {
   show("Inventory", "Equipped gear", () => {
+    const filled = Object.keys(SLOT_LABELS).filter(slot=>state[slot]).length;
+    para(filled + " of " + Object.keys(SLOT_LABELS).length + " slots equipped");
     const grid = add("div", "", "gear-slots");
     for (const [slot, title] of Object.entries(SLOT_LABELS)) {
       const item = state[slot];
@@ -324,7 +398,7 @@ function equipmentSheet() {
       const name = document.createElement("strong");
       name.textContent = item?.name ?? "Empty";
       button.append(label, name);
-      if (item) button.onclick = () => inspectStored(item);
+      if (item) button.onclick = () => inspectStored(item,slot,{label:"Back to equipment",open:equipmentSheet});
       grid.append(button);
     }
     choice("Back to pack", pack);
@@ -333,14 +407,15 @@ function equipmentSheet() {
 function characterSheet() {
   const stats = buildStats(state);
   show("Inventory", "Character", () => {
-    for (const [key, label] of Object.entries(statNames)) {
-      if (Object.hasOwn(ATTRIBUTES, key)) continue;
-      const unit = ["crit", "block"].includes(key) ? "%" : "";
-      stat(label, stats[key] + unit);
+    const other = [];
+    for (const [key,label] of Object.entries(statNames)) {
+      if (Object.hasOwn(ATTRIBUTES,key)) continue;
+      const row = [label,stats[key] + (["crit","block"].includes(key) ? "%" : "")];
+      if (stats[key] || key === "armor" || key === "damage") stat(...row);
+      else other.push(row);
     }
-    for (const [id, attribute] of Object.entries(ATTRIBUTES)) {
-      stat(attribute.name + " · " + stats[id], attribute.description);
-    }
+    gearDetails("Inactive stats", other);
+    gearDetails("Attributes", Object.entries(ATTRIBUTES).map(([id,a])=>[a.name + " · " + stats[id],a.description]));
     for (const id of stats.abilities) stat(abilityName(id), ABILITIES[id]?.description ?? "Active");
     for (const set of stats.sets) stat(SETS[set.id].name, set.count + " equipped");
     choice("Back to pack", pack);
@@ -366,14 +441,11 @@ function pack() {
     }
     loadout.append(summary);
     const progress = state.hero.progression;
-    stat("Level " + progress.level, progress.xp + " / " + xpNeeded(progress.level) + " XP");
+    title.textContent += " · Lv " + progress.level;
     if (progress.points) choice("Spend point · " + progress.points + " available", () => spendSheet(state, pointUI, pack), true);
     const talentPicks = availableTalents(state);
-    choice(talentPicks ? "Choose talent · " + talentPicks + " available" : "Talent trees",
-      () => talentSheet(state, pointUI, pack), talentPicks > 0);
-    stat("Ordinary gear", state.ordinary);
-    stat("Next find", nextLoot(state.kills));
-    if (state.lastHaul) choice("Review last haul", () => townUI.recap());
+    if (talentPicks) choice("Choose talent · " + talentPicks + " available",
+      () => talentSheet(state, pointUI, pack), true);
     const filters = add("div", "", "smith-tabs pack-tabs");
     for (const view of ["All", "Since town", "Starred"]) {
       const btn = document.createElement("button");
@@ -395,11 +467,24 @@ function pack() {
     for (const [type, group] of groups) {
       add("h3", SLOT_LABELS[type] ?? (type === "ring" ? "Rings" : type), "pack-group");
       for (const item of group) {
-        const button = choice((item.favorite ? "★ " : "") + item.name + " · " + itemStat(item) +
-          (packView === "All" && recent.has(item.id) ? " · New" : ""), () => inspectStored(item));
+        const button = choice((item.favorite ? "★ " : "") + item.name, () => inspectStored(item));
+        const info = document.createElement("small");
+        const {kind} = equipmentComparison(state,item);
+        const labels = [itemStat(item)];
+        if (kind === "upgrade" || kind === "tradeoff" || kind === "blocked") labels.push(comparisonLabels[kind]);
+        if (packView === "All" && recent.has(item.id)) labels.push("New");
+        info.className = "pack-item-note verdict-" + kind;
+        info.textContent = labels.join(" · ");
+        button.append(info);
         if (item.rarity) button.dataset.rarity = item.rarity;
       }
     }
+    gearDetails("Progress & supplies", [
+      ["Level " + progress.level,progress.xp + " / " + xpNeeded(progress.level) + " XP"],
+      ["Ordinary gear",state.ordinary],["Next find",nextLoot(state.kills)],
+    ]);
+    if (!talentPicks) choice("Talent trees", () => talentSheet(state, pointUI, pack));
+    if (state.lastHaul) choice("Review last haul", () => townUI.recap());
   });
 }
 function inspect(drop, position = equipPosition(state, drop.item)) {
@@ -448,21 +533,28 @@ async function pairPhone() {
       field.value = link;
       field.setAttribute("aria-label", "Private phone link");
       field.onclick = () => field.select();
+      const feedback = add("p", "", "pair-feedback");
+      feedback.setAttribute("role", "status");
       choice(
         "Copy private link",
         async () => {
           try {
             await navigator.clipboard.writeText(link);
-            field.select();
+            feedback.textContent = "Private link copied.";
           } catch {
             field.select();
+            feedback.textContent = "Press and hold the selected link to copy it.";
           }
         },
         true,
       );
     });
   } catch (err) {
-    tell(err.message);
+    show("Shared campaign", "Pair another device", () => {
+      para(err.message);
+      choice("Try again", pairPhone);
+      choice("Back to menu", menu);
+    });
   }
 }
 function floorMap() {
@@ -479,14 +571,19 @@ function floorMap() {
     canvas.setAttribute("aria-label", state.rift ? "Explored Rift chamber · " + state.mine.plan : "Explored passages and known stairs on floor " + state.floor);
     const chart = drawExploredMap(canvas, state.mine, position);
     centerMap = () => viewport.scrollTo(chart.heroX - viewport.clientWidth / 2, chart.heroY - viewport.clientHeight / 2);
-    const key = add("div", "", "survey-key");
+    const key = add("details", "", "guide-topic map-key");
+    const legendTitle = document.createElement("summary");
+    legendTitle.textContent = "Map symbols";
+    const symbols = document.createElement("div");
+    symbols.className = "survey-key";
+    key.append(legendTitle, symbols);
     const signals = new Set(mapSignals(state.mine).map(signal => signal.kind));
     const signalKey = Object.entries({trap:"× Trap", foe:"! Last sensed foe", cache:"◆ Cache"})
       .filter(([kind]) => signals.has(kind)).map(([,label]) => label);
-    for (const label of [inTown ? "● Portal return" : "● You", "━ Walked", "▲ Up", "▼ Down", ...(rememberedFinds(state.mine).length ? ["◆ Loot"] : []), ...signalKey]) {
+    for (const label of [inTown ? "● Portal return" : "● You", "━ Walked", ...(state.mine.survey?.[state.mine.entry?.y]?.[state.mine.entry?.x] === "<" ? ["▲ Up"] : []), ...(state.mine.survey?.[state.mine.exit?.y]?.[state.mine.exit?.x] === ">" ? ["▼ Down"] : []), ...(rememberedFinds(state.mine).length ? ["◆ Loot"] : []), ...signalKey]) {
       const item = document.createElement("span");
       item.textContent = label;
-      key.append(item);
+      symbols.append(item);
     }
     const finds = rememberedFinds(state.mine);
     const landmarks = [...finds.map(d => ({ x:d.x, y:d.y, name:d.item.name })), ...[
@@ -495,17 +592,22 @@ function floorMap() {
       .map(([p,name]) => ({...p,name}))];
     const picker = document.createElement("select");
     picker.setAttribute("aria-label", "Known landmarks and loot");
-    picker.style.cssText = "width:100%;min-height:44px;margin-top:8px;font:inherit";
-    picker.add(new Option("Known stairs and finds", ""));
+    picker.className = "survey-picker";
+    picker.add(new Option(inTown ? "Locate stairs or loot…" : "Walk to stairs or loot…", ""));
     landmarks.forEach(({name}, i) => picker.add(new Option(name, String(i))));
     if (landmarks.length) $("sheet-body").append(picker);
     const status = add("p", inTown ? "Drag to look around. Return through the portal to travel." :
       "Tap explored ground to walk there. Drag to look around.", "sheet-note");
     status.setAttribute("role", "status");
+    $("sheet-body").append(key);
     function select(point) {
       if (inTown) {
         const mark = landmarks.find(p => p.x === point.x && p.y === point.y);
-        if (mark) status.textContent = mark.name + " · Return through the portal to travel.";
+        if (mark) {
+          const at = chart.centerOf(mark);
+          viewport.scrollTo(at.x - viewport.clientWidth / 2, at.y - viewport.clientHeight / 2);
+          status.textContent = mark.name + " · Return through the portal to travel.";
+        }
         return;
       }
       if (game.visibleEnemies(state).length) {
@@ -527,62 +629,119 @@ function floorMap() {
   });
   centerMap();
 }
+function fieldGuide() {
+  show("Game menu", "Field guide", () => {
+    if (state.area === "mine" && !state.endless && !state.rift) {
+      const theme = getMineTheme(state.mine.style);
+      if (theme.loot) guideTopic("Loot in " + theme.title, [theme.loot.hint]);
+    }
+    guideTopic("Movement and combat", [
+      "Tap a passage to walk to the next decision. Tap a monster once to attack. A bow reaches up to four tiles.",
+      "Striped tiles mark an incoming attack. Step clear, interrupt the attacker, or finish it this turn.",
+      "Once you find the downstairs, use Stairs to run there. You can also tap explored ground on the map. Travel stops for threats and new discoveries.",
+    ]);
+    guideTopic("Loot markers", [
+      "↑  Straight upgrade · At least one improvement with no losses.",
+      "⇅  Tradeoff · You gain something and give something up.",
+      "⚒  Stronger base · Consider taking it to the blacksmith.",
+      "◇  Rare effect · Inspect it even if its base is weaker.",
+    ]);
+    guideTopic("Loot and returning to town", [
+      "Tap a drop to compare or equip it. Every fifth kill earns a weapon or armor.",
+      "Use Portal with no enemies in sight. Return takes you back to the same tile.",
+      "Death keeps your gear and sends uncollected enemy and rack finds from that floor to your pack. Visit the smith to sell ordinary gear or improve a favorite.",
+    ]);
+    choice("Back to menu", menu);
+  });
+}
+
+function guideTopic(title, lines) {
+  const topic = add("details", "", "guide-topic");
+  const summary = document.createElement("summary");
+  summary.textContent = title;
+  topic.append(summary);
+  for (const line of lines) {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = line;
+    topic.append(paragraph);
+  }
+}
+
 function menu() {
-  show("The Runed Deep II", "Field guide", () => {
-    para(
-      "Tap a passage to follow it to the next choice. Travel pauses for enemies and new finds. Tap an enemy once per attack. A bow reaches visible foes up to four tiles away.",
-    );
-    if (state.rift) {
-      const destination = riftDefinition(activeRiftId(state));
-      stat(destination.title, activeRiftId(state) === "binding" ? "Final encounter" : "Fight " + (state.rift.stage + 1) + " of 3");
-      para((activeRiftId(state) === "binding" ? "" : "Clear each room to open its stairs. ") + destination.bossHint + " Claim your haul after the boss falls.");
+  show("The Runed Deep II", "Game menu", () => {
+    if (state.endless) {
+      stat("Depth " + state.endless.depth, "Floor " + state.floor + " of 3");
+      para("Defeat the Depth Warden on floor 3, then take the stairs.");
+    } else if (state.rift) {
+      const rift = riftDefinition(activeRiftId(state));
+      stat(rift.title, state.rift.cleared ? "Cleared" : activeRiftId(state) === "binding" ? "Final encounter" : "Fight " + (state.rift.stage + 1) + " of 3");
+      para(state.rift.cleared ? "Claim your haul to return." : rift.bossHint);
     } else if (state.area === "mine") {
       const progress = game.mineProgress(state);
-      stat(
-        getMineTheme(progress.style).title,
-        "Floor " + progress.sectionFloor + " of " + progress.sectionLength,
-      );
+      const theme = getMineTheme(progress.style);
+      stat(theme.title, "Floor " + progress.sectionFloor + " of " + progress.sectionLength);
       const rule = activeMineModifier(state);
       if (rule !== "none") stat(MINE_MODIFIERS[rule].name, MINE_MODIFIERS[rule].description);
-      if (getMineTheme(progress.style).loot) para(getMineTheme(progress.style).loot.hint);
-      para("Approach a door to open it. Stairs lead up or down one floor.");
-      para("Striped tiles show where a foe will strike. Read its attack above the map, then step clear, interrupt it, or finish it this turn.");
-      para("Strongbox Keepers wind up a heavy swing. Defeat the guard and open its chest for gold and rare or better gear.");
-      para("Watch for marked traps. Explore side shafts for tools, salvage and strongboxes. Step onto a find to search it.");
+
     }
-    stat("↑  Green arrow", comparisonLabels.upgrade);
-    stat("⇅  Amber arrows", comparisonLabels.tradeoff);
-    stat("⚒  Brass hammer", "Stronger base");
-    stat("◇  Violet diamond", "Rare effect");
-    para(
-      "Every fifth kill earns a weapon or armor. Death sends uncollected enemy and rack finds from that floor to your pack. At the blacksmith, sell ordinary gear for gold or spend it on runes and upgrades.",
-    );
-    stat(
-      "Campaign",
-      save.shared ? "Paired with host" : "Saved on this browser",
-    );
-    if (save.shared) choice("Pair phone on this Wi-Fi", pairPhone);
-    choice("Resume", () => sheet.close(), true);
-    choice("New hero", () => {
-      show("New campaign", "Replace this hero?", () => {
-        para(save.shared ? "Starting over replaces the hero, gear and mine progress on both paired devices." :
-          "Starting over replaces this browser’s hero, gear and mine progress.");
-        choice("Keep current hero", menu, true);
-        choice("Replace hero and start over", () => {
-          const fresh = game.createGame();
-          prepareCampaign(fresh);
-          for (const key of Object.keys(state)) delete state[key];
-          Object.assign(state, fresh);
-          previousTurn = state.turn;
-          frames = [];
-          packView = "All";
-          save.store();
-          hud();
-          showStartScreen();
-        });
-      });
-    });
+    const heroes = choice("Your heroes", () => openHeroes(menu));
+    heroes.classList.add("menu-heroes");
+    const portrait = heroPortrait(heroAppearance(state), "").querySelector("canvas");
+    const slot = document.createElement("small");
+    slot.textContent = "Hero " + lodgeOf(state).active + " · Level " + state.hero.progression.level;
+    heroes.prepend(portrait);
+    heroes.append(slot);
+    for (const [label, open] of [["Last haul", state.lastHaul && townUI.recap], ["Recent turns", journal], ["Field guide", fieldGuide]]) {
+      if (open) choice(label, open).classList.add("menu-link");
+    }
+    stat("Campaign save", !$("save-status").hidden ? $("save-status").textContent : save.shared ? "Paired with host" : "This browser");
+    if (save.shared) choice("Pair another device", pairPhone);
+    choice("Resume game", () => sheet.close(), true);
   });
+}
+
+function journal() {
+  if (blocked) return;
+  show("Journal", "Recent turns", () => {
+    const history = state.turnHistory ?? [];
+    if (!history.length) para("Combat, discoveries, and loot will appear here.");
+    for (const entry of history.slice().reverse()) {
+      const row = add("div", "", "journal-entry");
+      const turn = document.createElement("small");
+      turn.textContent = "Turn " + entry.turn;
+      const text = document.createElement("p");
+      text.textContent = entry.text;
+      row.append(turn, text);
+    }
+    choice("Game menu", menu);
+  });
+}
+
+function openHeroes(back) {
+  function resume() {
+    walking++;
+    clearAim();
+    trail = [];
+    frames = [];
+    packView = "All";
+    prepareCampaign(state);
+    previousTurn = state.turn;
+    sheet.close();
+    save.store();
+    hud();
+    tell("Hero " + lodgeOf(state).active + " · " + state.weapon.name);
+    showStartScreen();
+  }
+  const activate = slot => { if (selectHero(state, slot, game.createGame)) resume(); };
+  const replace = () => {
+    const slot = lodgeOf(state).active;
+    show("Hero " + slot, "Replace this hero?", () => {
+      para("This erases Hero " + slot + " and their gear and progress" + (save.shared ? " on both paired devices." : ".") + " Your other slot and chest are kept.");
+      choice("Keep current hero", () => openHeroes(back), true);
+      choice("Replace Hero " + slot, () => { replaceActiveHero(state,game.createGame()); resume(); });
+    });
+  };
+  heroSlots(state, pointUI, activate, replace, back);
 }
 function startExploredTravel(target, mappedRoute) {
   if (blocked || state.area !== "mine") return;
@@ -746,31 +905,46 @@ function landmarks(v) {
     for (const p of pins.values()) p.hidden = true;
     return;
   }
-  for (const [type, name] of Object.entries(labels)) {
-    let pin = pins.get(type);
-    if (!pin) {
-      const y = v.map.findIndex((row) => row.includes(type)),
-        x = v.map[y].indexOf(type);
-      pin = document.createElement("button");
-      pin.className = "landmark";
-      pin.dataset.tile = type;
-      pin.dataset.x = x;
-      pin.dataset.y = y;
-      pin.append(document.createElement("span"));
-      pin.onclick = () => act(x, y);
-      board.parentElement.append(pin);
-      pins.set(type, pin);
+  const placed = [];
+  for (const [type, {name}] of Object.entries(townServices)) {
+    let group = pins.get(type);
+    if (!group) {
+      const y = v.map.findIndex(row => row.includes(type));
+      const x = v.map[y].indexOf(type);
+      group = document.createElement("div");
+      group.className = "town-pin";
+      group.dataset.x = x;
+      group.dataset.y = y;
+      const visit = document.createElement("button");
+      visit.className = "landmark";
+      visit.dataset.tile = type;
+      visit.append(document.createElement("span"));
+      visit.setAttribute("aria-label", "Visit " + name);
+      visit.onclick = () => act(x, y);
+      const help = document.createElement("button");
+      help.className = "landmark-help";
+      help.textContent = "?";
+      help.setAttribute("aria-label", "About " + name);
+      help.onclick = () => explainService(type);
+      group.append(visit, help);
+      board.parentElement.append(group);
+      pins.set(type, group);
     }
-    pin.hidden = false;
-    const px = v.left + (Number(pin.dataset.x) + 0.5) * v.tile,
-      py = v.top + (Number(pin.dataset.y) + 1.22) * v.tile;
-    const suffix = px > v.w - 30 ? " ›" : "",
-      prefix = px < 30 ? "‹ " : "";
-    const text = prefix + name + suffix;
-    if (pin.firstChild.textContent !== text) pin.firstChild.textContent = text;
-    pin.style.left =
-      clamp(px, pin.offsetWidth / 2 + 3, v.w - pin.offsetWidth / 2 - 3) + "px";
-    pin.style.top = clamp(py, 62, v.h - 22) + "px";
+    group.hidden = false;
+    const px = v.left + (Number(group.dataset.x) + 0.5) * v.tile;
+    const py = v.top + (Number(group.dataset.y) + 1.22) * v.tile;
+    group.querySelector("span").textContent = (px < 30 ? "‹ " : "") + name + (px > v.w - 30 ? " ›" : "");
+    const width = group.offsetWidth;
+    const left = clamp(px - width / 2, 3, v.w - width - 3);
+    const top = clamp(py - 22, 2, v.h - 44);
+    // When two offscreen buildings point to the same edge, keep both pairs tappable.
+    const fits = y => placed.every(p => left + width <= p.left || p.right <= left || y + 44 <= p.top || p.top + 44 <= y);
+    const candidates = [top, ...placed.flatMap(p => [p.top - 46, p.top + 46])];
+    const y = candidates.filter(y => y >= 0 && y <= v.h - 44 && fits(y))
+      .sort((a,b) => Math.abs(a-top) - Math.abs(b-top))[0] ?? top;
+    group.style.left = left + "px";
+    group.style.top = y + "px";
+    placed.push({left, right:left + width, top:y});
   }
 }
 function draw(time) {
@@ -880,6 +1054,7 @@ function draw(time) {
       }
       if (e.intent) drawWindupBadge(ctx, ex * 32, ey * 32);
       if (e.frozen || e.chilled) drawFrost(ctx, ex, ey);
+      if (e.burning) drawBurning(ctx,ex,ey,e.burning.remaining,time);
       if (e.sleepUntil > state.turn || e.slowUntil > state.turn) {
         ctx.save();
         ctx.font = "bold 9px monospace";
@@ -949,7 +1124,7 @@ function draw(time) {
   for (const e of frames.filter(f => ["hit", "trap", "cache"].includes(f.type))) {
     const shard = e.kind === "shard";
     const shardArc = e.via === "shatter";
-    const delay = shardArc ? 240 : shard ? 145 : 0;
+    const delay = e.kind === "blast" ? 165 : shardArc ? 240 : shard ? 145 : 0;
     const t = (time - e.start - delay) / 600;
     if (t < 0 || t >= 1) continue;
     ctx.save();
@@ -960,7 +1135,7 @@ function draw(time) {
     ctx.fillStyle = "#141819";
     const label = e.type === "cache" ? "+" + e.gold : "−" + e.amount;
     ctx.fillText(label, x + 1, y + 1);
-    ctx.fillStyle = e.target === "hero" ? "#ffb593" : shard ? "#a8effc" : "#fff0bb";
+    ctx.fillStyle = e.target === "hero" ? "#ffb593" : ["blast","burn"].includes(e.kind) ? "#ffab62" : shard ? "#a8effc" : "#fff0bb";
     ctx.fillText(label, x, y);
     ctx.restore();
   }
@@ -968,21 +1143,15 @@ function draw(time) {
   requestAnimationFrame(draw);
 }
 function resumeMessage() {
+  if (state.endless) return "Endless Descent · Depth " + state.endless.depth + " · Floor " + state.floor;
   if (state.rift) return "Rift resumed · " + state.mine.plan;
-  return "Shared campaign resumed · " + (state.area === "town" ? "Midgard town" : "Floor " + state.floor + " · " + getMineTheme(state.mine.style).title);
+  return "Resumed · " + (state.area === "town" ? "Midgard town" : "Floor " + state.floor + " · " + getMineTheme(state.mine.style).title);
 }
 function setup() {
   previousTurn = state.turn;
   townUI = createTownUI({state,show,add,stat,para,choice,apply,close: () => sheet.close(),inspectStored});
-  $("save-status").textContent = save.shared ? (save.resumed ? "Saved to host" : "Paired") : "Local";
-  $("message").onclick = () => {
-    if (blocked) return;
-    show("Field journal", "Recent turns", () => {
-      const history = state.turnHistory ?? [];
-      if (!history.length) para("Your next turns will appear here.");
-      for (const entry of history.slice().reverse()) stat("Turn " + entry.turn, entry.text);
-    });
-  };
+  saveStatus(save.shared ? "Paired" : "Saved here");
+  $("message").onclick = journal;
   sheet.addEventListener("cancel", (e) => {
     if (blocked || state.hero.progression.creating) e.preventDefault();
   });
@@ -1066,7 +1235,12 @@ function prepareCampaign(campaign) {
   syncVitals(campaign);
   surveyFloor(campaign);
 }
-openSave(game.createGame, tell, prepareCampaign, text => { $("save-status").textContent = text; })
+function saveStatus(text) {
+  const status = $("save-status");
+  status.textContent = text;
+  status.hidden = !["Save failed", "Sync paused", "Saving…"].includes(text);
+}
+openSave(game.createGame, tell, prepareCampaign, saveStatus)
   .then((s) => {
     save = s;
     state = s.state;
@@ -1086,7 +1260,7 @@ openSave(game.createGame, tell, prepareCampaign, text => { $("save-status").text
           showStartScreen();
         }
       } catch {
-        $("save-status").textContent = "Sync paused";
+        saveStatus("Sync paused");
         tell(
           "Could not resume the paired campaign. Reconnect and reload.",
           true,

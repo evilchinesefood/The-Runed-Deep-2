@@ -1,6 +1,7 @@
 // Style identifies an item family in the save. Visual IDs can be shared by
 // different families and are used for the held, worn, and dropped artwork.
 export const GEAR_CATALOG = {
+  "kiln-breaker": { name:"Kiln Breaker", slot:"weapon", minFloor:4, visual:"kiln-breaker", hands:2, ability:"detonate" },
   "ember-maul": { name: "Ember Maul", slot: "weapon", minFloor: 1, visual: "ember-maul" },
   "watch-sword": { name: "Watchman's Sword", slot: "weapon", minFloor: 1, visual: "watch-sword" },
   "verdigris-axe": { name: "Verdigris Axe", slot: "weapon", minFloor: 1, visual: "verdigris-axe" },

@@ -1,3 +1,3 @@
-# Hero progression backlog
+# Hero progression
 
-- **Second hero slot.** Start another build while keeping the original campaign. Let the player choose which hero to resume on the phone or Mac.
+The second hero slot and shared chest are available in the [Resting Stag](../README.md#create-and-level-a-hero).

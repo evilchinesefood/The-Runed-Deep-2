@@ -37,10 +37,37 @@ function drawArc(ctx, hit, fromShard) {
   ctx.stroke();
 }
 
+export function drawBurning(ctx,x,y,remaining,time) {
+  x = Math.round(x*32); y = Math.round(y*32);
+  ctx.save();
+  ctx.fillStyle="#311b19"; ctx.fillRect(x+1,y+16,13,12);
+  ctx.fillStyle="#fb712d";
+  ctx.beginPath();
+  ctx.moveTo(x+2,y+25);ctx.lineTo(x+3,y+20);ctx.lineTo(x+5,y+21);
+  ctx.lineTo(x+6,y+16+(Math.floor(time/220)%2));ctx.lineTo(x+9,y+22);
+  ctx.lineTo(x+7,y+26);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#ffe69c";ctx.fillRect(x+5,y+22,2,3);
+  // Each ember beside the flame is one remaining damage tick.
+  for(let i=0;i<remaining;i++) ctx.fillRect(x+10,y+24-i*4,2,2);
+  ctx.restore();
+}
+
 export function drawLootEffects(ctx, frames, time) {
   ctx.save();
   for (const event of frames) {
     const age = time - event.start;
+    if (event.type === "detonate" && age >= 0 && age < 480) {
+      const t = age/480, x=event.x*32+16, y=event.y*32+16;
+      ctx.globalAlpha=1-t;
+      ctx.beginPath();
+      ctx.arc(x,y,4+30*t,0,Math.PI*2);
+      ctx.strokeStyle="#fb6427";ctx.lineWidth=5-3*t;ctx.stroke();
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4, reach=6+34*t;
+        ctx.fillStyle=i%2 ? "#ffc364" : "#ffefb1";
+        ctx.fillRect(Math.round(x+reach*Math.cos(angle)),Math.round(y+reach*Math.sin(angle)),3,3);
+      }
+    }
     if (event.type === "shatter" && age >= 0 && age < 340) {
       const progress = age / 340;
       ctx.globalAlpha = 1 - progress;

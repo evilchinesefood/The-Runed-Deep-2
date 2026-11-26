@@ -247,7 +247,7 @@ function rasterFloor(c, map, skin, flooded, sample) {
   c.putImageData(frame, 0, 0);
 }
 
-function bridgePlanks(c, x, y, at, tx, ty) {
+function bridgeDeck(c, x, y, at, tx, ty, skin) {
   // Extend shared deck tiles all the way through a bend. Only the outer wet
   // sides receive rails, keeping the landings and connecting spans open.
   const north = at(tx, ty - 1),
@@ -262,7 +262,8 @@ function bridgePlanks(c, x, y, at, tx, ty) {
   box(c, -16, -16, 32, 32, "#443a32");
   c.save();
   if (vertical) c.rotate(Math.PI / 2);
-  for (let i = -16; i < 16; i += 8) {
+  if (skin.bridgeSprite) drawSprite(c, skin, skin.bridgeSprite, -16, -16);
+  else for (let i = -16; i < 16; i += 8) {
     box(c, i, -16, 7, 32, i === 0 || i === -16 ? "#a67b4e" : "#906943");
     box(c, i, -16, 1, 32, "#c39f72");
     box(c, i + 3, -7, 1, 11, "#795a3a");
@@ -505,8 +506,12 @@ export function paintMine(c, map, mine, lights, tracks) {
     else if (feature.kind === "sluice-gate") drawSluiceGate(c, px, py);
     else if (feature.kind === "foundry-bell") drawFoundryBell(c, px, py);
     else drawSprite(c, skin, kind, px, py);
-    lamp(c, px + 4, py + 55);
-    lights.push([px + 4, py + 42, 65]);
+    const source = skin.featureLights?.[kind];
+    if (source) lights.push([px + source[0], py + source[1], source[2]]);
+    else {
+      lamp(c, px + 4, py + 55);
+      lights.push([px + 4, py + 42, 65]);
+    }
   }
   for (const prop of mine.props ?? []) {
     drawSprite(c, skin, prop.kind, prop.x * TILE, prop.y * TILE);
@@ -523,7 +528,7 @@ export function paintMine(c, map, mine, lights, tracks) {
         else if (wear < 0.055) drawSprite(c, skin, "wear", px, py);
       }
       if (cell === "r") tracks(c, px, py, x, y, at);
-      if (cell === "=") bridgePlanks(c, px, py, at, x, y);
+      if (cell === "=") bridgeDeck(c, px, py, at, x, y, skin);
       if (cell === "w" && noise(x, y, 4) > 0.84) pools.push([px + 12, py + 17]);
       if (cell === "<" || cell === ">")
         stairs(c, px, py, cell === ">", skin.nosing);

@@ -87,3 +87,23 @@ test("concurrent device saves with the same revision keep the winning snapshot",
   const latest = await request(campaign, "GET", campaign.token);
   assert.deepEqual(latest.body, { revision: 1, state: states[winner] });
 });
+
+test("a paired save carries two fully explored heroes and their common chest in one revision", async (t) => {
+  const {campaign} = await host(t);
+  function explored(seed) {
+    const state = createGame(seed);
+    state.descent.lengths = [5,5,5,5,5];
+    state.mine.survey = Object.fromEntries(state.mine.map.entries());
+    for (let floor=2; floor<=25; floor++) state.descent.visited[floor] = structuredClone(state.mine);
+    return state;
+  }
+  const active = explored(22);
+  active.lodge = {active:2, resting:explored(32), serial:1, chest:[{
+    key:1, from:1, item:{id:"loot-1", name:"Storm Bow", style:"shaft-bow", rune:"storm-2"}
+  }]};
+  assert.ok(Buffer.byteLength(JSON.stringify(active)) > 524288);
+  assert.equal((await request(campaign,"PUT",campaign.token,{revision:0,state:active})).status,200);
+  const {body} = await request(campaign,"GET",campaign.token);
+  assert.equal(body.revision,1);
+  assert.deepEqual(body.state,active);
+});

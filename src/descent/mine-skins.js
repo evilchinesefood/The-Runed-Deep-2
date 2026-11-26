@@ -83,6 +83,23 @@ export const mineSkins = {
       wear: [160, 256, 32, 32],
     },
   },
+  glassworks: {
+    src: new URL("./mine-art/glassworks-stone.png", import.meta.url),
+    atlas: new URL("./mine-art/glassworks-furnishings.png", import.meta.url),
+    floor: [0,0,128,128], rock: [128,0,96,64], vein: [128,64,96,64], water:[224,0,32,64],
+    bridgeSprite:"iron-grating", featureLights:{"pot-furnace":[48,46,93], "casting-bed":[56,46,72]},
+    floorAccents:["kiln-drain","slag-spill"], placeNear:"w=",
+    dust:"#a36a4a", depths:"#14131a", door:"#736475", nosing:"#d5a47a",
+    sprites: {
+      "pot-furnace":[0,0,96,64], "casting-bed":[96,0,96,64],
+      "glass-batch":[0,64,32,32], blowpipes:[32,64,32,32],
+      "flash-vent":[64,64,32,32], "flash-vent:spent":[96,64,32,32],
+      rubble:[128,64,32,32], wear:[160,64,32,32],
+      "iron-grating":[64,160,32,32],
+      "kiln-drain":[0,96,96,64], "slag-spill":[96,96,96,64],
+      cache:[0,160,32,32], "cache:open":[32,160,32,32],
+    },
+  },
   cloister: {
     src: new URL("./mine-art/cloister-stone.png", import.meta.url),
     atlas: new URL("./mine-art/cloister-furnishings.png", import.meta.url),

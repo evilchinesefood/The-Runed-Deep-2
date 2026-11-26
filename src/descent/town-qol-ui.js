@@ -1,3 +1,5 @@
+import { openEndless, confirmEndlessRetreat } from "./endless-ui.js";
+import { GEAR_CATALOG } from "./gear-families.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import { enterFromTown, enterFinale, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
 import { comparisonLabels, dropFigure, equipmentComparison, equipmentSlot, protection, SLOT_LABELS } from "./gear.js";
@@ -7,6 +9,21 @@ import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
 import { drawFigure } from "./figures.js";
 import { RIFTS, RIFT_TIERS, SEAL_RIFTS, activeRiftId, campaignComplete, campaignSeals, riftDefinition, riftAccess } from "./rift.js";
 import { riftWeaponRange } from "./gear-catalog.js";
+
+function caption(button, text) {
+  const line = document.createElement("small");
+  line.className = "town-caption";
+  line.textContent = text;
+  button.append(line);
+}
+
+function disclosure(add, title, extraClass = "") {
+  const section = add("details","","town-disclosure " + extraClass);
+  const summary = document.createElement("summary");
+  summary.textContent = title;
+  section.append(summary);
+  return section;
+}
 
 function haulItemRow(button, item, difference, kind, equipped) {
   const weapon = equipmentSlot(item) === "weapon";
@@ -21,10 +38,9 @@ function haulItemRow(button, item, difference, kind, equipped) {
   name.textContent = item.name;
   const details = document.createElement("small");
   const signature = UNIQUES[item.unique];
-  const powers = [item.effect, ABILITIES[signature?.ability]?.name, SOCKET_RUNES[item.rune]?.name].filter(Boolean);
+  const powers = [item.effect, ABILITIES[GEAR_CATALOG[item.style]?.ability]?.name, ABILITIES[signature?.ability]?.name, SOCKET_RUNES[item.rune]?.name].filter(Boolean);
   if (signature && !signature.ability) powers.push("Unique power");
   const detailsText = [base + " base", ...powers];
-  if (weapon && !powers.length) detailsText.push("No effect");
   if (item.set) detailsText.push(SETS[item.set]?.name);
   if (item.cursed) detailsText.push("Cursed");
   if (item.affixes?.length) detailsText.push(item.affixes.length + (item.affixes.length === 1 ? " affix" : " affixes"));
@@ -60,7 +76,7 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
     const theme = getMineTheme(id);
     show("Fresh descent", theme.title, () => {
       para(theme.loot?.hint ?? "All eligible gear can drop here.");
-      para("Start at this section’s first floor. This replaces your current mine, portal and ground loot. You keep your gear, gold and deepest record.");
+      para("Starting here replaces your current mine, portal and ground loot. Your gear, gold and deepest floor carry over.");
       add("h3", "Run modifier");
       const row = add("div", "", "mine-modifiers");
       row.setAttribute("role", "group");
@@ -71,7 +87,7 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
         button.setAttribute("aria-pressed", String(key === modifier));
         button.onclick = () => {
           fresh(id, key);
-          document.querySelector(".mine-modifiers [aria-pressed=true]").focus();
+          document.querySelector(".mine-modifiers [aria-pressed=true]").focus({preventScroll:true});
         };
         row.append(button);
       }
@@ -91,12 +107,24 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
   function hunts() {
     const reached = reachedThemes(state);
     show("Fresh descent", "Choose a hunting ground", () => {
-      for (const id of MINE_SEQUENCE) {
+      const locked = MINE_SEQUENCE.filter(id => !reached.has(id));
+      for (const id of MINE_SEQUENCE.filter(id => reached.has(id))) {
         const theme = getMineTheme(id);
-        choice(theme.title + (reached.has(id) ? "" : " · Unreached") +
-          (theme.loot?.hint ? " — " + theme.loot.hint : ""), () => fresh(id), false, !reached.has(id));
+        const hunt = choice(theme.title,() => fresh(id));
+        if (theme.loot?.hint) caption(hunt,theme.loot.hint);
       }
-      para("Reach a section by taking the stairs to unlock it as a starting point.");
+      if (locked.length) {
+        const details = disclosure(add,locked.length + " unexplored sections");
+        const hint = document.createElement("p");
+        hint.textContent = "Reach a section in the mine to start a hunt there.";
+        details.append(hint);
+        for (const id of locked) {
+          const line = document.createElement("div");
+          line.className = "town-lock";
+          line.textContent = getMineTheme(id).title;
+          details.append(line);
+        }
+      }
       choice("Back", entrance);
     });
   }
@@ -106,7 +134,7 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
     function preview(tier) {
       const range = riftWeaponRange(state, tier);
       show("Mine entrance", destination.title, () => {
-        para("Two elites, then the " + destination.bossName + ". Each elite drops extra gear. The boss drops a rare or better item.");
+        para("Two elites drop extra gear. " + destination.bossName + " guards a rare or better item.");
         stat("Favored loot", getMineTheme(id).loot.hint);
         const row = add("div", "", "rift-tiers");
         row.setAttribute("role", "group");
@@ -120,7 +148,7 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
           button.setAttribute("aria-pressed", String(tier === entry.tier));
           button.onclick = () => {
             preview(entry.tier);
-            document.querySelector(".rift-tiers [aria-pressed=true]").focus();
+            document.querySelector(".rift-tiers [aria-pressed=true]").focus({preventScroll:true});
           };
           row.append(button);
         }
@@ -168,16 +196,36 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
       const difficulty = state.descent.difficulty === "hard" ? "Hard" : "Normal";
       const theme = getMineTheme(state.mine.style);
       const rule = activeMineModifier(state);
-      choice("Continue · Floor " + state.floor + " · " + difficulty + (rule === "none" ? "" : " · " + MINE_MODIFIERS[rule].name), () => descend("continue"), true);
-      if (theme.loot) para(theme.title + " · " + theme.loot.hint);
+      const resume = choice("Continue · Floor " + state.floor, () => descend("continue"), true);
+      caption(resume,[theme.title,difficulty,rule === "none" ? "" : MINE_MODIFIERS[rule].name].filter(Boolean).join(" · "));
       choice("Start a fresh descent", hunts);
-      choice("The Last Binding · " + (campaignComplete(state) ? "Completed" : campaignSeals(state).length + "/4 seals"), binding);
-      for (const [id, destination] of Object.entries(RIFTS)) {
-        const available = riftAvailable(state, id);
-        choice(destination.title + (available ? "" : " · " + destination.unlockHint),
-          () => startRift(id), false, !available);
+      if (campaignComplete(state)) choice("Endless Descent",() => openEndless(state,{show,add,para,stat,choice,apply,close}));
+      const available = Object.keys(RIFTS).filter(id => riftAvailable(state,id));
+      if (available.length) {
+        add("h3","Rifts","town-section");
+        const grid = add("div","","town-rifts");
+        for (const id of available) {
+          const destination = RIFTS[id];
+          const button = choice(destination.title,() => startRift(id));
+          caption(button,"Tier " + riftAccess(state,id).selected);
+          grid.append(button);
+        }
       }
-    });
+      const locked = Object.keys(RIFTS).filter(id => !available.includes(id));
+      if (locked.length) {
+        const details = disclosure(add,locked.length + " locked " + (locked.length === 1 ? "Rift" : "Rifts"));
+        for (const id of locked) {
+          const line = document.createElement("div");
+          const hint = document.createElement("small");
+          line.className = "town-lock";
+          line.textContent = RIFTS[id].title;
+          hint.textContent = RIFTS[id].unlockHint;
+          line.append(hint);
+          details.append(line);
+        }
+      }
+      choice("The Last Binding · " + (campaignComplete(state) ? "Completed" : campaignSeals(state).length + "/4 seals"), binding);
+    }, "E");
   }
   function recap() {
     const haul = state.lastHaul;
@@ -186,7 +234,14 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
     const finale = haul.riftId === "binding";
     const outcome = {cleared:destination.bossName + " defeated", retreated:"Rift abandoned", defeated:"Fallen in the Rift"};
     const riftTitle = destination.title + (haul.riftTier ? " · Tier " + haul.riftTier : "");
-    show(haul.rift ? riftTitle : "Last outing · Floor " + haul.floor, outcome[haul.rift] ?? "Your haul", () => {
+    const endless = haul.endless;
+    const title = endless ? "Endless Descent · Depth " + endless.depth : haul.rift ? riftTitle : "Last outing · Floor " + haul.floor;
+    const summary = endless ? {cleared:"Depth cleared",defeated:"Fallen in the depths",retreated:"Returned to town"}[endless.outcome] : outcome[haul.rift] ?? "Your haul";
+    show(title,summary,() => {
+      if (endless) {
+        stat("Floors reached",endless.floor + " / 3");
+        if (endless.unlocked) para("Depth " + endless.unlocked + " unlocked at the mine entrance.");
+      }
       if (haul.rift === "cleared") {
         if (haul.sealEarned) {
           stat(getMineTheme(haul.sealEarned).title + " seal", campaignSeals(state).length + "/4 seals held");
@@ -211,9 +266,11 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
         }
         if (haul.unlockedRiftTier) para("Tier " + haul.unlockedRiftTier + " unlocked at the mine entrance.");
       }
-      stat("Sellable scrap", haul.ordinary);
+      if (haul.ordinary) stat("Sellable scrap", haul.ordinary);
       if (haul.gold) stat("Gold collected", haul.gold);
       if (haul.recovered.length) stat("Recovered on death", haul.recovered.length);
+      if ((haul.rift || endless) && state.area === "town" && state.returnTile)
+        choice("Return to mine · Floor " + state.floor, () => { close(); apply(portal(state)); },true);
       const inventory = [...Object.keys(SLOT_LABELS).map(slot => state[slot]), ...state.pack];
       const items = haul.itemIds.map(id => inventory.find(item => item?.id === id)).filter(Boolean);
       const rows = items.map(item => {
@@ -223,15 +280,17 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
         const difference = equipped || kind === "blocked" ? 0 : after[stat] - before[stat];
         return {item, kind, difference, equipped};
       });
-      rows.sort((a,b) => b.difference - a.difference);
-      for (const {item, kind, difference, equipped} of rows) {
-        const button = choice(item.name, () => inspectStored(item));
+      const priority = {upgrade:0,tradeoff:1,equal:2,downgrade:3,blocked:4};
+      rows.sort((a,b) => priority[a.kind] - priority[b.kind] || b.difference - a.difference);
+      let more;
+      for (const [i,{item, kind, difference, equipped}] of rows.entries()) {
+        if (i === 3) more = disclosure(add,"Show " + (rows.length - i) + " more " + (rows.length-i === 1 ? "find" : "finds"),"town-haul-more");
+        const button = choice(item.name, () => inspectStored(item,undefined,{label:"Back to haul",open:recap}));
         haulItemRow(button, item, difference, kind, equipped);
+        if (more) more.append(button);
       }
-      if (haul.rift && state.area === "town" && state.returnTile)
-        choice("Return to mine · Floor " + state.floor, () => { close(); apply(portal(state)); });
-      choice(state.area === "town" ? "Back to town" : "Resume", close, !items.length);
+      choice(state.area === "town" ? "Back to town" : "Resume", close);
     });
   }
-  return { entrance, recap, exitRift };
+  return { entrance, recap, exitRift, exitEndless:() => confirmEndlessRetreat(state,{show,para,choice,close,apply}) };
 }

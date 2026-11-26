@@ -72,7 +72,7 @@ test("distinct set pieces, uniques, curses, and a socket can combine; duplicate 
 });
 
 test("guarded strongboxes generate high bases and can directly award every eligible signature", () => {
-  const state = {floor:1,kills:0};
+  const state = {floor:Math.max(...Object.values(GEAR_CATALOG).map(family=>family.minFloor)),kills:0};
   const namedCount = Object.keys(UNIQUES).length +
     Object.values(SETS).reduce((n, set) => n + Object.keys(set.pieces).length, 0);
   const seen = new Set();

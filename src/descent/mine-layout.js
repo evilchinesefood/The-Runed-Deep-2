@@ -12,12 +12,13 @@ const adjacent = [
 const key = (x, y) => x + "," + y;
 
 const plans = {
+  glassworks: ["Furnace line", "Quenching bays", "Casting galleries"],
   branch: ["Haul road", "Shaft junction", "Open excavation"],
   processional: ["Processional way", "Crossing hall", "Burial circuit"],
   cloister: ["Pilgrims’ court", "Twin chapels", "Outer ambulatory"],
 };
 
-function workingGraph(random, network, planIndex) {
+function workingGraph(random, network, planIndex, compact) {
   const family = plans[network] ? network : "branch";
   const variant = planIndex ?? random(3);
   const cells = [];
@@ -32,7 +33,27 @@ function workingGraph(random, network, planIndex) {
   const extend = (parent, dx, dy) =>
     add(cells[parent].col + dx, cells[parent].row + dy, parent);
 
-  if (network === "cloister") {
+  if (compact) {
+    add(0,0);
+    extend(0,1,0);
+    const [dx,dy] = [[1,0],[0,1],[0,-1]][variant];
+    extend(1,dx,dy);
+  } else if (network === "glassworks") {
+    // Parallel hot and cold aisles join at one, two or three crossings.
+    for (let x = 0; x < 3; x++) add(x, 0, x ? x - 1 : undefined);
+    const junction = variant === 0 ? 1 : 0;
+    const cold = extend(junction, 0, 1);
+    if (junction === 1) {
+      extend(cold, -1, 0);
+      extend(cold, 1, 0);
+    } else {
+      const middle = extend(cold, 1, 0);
+      const end = extend(middle, 1, 0);
+      crosscuts.push([end, 2]);
+      if (variant === 2) crosscuts.push([middle, 1]);
+    }
+    extend(1, 0, -1);
+  } else if (network === "cloister") {
     // Two arcades enclose a court of solid ice. Every chapel hangs off the
     // perimeter. Neither the stairs nor an attached cell crosses the court.
     const court = [[0,0], [1,0], [2,0], [2,1], [2,2], [1,2], [0,2], [0,1]];
@@ -461,10 +482,10 @@ function wallProps(grid, rooms, protectedSites, kinds, random) {
   return props;
 }
 
-export function mineLayout(random, style = MINE_SEQUENCE[0], planIndex) {
+export function mineLayout(random, style = MINE_SEQUENCE[0], planIndex, compact = false) {
   const theme = getMineTheme(style);
   const { network, caverns, flooded, rail } = theme.layout;
-  const { plan, planId, cells, edges, cols, rows } = workingGraph(random, network, planIndex);
+  const { plan, planId, cells, edges, cols, rows } = workingGraph(random, network, planIndex, compact);
   const cellW = 19 + random(3),
     cellH = 15 + random(3);
   const grid = Array.from({ length: rows * cellH + 6 }, () =>

@@ -60,6 +60,19 @@ const armor = {
 
 // Material slots on a weapon: the dark outline, shadow, face, hot edge and inlay.
 const weapons = {
+  "kiln-breaker": {
+    palette:["#28232b","#65443f","#925849","#fb702d","#ffe3a5"],
+    facets:[
+      [0,[[-9,-18],[-4,-18],[-2,-16],[3,-17],[5,-20],[10,-18],[9,-9],[4,-6],[1,-8],[-6,-7],[-9,-10]]],
+      [1,[[-8,-16],[-4,-16],[-2,-14],[5,-15],[6,-18],[8,-17],[7,-10],[3,-8],[-6,-9]]],
+      [2,[[-7,-14],[4,-15],[5,-10],[-6,-9]]],
+      [3,[[-6,-13],[-4,-14],[-4,-10],[-6,-10]]],
+      [3,[[-2,-14],[0,-14],[0,-10],[-2,-10]]],
+      [4,[[2,-14],[4,-14],[4,-11],[2,-10]]],
+      [4,[[6,-18],[9,-17],[8,-15],[6,-15]]],
+    ],
+    glint:[2,-13],
+  },
   "ember-maul": {
     palette: ["#302728", "#755031", "#bb7940", "#f1bf6d", "#ffdb94"],
     facets: [
@@ -149,6 +162,8 @@ const accessories = {
   helm: { worn:[6,3], ink:["#414659","#7a8498","#bfc8c6","#ecc689"], rows:[
     ".....ooo.....","...oabbbao...","..oabcbcbao..",".oabbdccbbao.","oabbddccbbaao",
     "oabbbbbbbbaao","oaocccccccooo","oo.........oo"] },
+  "kiln-mitts": {worn:[17,16], ink:["#473336","#a15a3e","#ff922f","#ffde81"],rows:[
+    "....oooo..","..ooacdbo.",".oabccdbo.","oabbccabo.","oaadccabo.",".obbabbbo.","..oddccdo.","..ooooooo."]},
   gloves: { worn:[17,16], ink:["#4b352f","#956341","#d39c61","#e0ba84"], rows:[
     ".ooo.oo.",".obooabo","oabbabco","oabbcbbo","oabbabco",".oaabbao","..odddo.","..oooo.."] },
   boots: { worn:[13,22], ink:["#423433","#875939","#bb7952","#d7b36e"], rows:[

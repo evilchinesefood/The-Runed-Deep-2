@@ -20,7 +20,7 @@ saltCrypt: {
 },
 ```
 
-Choose `branch` for intersecting mine workings, `processional` for burial halls, or `cloister` for a circuit around a sealed court. Each network defines three plans. The campaign chooses a starting plan and cycles through them across consecutive floors. `caverns` runs from 0 to 5 and controls how often flexible rooms become caverns. `flooded` adds water and bridges. `rail` lays track through passages. Each new expedition rolls the section length within its inclusive range and saves its theme order. Keep published IDs available for returning players.
+Choose `branch` for intersecting mine workings, `processional` for burial halls, `cloister` for a circuit around a sealed court, or `glassworks` for two furnace aisles linked by one to three crossings. Each network defines three plans. The campaign chooses a starting plan and cycles through them across consecutive floors. `caverns` runs from 0 to 5 and controls how often flexible rooms become caverns. `flooded` adds water and bridges. `rail` lays track through passages. Each new expedition rolls the section length within its inclusive range and saves its theme order. Keep published IDs available for returning players.
 
 ### Set loot preferences
 
@@ -38,7 +38,7 @@ loot: {
 
 `runeChance` and `curseChance` are percentages per equipment roll. Test rates at the same floor and difficulty to distinguish the theme's effect from depth scaling. See the [loot guide](loot-progression.md) for the available powers and their interactions.
 
-Set `enemyRoster` to an existing roster ID to reuse its inhabitants. For a new roster, add its creatures and favored roles to [the enemy catalog](../src/descent/enemy-catalog.js) and give it a palette in [the figure artwork](../src/descent/enemy-art.js). Keep enemy IDs stable because campaigns store them. Each of the four current sections has nine ordinary roles and a strongbox guardian. Creature health and damage are base values before floor and difficulty scaling.
+Set `enemyRoster` to an existing roster ID to reuse its inhabitants. For a new roster, add its creatures and favored roles to [the enemy catalog](../src/descent/enemy-catalog.js) and give it a palette in [the figure artwork](../src/descent/enemy-art.js). Keep enemy IDs stable because campaigns store them. Each of the five current sections has nine ordinary roles and a strongbox guardian. Creature health and damage are base values before floor and difficulty scaling.
 
 ## 2. Dress the floor
 

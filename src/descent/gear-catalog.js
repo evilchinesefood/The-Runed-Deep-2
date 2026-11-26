@@ -1,3 +1,4 @@
+import { effectiveMineFloor } from "./endless.js";
 import { activeMineModifier } from "./mine-modifiers.js";
 import { rollAffix, RUNES, SETS, UNIQUES } from "./loot-rules.js";
 import { MINE_THEMES } from "./mine-themes.js";
@@ -46,14 +47,14 @@ function rollSignature(style, depth, random, loot) {
 // Selecting a slot first keeps adding another weapon style from diluting armor loot.
 export function randomLootSlot(state, random) {
   const slots = [...new Set(Object.values(GEAR_CATALOG)
-    .filter(family => family.minFloor <= state.floor).map(family => family.slot))];
+    .filter(family => family.minFloor <= effectiveMineFloor(state)).map(family => family.slot))];
   const loot = lootProfile(state);
   return pick(slots, random, slot => loot.slots?.[slot] ?? 1);
 }
 
 function pickStyle(state, slot, random) {
   const available = Object.entries(GEAR_CATALOG).filter(
-    ([, family]) => family.slot === slot && family.minFloor <= state.floor,
+    ([, family]) => family.slot === slot && family.minFloor <= effectiveMineFloor(state),
   );
   if (!available.length) throw new RangeError("No eligible gear family for " + slot);
   const loot = lootProfile(state);
@@ -67,7 +68,7 @@ export function rollGear(state, id, slot, random, milestone = false) {
 
 export function rollStrongboxGear(state, id, random) {
   if (random(3) === 0) {
-    const pool = signatures.filter(s => GEAR_CATALOG[s.style].minFloor <= state.floor);
+    const pool = signatures.filter(s => GEAR_CATALOG[s.style].minFloor <= effectiveMineFloor(state));
     if (pool.length) {
       const loot = lootProfile(state);
       const signature = pick(pool, random, option => {
@@ -96,7 +97,7 @@ function rollFamily(state, id, style, random, {milestone, signature, guaranteedR
   const family = GEAR_CATALOG[style];
   const slot = family.slot;
   const item = { id, name: family.name, style, slot };
-  const lootDepth = state.rift ? activeRiftItemLevel(state) : state.floor + (state.descent?.difficulty === "hard" ? 4 : 0);
+  const lootDepth = state.rift ? activeRiftItemLevel(state) : effectiveMineFloor(state) + (state.descent?.difficulty === "hard" ? 4 : 0);
   // A milestone earns top quality even on a replayed floor. Depth remains
   // the main source of better bases as the hero outgrows the early mines.
   const veteran = milestone ? veteranBonus(state.kills ?? 0) : 0;

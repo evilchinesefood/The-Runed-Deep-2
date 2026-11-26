@@ -24,6 +24,7 @@ test("a chain kill earns XP for each victim, survives death, and points spend on
   confirmCreation(s, {...startingAttributes(),might:10});
   s.area = "mine";
   s.mine.map = ["######","#....#","#....#","######"];
+  s.mine.caches = []; // These two ordinary targets do not guard a generated strongbox.
   Object.assign(s.hero,{x:1,y:1});
   s.weapon.effect = "Chain Lightning";
   s.mine.enemies = [2,3].map(x => ({id:"foe-"+x,name:"Kobold",kind:"kobold",x,y:1,hp:1,maxHp:1}));

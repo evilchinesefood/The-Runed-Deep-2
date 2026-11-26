@@ -27,12 +27,13 @@ test("at equal depth, all themes still drop every family, while their specialtie
     const state = {floor:8, mine:{style}, rng:20261124, kills:30};
     const random = n => roll(state,n);
     const seen = new Set(), runes = new Set(), named = new Set();
-    const count = {heavy:0, gloves:0, bows:0, frost:0, curse:0, leech:0, rune:0, shards:0};
+    const count = {heavy:0, gloves:0, bows:0, frost:0, curse:0, leech:0, rune:0, shards:0, fire:0};
     for (let i = 0; i < trials; i++) {
       const item = rollGear(state, String(i), randomLootSlot(state, random), random);
       seen.add(item.style);
       if (item.rune) runes.add(item.rune);
       if (["ember-maul","cinder-flail"].includes(item.style)) count.heavy++;
+      if (["blast","tinder"].includes(item.rune) || item.style === "kiln-breaker" || item.unique === "glassblower") count.fire++;
       if (item.style === "grip-gloves") count.gloves++;
       if (item.style === "shaft-bow") count.bows++;
       if (item.rune === "rime" || item.unique === "winter") count.frost++;
@@ -54,7 +55,7 @@ test("at equal depth, all themes still drop every family, while their specialtie
 
   for (const [style, metric] of [
     ["winch","heavy"],["winch","gloves"],["cut","bows"],["cut","frost"],
-    ["barrow","curse"],["barrow","leech"],["cloister","shards"],["cloister","rune"],
+    ["barrow","curse"],["barrow","leech"],["cloister","shards"],["cloister","rune"],["glassworks","fire"],
   ]) {
     const favored = samples[style][metric];
     for (const [other, sample] of Object.entries(samples))

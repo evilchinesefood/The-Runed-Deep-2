@@ -1,5 +1,7 @@
 import { ATTRIBUTES } from "./loot-rules.js";
-import { buildStats } from "./gear.js";
+import "./character-menus.css";
+import { drawFigure } from "./figures.js";
+import { heroAppearance, buildStats } from "./gear.js";
 import { confirmCreation, spendPoint, STARTING_BUDGET, startingAttributes } from "./progression.js";
 import { HERO_PRESETS, STARTER_KITS, STARTER_SPELLS, startingEquipment } from "./starting-kits.js";
 import { SPELLS } from "./spells.js";
@@ -51,8 +53,8 @@ function attributeRows(ui, draft, update) {
 
 export function createHeroSheet(state, ui, finished) {
   const draft = startingAttributes();
-  ui.show("New campaign", "Create your hero", () => {
-    ui.para("Pick a starting build, then change any stat, kit or spell. You can lower stats to zero.");
+  ui.show(state.lodge ? "Hero " + state.lodge.active : "New campaign", "Create your hero", () => {
+    ui.add("p", "Choose a build or assign the points yourself.", "build-intro");
     const presets = ui.add("div", "", "creation-presets");
     for (const preset of Object.values(HERO_PRESETS)) {
       const button = document.createElement("button");
@@ -78,11 +80,16 @@ export function createHeroSheet(state, ui, finished) {
       row.append(select);
       return select;
     }
+    const loadout = ui.add("div", "", "creation-loadout");
+    const portrait = document.createElement("canvas");
+    portrait.width = portrait.height = 32;
+    portrait.setAttribute("aria-hidden","true");
+    loadout.append(portrait);
     const kit = picker("Starting kit", Object.entries(STARTER_KITS).map(([id, k]) => [id, k.name]), "buckler");
     const kitPreview = ui.add("small", "", "creation-preview");
     const spell = picker("Starting spell", STARTER_SPELLS.map(s => [s.id, s.name]), "cold-bolt");
     const spellPreview = ui.add("small", "", "creation-preview");
-    ui.add("small", "Every hero also knows " + SPELLS["heal-minor-wounds"].name + ".", "creation-preview");
+    loadout.append(kit.parentElement, spell.parentElement, kitPreview, spellPreview);
     const begin = ui.choice("Begin adventure", () => {
       if (ui.apply(confirmCreation(state, draft, {kit: kit.value, starterSpell: spell.value})).ok) finished();
     }, true);
@@ -91,7 +98,10 @@ export function createHeroSheet(state, ui, finished) {
       const projected = {...state, ...startingEquipment(kit.value)};
       const stats = buildStats({...projected, hero: {...state.hero, attributes: draft}});
       const magic = SPELLS[spell.value];
-      spellPreview.textContent = magic.cost + " mana · " + magic.description;
+      const ctx = portrait.getContext("2d");
+      ctx.clearRect(0, 0, 32, 32);
+      drawFigure(ctx, "hero", 0, 0, 0, {...heroAppearance(projected), facing:{x:1,y:0}});
+      spellPreview.textContent = magic.cost + " mana · " + magic.description + " Also knows Heal.";
       kitPreview.textContent = [
         stats.damage + " damage",
         stats.range > 1 ? stats.range + "-tile range" : "melee",
@@ -102,7 +112,7 @@ export function createHeroSheet(state, ui, finished) {
           && Object.keys(draft).every(key => draft[key] === preset.attributes[key]);
         presets.children[index].setAttribute("aria-pressed", String(matches));
       }
-      balance.textContent = remaining + (remaining === 1 ? " point to place" : " points to place");
+      balance.textContent = remaining ? remaining + (remaining === 1 ? " point to place" : " points to place") : "All points assigned";
       refreshRows(projected, remaining);
       begin.disabled = remaining !== 0;
     }
@@ -114,10 +124,10 @@ export function spendSheet(state, ui, back) {
   const p = state.hero.progression;
   const attributes = state.hero.attributes ?? {};
   ui.show("Level " + p.level, "Spend a point", () => {
-    ui.para(p.points + (p.points === 1 ? " point available." : " points available.") + " Pick an attribute to preview the increase.");
+    ui.add("strong", p.points + (p.points === 1 ? " point available" : " points available"), "point-balance");
     for (const [key, {name}] of Object.entries(ATTRIBUTES)) {
       const current = attributes[key] ?? 0;
-      ui.choice(name + " · " + current + " → " + (current + 1), () => {
+      const pick = ui.choice(name + " · " + current + " → " + (current + 1), () => {
         ui.show("Attribute point", name + " +1", () => {
           ui.stat("Current", impact(state, attributes, key));
           ui.stat("After upgrade", impact(state, {...attributes, [key]:current+1}, key));
@@ -128,6 +138,10 @@ export function spendSheet(state, ui, back) {
           ui.choice("Back", () => spendSheet(state,ui,back));
         });
       });
+      const preview = document.createElement("small");
+      preview.textContent = impact(state, {...attributes, [key]:current+1}, key);
+      pick.append(preview);
+      pick.classList.add("attribute-pick");
     }
     ui.choice("Back to pack", back);
   });
@@ -155,7 +169,7 @@ export function retrainSheet(state, ui, back) {
       ui.choice("Cancel", back);
       function update() {
         const remaining = quote.budget - Object.values(draft).reduce((total, value) => total + value, 0);
-        balance.textContent = remaining + (remaining === 1 ? " point" : " points") + " to reassign";
+        balance.textContent = remaining ? remaining + (remaining === 1 ? " point" : " points") + " to reassign" : entries.every(([key]) => draft[key] === quote.attributes[key]) ? "Lower an attribute to free a point" : "Ready to review";
         refreshRows(state, remaining);
         review.disabled = remaining !== 0 || entries.every(([key]) => draft[key] === quote.attributes[key]);
       }
@@ -174,6 +188,7 @@ export function retrainSheet(state, ui, back) {
         ui.para("Your learned spells stay with you. Future spell ranks use your new base Spirit of " + draft.spirit + ".");
       ui.stat("Retraining fee", price);
       if (quote.gold) ui.stat("Your gold", state.gold);
+      if (state.gold < quote.gold) ui.para("Earn " + (quote.gold - state.gold) + " more gold to retrain.");
       ui.choice("Confirm retraining · " + price, () => {
         const outcome = ui.apply(retrainAttributes(state, draft, quote));
         if (outcome.ok) back();

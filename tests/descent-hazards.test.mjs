@@ -108,7 +108,7 @@ test("new descents store their theme order and old saves retain their original f
   state.descent.visited[2] = structuredClone(state.mine);
   const map = [...state.mine.map], rng = state.rng;
   assert.ok(upgradeMineLayout(state));
-  assert.deepEqual(state.descent.styles, ["winch", "cut", "barrow", "cloister"]);
+  assert.deepEqual(state.descent.styles, MINE_SEQUENCE);
   assert.deepEqual(state.descent.lengths.slice(0, 3), [3, 4, 5]);
   assert.deepEqual(state.mine.map, map);
   assert.equal(state.rng, rng);
@@ -125,4 +125,25 @@ test("approaching an enemy beside a stair keeps the hero on this floor", () => {
   const path = pathTo(state, 4, 1);
   assert.ok(path.length > 0);
   assert.ok(path.every(({ x, y }) => state.mine.map[y][x] !== ">"));
+});
+
+test("a four-section mine behind a suspended Rift gains the Glassworks exactly once", () => {
+  const s = createGame(409);
+  const original = s.descent;
+  original.styles.pop();
+  original.lengths.pop();
+  original.planOffsets.pop();
+  original.visited[2] = structuredClone(s.mine);
+  const visited = structuredClone(original.visited);
+  const oldLengths = [...original.lengths], rng = s.rng;
+  s.rift = {id:"winch",stage:0,checkpoint:{descent:original,mine:s.mine}};
+  s.descent = {styles:["winch"],lengths:[3],firstFloor:4,visited:{}};
+  assert.ok(upgradeMineLayout(s));
+  assert.deepEqual(original.styles,MINE_SEQUENCE);
+  assert.deepEqual(original.lengths.slice(0,4),oldLengths);
+  assert.ok(original.lengths[4] >= 3 && original.lengths[4] <= 5);
+  assert.deepEqual(s.descent.styles,["winch"]);
+  assert.deepEqual(original.visited,visited);
+  assert.equal(s.rng,rng);
+  assert.equal(upgradeMineLayout(s),false);
 });

@@ -110,6 +110,9 @@ export function drawExploredMap(canvas, mine, position) {
   return {
     heroX: ox + (position.x + .5) * size,
     heroY: oy + (position.y + .5) * size,
+    centerOf(point) {
+      return {x: ox + (point.x + .5) * size, y: oy + (point.y + .5) * size};
+    },
     tileAt(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       const px = (clientX - rect.left) * w / rect.width;

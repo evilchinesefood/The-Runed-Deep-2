@@ -1,3 +1,4 @@
+import "./character-menus.css";
 import { powerText } from "./loot-rules.js";
 import { chooseTalent } from "./progression.js";
 import { SPELL_PATHS } from "./spell-paths.js";
@@ -33,27 +34,39 @@ export function talentSheet(state, ui, back) {
     ui.para(bank + (bank === 1 ? " pick" : " picks") + " available · Base Spirit " + spirit + ".");
     if (!eligible.length) ui.para("Your picks are saved. Spend attribute points on Spirit to open the next spell ranks.");
     for (const [group, trees] of groups) {
-      const unfinished = trees.filter(id => talentRank(state, id) < TALENT_TREES[id].ranks.length);
+      const unfinished = trees.filter(id => eligible.includes(id));
       if (!unfinished.length) continue;
       ui.add("h3", group, "pack-group");
       for (const id of unfinished) {
         const rank = talentRank(state, id) + 1;
         const tree = TALENT_TREES[id];
-        const locked = !eligible.includes(id);
         const button = ui.choice("", () => {
           const picked = ui.apply(chooseTalent(state, id, level));
           if (picked.ok && !availableTalents(state)) back();
           else reopen();
-        }, false, locked);
+        });
+        button.classList.add("talent-pick");
         const title = document.createElement("strong");
-        title.textContent = tree.name + " · " + rank + "/" + tree.ranks.length +
-          (locked ? " · Needs " + baseSpiritNeeded(id, rank) + " base Spirit" : "");
+        title.textContent = tree.name + " · " + rank + "/" + tree.ranks.length;
         button.append(title);
         for (const line of rankEffects(tree.ranks[rank - 1], known)) {
           const effect = document.createElement("small");
           effect.textContent = line;
-          button.append(document.createElement("br"), effect);
+          button.append(effect);
         }
+      }
+    }
+    const locked = ids.filter(id => !eligible.includes(id) && talentRank(state, id) < TALENT_TREES[id].ranks.length);
+    if (locked.length) {
+      const details = ui.add("details", "", "talent-locked");
+      const summary = document.createElement("summary");
+      summary.textContent = "Spirit requirements · " + locked.length + " locked";
+      details.append(summary);
+      for (const id of locked) {
+        const rank = talentRank(state, id) + 1;
+        const line = document.createElement("div");
+        line.textContent = TALENT_TREES[id].name + " " + rank + " · " + baseSpiritNeeded(id, rank) + " base Spirit";
+        details.append(line);
       }
     }
     ui.choice("View talent trees", treeIndex);
@@ -67,10 +80,11 @@ export function talentSheet(state, ui, back) {
         : "All trees mastered. Every third level now awards an extra attribute point.");
       for (const [group, trees] of groups) {
         ui.add("h3", group, "pack-group");
+        const grid = ui.add("div", "", "talent-index");
         for (const id of trees) {
           const tree = TALENT_TREES[id];
           const rank = talentRank(state, id);
-          ui.choice(tree.name + " · " + rank + "/" + tree.ranks.length, () => {
+          const entry = ui.choice(tree.name + " · " + rank + "/" + tree.ranks.length, () => {
             ui.show("Talent tree · Base Spirit " + spirit, tree.name, () => {
               tree.ranks.forEach((power, i) => {
                 const needed = baseSpiritNeeded(id, i + 1);
@@ -81,6 +95,7 @@ export function talentSheet(state, ui, back) {
               ui.choice("Back to trees", treeIndex);
             });
           });
+          grid.append(entry);
         }
       }
       if (bank) ui.choice("Back to choices", reopen);
