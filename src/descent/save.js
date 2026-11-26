@@ -1,5 +1,6 @@
-// Only a private launcher link opts a browser into sharing this particular campaign.
-const SLOT = "runed-deep:first-descent:v1";
+// Only a private pairing link opts a browser into a shared campaign.
+const hosted = import.meta.env?.VITE_HOSTED_SAVE === "1";
+const SLOT = "runed-deep:first-descent:v1" + (hosted ? ":" + new URL(".", location.href).pathname : "");
 const pairingKey = SLOT + ":link";
 function read(key) {
   try {
@@ -14,10 +15,6 @@ function write(key, value) {
 export async function openSave(createGame, notify, prepareCampaign, status = () => {}) {
   const incoming = new URLSearchParams(location.hash.slice(1)).get("pair");
   const token = incoming || read(pairingKey);
-  if (incoming) {
-    write(pairingKey, incoming);
-    history.replaceState(null, "", location.pathname + location.search);
-  }
   const localKey = token ? SLOT + ":paired:" + token.slice(0, 10) : SLOT;
   let state = read(localKey),
     rev = 0,
@@ -25,11 +22,11 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
     saving = false,
     stopped = false;
   async function remote(method, data) {
-    return fetch("./session/save", {
+    return fetch(hosted ? "./cloud-save.php" : "./session/save", {
       method,
       cache: "no-store",
       headers: {
-        Authorization: "Bearer " + token,
+        ...(hosted ? { "X-RD2-Pair": token } : { Authorization: "Bearer " + token }),
         "Content-Type": "application/json",
       },
       body: data && JSON.stringify(data),
@@ -42,6 +39,10 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
       if (!response.ok) throw Error();
       const latest = await response.json();
       rev = latest.revision;
+      if (incoming) {
+        write(pairingKey, incoming);
+        history.replaceState(null, "", location.pathname + location.search);
+      }
       if (latest.state) { state = latest.state; resumed = true; }
     } catch {
       throw Error(
@@ -88,6 +89,7 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
   return {
     state,
     shared: !!token,
+    hosted,
     resumed,
     async refresh() {
       if (saving || pending || stopped) return false;
@@ -113,6 +115,11 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
       return true;
     },
     async phoneLink() {
+      if (hosted) {
+        const link = new URL(".", location.href);
+        link.hash = new URLSearchParams({ pair: token }).toString();
+        return link.href;
+      }
       const response = await fetch("./session/link", {
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",

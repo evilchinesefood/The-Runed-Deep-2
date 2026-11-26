@@ -1,8 +1,16 @@
-# Deployment plan
+# Deployment
 
-## First release target
+## Hosted game
 
-Use the existing Mac launcher on trusted Wi-Fi for the first personal release. It already serves the game and lets the phone and desktop take turns on one campaign. Publishing to GitHub runs the Check game workflow. Starting the launcher from a verified revision is the deployment step.
+Production runs at [The Runed Deep 2](https://dev.jdayers.com/rd2/). The webserver serves the game and stores paired campaigns independently of the Mac.
+
+1. Run `npm ci`, `npm run check`, and `npm run build:hosted`. Stage the contents of `dist/` and `deploy/cloud-save.php` together. PHP 8.1+ is required. The endpoint expects its install directory two levels below the hosting account home.
+2. For each new shared campaign, generate 32 random bytes encoded as 64 lowercase hex characters. Provision a private directory under `~/.rd2-campaigns/` named with the SHA-256 hex digest of that token string. Give the hosting PHP user access and set private directories to mode 0700. An empty directory starts a fresh campaign. Open the game with `#pair=TOKEN` once per browser. Keep the link private.
+3. For updates, back up the current release and campaign files outside the document root. Install new assets first, then the PHP handler and HTML entry point. Retain the previous hashed assets for open tabs. Keep campaigns and keys out of the build.
+4. Load the HTTPS URL in a fresh phone-sized browser. Create a hero with a disposable paired campaign. Open that pairing link in a second fresh browser and verify the saved hero resumes. Confirm an unpaired API request receives 403.
+5. To roll back the application, restore the previous entry point, handler and assets together. Preserve current campaign data and check save compatibility on a copy before reverting any data.
+
+## Optional Mac launcher
 
 ## Rehearse the candidate
 
@@ -27,9 +35,3 @@ Use the existing Mac launcher on trusted Wi-Fi for the first personal release. I
 ## Rollback
 
 If either device opens a blank campaign, gear is missing, or a turn fails to sync, close both sessions and stop the launcher. Preserve a separate copy of the post-release save. Restore the pre-release backup and restart the previous release on the same port. Confirm a saved turn synchronizes between the two devices. Restoring the backup rolls progress back to the switch point.
-
-## Optional web release
-
-For a link-playable edition with independent browser saves, publish the contents of the verified `dist/` to a dedicated HTTPS path such as `/rd2/`. Keep the original Rune Deep at `/rd/`. Stage the build in a versioned directory, check the page and assets under the actual URL prefix, then switch the published path. Roll back by pointing it to the prior build. Keep the same public origin for returning browser saves.
-
-Shared saves over the internet need a separate hosting decision. The current paired server is a trusted-LAN service with root-level `/session/save` and `/session/link` routes. An internet-hosted release would need private access, HTTPS, persistent save storage, a tested backup/restore path, and routing for those endpoints. A static upload alone provides browser-local saves.

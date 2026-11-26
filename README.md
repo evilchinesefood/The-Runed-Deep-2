@@ -1,8 +1,8 @@
 # The Runed Deep 2
 
-A phone-first, turn-based dungeon crawler. Walk out of the Resting Stag, find a weapon worth equipping, and bring your haul back to the blacksmith. The desktop browser and phone can share a campaign hosted on your Mac.
+A phone-first, turn-based dungeon crawler. Walk out of the Resting Stag, find a weapon worth equipping, and bring your haul back to the blacksmith. Play in a phone or desktop browser at [The Runed Deep 2](https://dev.jdayers.com/rd2/). Open a private pairing link once on each device to share a server save. Opening the public URL in an unpaired browser starts a browser-local campaign.
 
-## Play on your Mac and phone
+## Optional Mac launcher
 
 Open [Play The Runed Deep 2.command](Play%20The%20Runed%20Deep%202.command) on the Mac. Scan the pairing code with your phone on the same trusted Wi-Fi. You can reopen the code from **Menu → Pair phone on this Wi-Fi**. Keep the launcher running and play on one device at a time. Reload when switching back to an already-open tab.
 

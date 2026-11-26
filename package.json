@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4319 --strictPort",
     "build": "vite build --base=./",
+    "build:hosted": "VITE_HOSTED_SAVE=1 vite build --base=./",
     "preview": "vite preview --host 127.0.0.1 --port 4319 --strictPort",
     "test": "node --test",
     "check": "npm test && npm run build"

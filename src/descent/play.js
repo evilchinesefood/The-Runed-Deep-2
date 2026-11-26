@@ -618,7 +618,9 @@ async function pairPhone() {
     const link = await save.phoneLink();
     show("Shared campaign", "Play on your phone", () => {
       para(
-        "Scan with your phone camera on the same Wi-Fi. Keep the Mac launcher running.",
+        save.hosted
+          ? "Scan with your phone camera or open the private link on another device. Anyone with this link can play your campaign."
+          : "Scan with your phone camera on the same Wi-Fi. Keep the Mac launcher running.",
       );
       const qr = qrcode(0, "M");
       qr.addData(link);
