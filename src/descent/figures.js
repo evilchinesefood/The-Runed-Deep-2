@@ -532,23 +532,25 @@ export function drawFigure(ctx, kind, x, y, time, options = {}) {
 
 const badgeShapes = {
   upgrade: ["..x..", ".xxx.", "xxxxx", "..x..", "..x.."],
+  tradeoff: [".x...x.", "xxx..x.", ".x...x.", ".x..xxx", ".x...x."],
   base: [".xxx.", "..xxx", "..xx.", ".x...", "x...."],
   rare: ["..x..", ".x.x.", "x...x", ".x.x.", "..x.."],
 };
-const badgeColors = { upgrade: "#b4efb1", base: "#f3ca7e", rare: "#c9aeff" };
+const badgeColors = { upgrade: "#b4efb1", tradeoff: "#ffac52", base: "#f3ca7e", rare: "#c9aeff" };
 
 export function drawMarker(ctx, x, y, markers, time) {
   const visible = [...new Set(markers || [])].filter((key) => badgeShapes[key]);
-  let left = Math.round(x + 16 - visible.length * 4);
+  const width = visible.reduce((total,key) => total + badgeShapes[key][0].length + 3, 0);
+  let left = Math.round(x + 16 - width / 2);
   const top = Math.round(y + 1);
   for (const key of visible) {
     ctx.fillStyle = "#151923";
-    ctx.fillRect(left, top, 7, 7);
+    ctx.fillRect(left, top, badgeShapes[key][0].length + 2, 7);
     ctx.fillStyle = badgeColors[key];
     badgeShapes[key].forEach((row, dy) => {
-      for (let dx = 0; dx < 5; dx++)
+      for (let dx = 0; dx < row.length; dx++)
         if (row[dx] === "x") ctx.fillRect(left + 1 + dx, top + 1 + dy, 1, 1);
     });
-    left += 8;
+    left += badgeShapes[key][0].length + 3;
   }
 }

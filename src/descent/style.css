@@ -477,7 +477,10 @@ button.message::after { content: "›"; margin-left: 5px; color: #a7aa90; }
 .haul-total, .haul-comparison { text-align: right; }
 .haul-total { color: #f4d79f; }
 .haul-item .haul-effect { color: #ade0e2; }
-.haul-item .haul-upgrade { color: #c4e5a1; }
+.haul-comparison span { display: block; color: #d0d0bc; }
+.gear-verdict { font-weight: 700; margin: 4px 0 8px; }
+.haul-item .verdict-upgrade, .gear-verdict.verdict-upgrade { color: #b4efb1; }
+.haul-item .verdict-tradeoff, .gear-verdict.verdict-tradeoff { color: #ffb970; }
 
 .gear-slots { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
 .gear-slots button {

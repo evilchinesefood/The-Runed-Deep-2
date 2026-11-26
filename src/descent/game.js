@@ -15,7 +15,8 @@ import {
   buildStats,
   SLOT_LABELS,
   equipItem,
-  projectEquipment,
+  equipPlan,
+  equipmentComparison,
   copperKit,
   dropFigure,
   ensureEarlyGear,
@@ -369,11 +370,9 @@ export function pathTo(state, x, y) {
 export function markers(state, item) {
   const wearing = equippedItem(state, item);
   const weapon = equipmentSlot(item) === "weapon";
-  const projected = projectEquipment(state, item);
-  const before = buildStats(state);
-  const after = buildStats(projected);
+  const {kind} = equipmentComparison(state, item);
   const tags = [];
-  if (projected !== state && (!wearing || after.damage > before.damage || after.armor > before.armor)) tags.push("upgrade");
+  if (kind === "upgrade" || kind === "tradeoff") tags.push(kind);
   if (weapon && item.base > (wearing?.base ?? 0)) tags.push("base");
   if (item.effect || item.rune || item.unique || item.set || item.cursed || item.affixes?.some(a => a.critical) ||
       item.rarity === "rare") tags.push("rare");
@@ -889,7 +888,8 @@ function spoils(state, enemy, events) {
   const newStyle = wearing?.style !== item.style &&
     !state.pack.some((stored) => stored.style === item.style) &&
     !state.mine.drops.some((drop) => drop.item.style === item.style);
-  if (first || milestone || newStyle || item.affixes?.length || markers(state, item).length) {
+  const fillsSlot = !wearing && !equipPlan(state, item).error;
+  if (first || milestone || newStyle || fillsSlot || item.affixes?.length || markers(state, item).length) {
     state.mine.drops.unshift({ ...point(enemy), id, item, earned: true });
     events.push({ type: "drop", ...point(enemy), id, kind: dropFigure(item) });
   } else bankOrdinary(state, 1);

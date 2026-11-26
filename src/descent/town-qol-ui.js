@@ -1,5 +1,5 @@
 import { enterFromTown, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
-import { buildStats, dropFigure, equipPlan, equipmentSlot, projectEquipment, protection, SLOT_LABELS } from "./gear.js";
+import { comparisonLabels, dropFigure, equipmentComparison, equipmentSlot, protection, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, RUNES, SETS, UNIQUES } from "./loot-rules.js";
 import { wornPosition } from "./pack.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
@@ -7,7 +7,7 @@ import { drawFigure } from "./figures.js";
 import { RIFTS, RIFT_TIERS, activeRiftId, riftAccess } from "./rift.js";
 import { riftWeaponRange } from "./gear-catalog.js";
 
-function haulItemRow(button, item, difference, equipped, blocked) {
+function haulItemRow(button, item, difference, kind, equipped) {
   const weapon = equipmentSlot(item) === "weapon";
   const value = weapon ? damage(item) : protection(item);
   const base = weapon ? item.base : item.armor ?? 0;
@@ -36,9 +36,14 @@ function haulItemRow(button, item, difference, equipped, blocked) {
   total.textContent = value + (weapon ? " damage" : " armor");
   const comparison = document.createElement("small");
   comparison.className = "haul-comparison";
-  comparison.textContent = blocked ? "Slot blocked" : equipped ? "Equipped" : difference === 0 ? "Same " + (weapon ? "damage" : "armor") :
-    (difference > 0 ? "+" : "−") + Math.abs(difference) + " vs worn";
-  if (difference > 0) comparison.classList.add("haul-upgrade");
+  comparison.textContent = equipped ? "Equipped" : comparisonLabels[kind];
+  if (!equipped && kind !== "blocked") {
+    comparison.classList.add("verdict-" + kind);
+    const delta = document.createElement("span");
+    const deltaText = difference ? (difference > 0 ? "+" : "−") + Math.abs(difference) : "Same";
+    delta.textContent = deltaText + (weapon ? " damage" : " armor");
+    comparison.append(delta);
+  }
 
   button.classList.add("haul-item");
   button.replaceChildren(icon, name, total, details, comparison);
@@ -167,17 +172,18 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
       if (haul.gold) stat("Gold collected", haul.gold);
       if (haul.recovered.length) stat("Recovered on death", haul.recovered.length);
       const inventory = [...Object.keys(SLOT_LABELS).map(slot => state[slot]), ...state.pack];
-      const before = buildStats(state);
-      const delta = item => {
-        if (wornPosition(state, item)) return 0;
-        const stat = equipmentSlot(item) === "weapon" ? "damage" : "armor";
-        return buildStats(projectEquipment(state, item))[stat] - before[stat];
-      };
       const items = haul.itemIds.map(id => inventory.find(item => item?.id === id)).filter(Boolean);
-      items.sort((a,b) => delta(b) - delta(a));
-      for (const item of items) {
+      const rows = items.map(item => {
+        const equipped = Boolean(wornPosition(state, item));
+        const {kind, before, after} = equipmentComparison(state, item);
+        const stat = equipmentSlot(item) === "weapon" ? "damage" : "armor";
+        const difference = equipped || kind === "blocked" ? 0 : after[stat] - before[stat];
+        return {item, kind, difference, equipped};
+      });
+      rows.sort((a,b) => b.difference - a.difference);
+      for (const {item, kind, difference, equipped} of rows) {
         const button = choice(item.name, () => inspectStored(item));
-        haulItemRow(button, item, delta(item), Boolean(wornPosition(state, item)), Boolean(equipPlan(state, item).error));
+        haulItemRow(button, item, difference, kind, equipped);
       }
       if (haul.rift && state.area === "town" && state.returnTile)
         choice("Return to mine · Floor " + state.floor, () => { close(); apply(portal(state)); });

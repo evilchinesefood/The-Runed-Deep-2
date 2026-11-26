@@ -86,11 +86,11 @@ test("weaker rare weapons and stronger unfinished bases have distinct markers", 
   state.weapon.bonus = 5;
   assert.deepEqual(
     markers(state, { base: 4, bonus: 0, effect: "Chain Lightning" }),
-    ["base", "rare"],
+    ["tradeoff", "base", "rare"],
   );
   assert.deepEqual(
     markers(state, { base: 2, bonus: 0, effect: "Chain Lightning" }),
-    ["rare"],
+    ["tradeoff", "rare"],
   );
 });
 test("a lethal enemy turn returns the hero to town with gear and deepest floor intact", () => {

@@ -21,6 +21,8 @@ At the mine entrance, **Start a fresh descent** shows each section’s favored l
 
 These preferences apply when equipment is generated. Every eligible family and rune can still appear in any section. Rolled equipment can arrive with a removable rune already fitted, including common gear. The chance of a fitted rune is 6% in Cinder Winch and Barrow Breach, 16% in Drowned Cut and 22% in Frostbound Cloister. A curse rolls on 22% of Barrow gear and 6% elsewhere. Town affix rerolls use the standard pool.
 
+On the ground, a green **↑** means equipping the item improves at least one stat or adds an active ability without losing another. Amber **⇅** means you gain something and give something up. Tap the item to see both sides, including the shield a bow would stow. A purely cosmetic swap gets no comparison marker. The hammer still identifies a stronger weapon base for the blacksmith, and the diamond still flags noteworthy properties.
+
 ## Build a loadout
 
 Equip a weapon, off-hand, body, head, hands, feet, cloak, pack, necklace, and two rings. Choose the finger when comparing a ring. Equipping a two-handed bow stows the shield automatically. Tap a visible target up to four tiles away to shoot the Shaft Bow. The pack is wearable gear that improves scrap income. The inventory can hold gear regardless of which pack you wear.

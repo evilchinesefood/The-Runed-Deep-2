@@ -114,6 +114,29 @@ export function buildStats(state) {
   return stats;
 }
 
+export const comparisonLabels = {
+  upgrade: "Straight upgrade", tradeoff: "Tradeoff", equal: "No stat change",
+  downgrade: "Downgrade", blocked: "Slot blocked",
+};
+
+// Compare the hero after equipping, including displaced gear and active set powers.
+// A higher untempered base and progress toward a future set bonus have their own cues.
+export function equipmentComparison(state, item, position) {
+  const before = buildStats(state);
+  const projected = projectEquipment(state, item, position);
+  if (projected === state) return {kind:"blocked", before, after:before};
+  const after = buildStats(projected);
+  let gain = after.abilities.some(id => !before.abilities.includes(id));
+  let loss = before.abilities.some(id => !after.abilities.includes(id));
+  for (const key of Object.keys(before)) {
+    if (typeof before[key] !== "number") continue;
+    if (after[key] > before[key]) gain = true;
+    if (after[key] < before[key]) loss = true;
+  }
+  const kind = gain ? (loss ? "tradeoff" : "upgrade") : (loss ? "downgrade" : "equal");
+  return {kind, before, after};
+}
+
 // Some pre-mantle campaigns already own the original first weapon.
 function isCopperKit(item) {
   return item?.style === "copper-kit" || item?.name === "Miner’s Axe";

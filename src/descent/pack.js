@@ -1,5 +1,5 @@
 import { weaponDamage } from "./blacksmith.js";
-import { buildStats, equipmentSlot, equippedItem, projectEquipment, protection, SLOT_LABELS } from "./gear.js";
+import { equipmentComparison, equipmentSlot, equippedItem, protection, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, SETS } from "./loot-rules.js";
 
 export const statNames = {
@@ -18,10 +18,9 @@ export function itemStat(item) {
     : protection(item) + " armor";
 }
 
-export function compareGear(state, item, position) {
+export function compareGear(state, item, position, comparison = equipmentComparison(state, item, position)) {
   const old = equippedItem(state, item, position);
-  const before = buildStats(state);
-  const after = buildStats(projectEquipment(state, item, position));
+  const {before, after} = comparison;
   const weapon = equipmentSlot(item) === "weapon";
   const rows = [];
   function change(label, from, to, unit = "") {

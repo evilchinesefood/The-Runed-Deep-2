@@ -24,7 +24,7 @@ import { drawFrost, drawLootEffects } from "./loot-effect-art.js";
 import { drawFigure, drawMarker } from "./figures.js";
 import { paintIcon } from "./icons.js";
 import {
-  equipmentSlot, equipPosition, equipPlan, projectEquipment, buildStats, SLOT_LABELS,
+  equipmentSlot, equipPosition, equipPlan, projectEquipment, buildStats, SLOT_LABELS, equipmentComparison, comparisonLabels,
   heroAppearance,
   dropFigure,
   ensureEarlyGear,
@@ -249,6 +249,9 @@ function itemInfo(item) {
 }
 function compareItem(item, position, selectPosition) {
   const plan = equipPlan(state, item, position);
+  const comparison = equipmentComparison(state, item, position);
+  const {kind} = comparison;
+  add("p", comparisonLabels[kind], "gear-verdict verdict-" + kind);
   if (equipmentSlot(item) === "ring") {
     const tabs = add("div", "", "smith-tabs");
     for (const slot of ["ring1", "ring2"]) {
@@ -268,7 +271,7 @@ function compareItem(item, position, selectPosition) {
   for (const displaced of plan.displaced) {
     if (displaced.id !== state[plan.slot]?.id) stat("Moves to pack", displaced.name);
   }
-  for (const [label, value] of compareGear(state, item, plan.slot)) stat(label, value);
+  for (const [label, value] of compareGear(state, item, plan.slot, comparison)) stat(label, value);
   return true;
 }
 function inspectStored(item, position = equipPosition(state, item)) {
@@ -541,7 +544,8 @@ function menu() {
       para("Strongbox Keepers wind up a heavy swing. Defeat the guard and open its chest for gold and rare or better gear.");
       para("Watch for marked traps. Explore side shafts for tools, salvage and strongboxes. Step onto a find to search it.");
     }
-    stat("↑  Green arrow", "Equipment upgrade");
+    stat("↑  Green arrow", comparisonLabels.upgrade);
+    stat("⇅  Amber arrows", comparisonLabels.tradeoff);
     stat("⚒  Brass hammer", "Stronger base");
     stat("◇  Violet diamond", "Rare effect");
     para(
