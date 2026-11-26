@@ -1,7 +1,8 @@
+import { activeMineModifier } from "./mine-modifiers.js";
 import { rollAffix, RUNES, SETS, UNIQUES } from "./loot-rules.js";
 import { MINE_THEMES } from "./mine-themes.js";
 import { GEAR_CATALOG } from "./gear-families.js";
-import { activeRiftTier, RIFT_TIERS } from "./rift.js";
+import { activeRiftItemLevel, RIFT_TIERS } from "./rift.js";
 export { GEAR_CATALOG };
 
 const signatures = [
@@ -13,7 +14,12 @@ const signatures = [
 
 // Missing preferences give the usual one ticket, including for future gear.
 function lootProfile(state) {
-  return MINE_THEMES[state.mine?.style]?.loot ?? {};
+  const loot = MINE_THEMES[state.mine?.style]?.loot ?? {};
+  if (activeMineModifier(state) !== "blood") return loot;
+  return {...loot,
+    affixes:{...loot.affixes, sanguine:4 * (loot.affixes?.sanguine ?? 1)},
+    runes:{...loot.runes, gore:4 * (loot.runes?.gore ?? 1)},
+  };
 }
 
 function pick(pool, random, weight) {
@@ -90,7 +96,7 @@ function rollFamily(state, id, style, random, {milestone, signature, guaranteedR
   const family = GEAR_CATALOG[style];
   const slot = family.slot;
   const item = { id, name: family.name, style, slot };
-  const lootDepth = state.rift ? RIFT_TIERS[activeRiftTier(state) - 1].itemLevel : state.floor + (state.descent?.difficulty === "hard" ? 4 : 0);
+  const lootDepth = state.rift ? activeRiftItemLevel(state) : state.floor + (state.descent?.difficulty === "hard" ? 4 : 0);
   // A milestone earns top quality even on a replayed floor. Depth remains
   // the main source of better bases as the hero outgrows the early mines.
   const veteran = milestone ? veteranBonus(state.kills ?? 0) : 0;

@@ -22,6 +22,9 @@ export const ABILITIES = {
   frost: {name: "Frostbind", description: "Freeze your primary target on hit. Survivors skip their next action and stay icy through your next turn."},
   shatter: {name: "Shatter", description: "Frozen kills send shards to visible foes within 2 tiles for half weapon damage. Each shard can trigger Chain Lightning."},
   conduit: {name: "Hoarfrost Conduit", description: "Your Chain Lightning freezes every foe it strikes, including arcs from shards."},
+  "paired-shards": {name:"Twin Shards", description:"Release two shards per nearby foe. Each shard can trigger Chain Lightning."},
+  "storm-surge": {name:"Storm Surge", description:"Deal 75% damage with each Chain Lightning arc, including shard arcs."},
+  "mana-current": {name:"Mana Current", description:"Restore 1 Mana for each lightning hit."},
   siphon: {name: "Soul Well", description: "Restore 1 mana per kill."},
 };
 
@@ -49,6 +52,24 @@ export const RUNES = {
   iron: {name:"Iron Rune", stats:{block:8}, description:"+8% chance to block an enemy hit."},
   ember: {name:"Ember Rune", stats:{might:2}, description:"+2 Might (+2 weapon damage)."},
 };
+
+// Existing socket and pouch saves store a rune ID. A fused rune is another
+// ID in those same fields. Only the seven base recipes are rolled or crafted.
+const secondRanks = {
+  shard: {bonusAbility:"paired-shards", description:"Frozen kills release two shards per nearby foe. Each shard can arc."},
+  conduit: {bonusAbility:"mana-current", description:"Lightning freezes its targets and restores 1 Mana per lightning hit."},
+  storm: {bonusAbility:"storm-surge", description:"Weapon and shard lightning arcs deal 75% of the triggering hit."},
+  rime: {stats:{might:3}, description:"Freeze your primary target on hit and gain +3 Might."},
+  gore: {stats:{leech:4}, description:"Restore 4 Life per primary weapon hit."},
+  iron: {stats:{block:16}, description:"+16% chance to block an enemy hit."},
+  ember: {stats:{might:4}, description:"+4 Might (+4 weapon damage)."},
+};
+
+export const SOCKET_RUNES = {...RUNES};
+for (const [id, upgrade] of Object.entries(secondRanks)) {
+  const base = RUNES[id];
+  SOCKET_RUNES[id + "-2"] = {...base, ...upgrade, name:base.name + " II"};
+}
 
 export const UNIQUES = {
   hailstone: {name:"Hailstone Band", family:"iron-band", ability:"shatter"},
@@ -131,7 +152,7 @@ export function itemDetails(item) {
       item.cursed ? formatModifier(item.curse.stat, item.curse.value) : "Penalty removed"]);
     rows.push(["Blood pact", "+2 Life on hit"]);
   }
-  const rune = RUNES[item.rune];
+  const rune = SOCKET_RUNES[item.rune];
   rows.push(["Socket", rune ? rune.name + " · " + rune.description : "Empty"]);
   return rows;
 }
@@ -139,5 +160,6 @@ export function itemDetails(item) {
 export function addPower(stats, abilities, power) {
   if (!power) return;
   if (power.ability) abilities.add(power.ability);
+  if (power.bonusAbility) abilities.add(power.bonusAbility);
   for (const [stat, value] of Object.entries(power.stats ?? {})) stats[stat] += value;
 }

@@ -391,11 +391,32 @@ function rimeCantorFigure(c, intent, swing, flash) {
   stroke(c,8,18,1,batonY,ice);
 }
 
+function chaincutterFigure(c, intent, swing, flash) {
+  const ink = color => flash || color;
+  const dark=ink("#26212a"), copper=ink("#c77951"), hair=ink("#e4b688"), steel=ink("#c8d3c7");
+  printBody(c,heavy,2,8,palettes.barrow,flash);
+  // A long copper braid crosses a soot-black leather coat.
+  shape(c,[[5,17],[15,15],[20,17],[24,29],[16,27],[12,30],[5,28]],dark);
+  shape(c,[[6,3],[14,2],[18,5],[17,10],[14,12],[8,10],[6,8]],dark);
+  box(c,9,6,7,5,ink("#b78778")); box(c,10,8,5,1,dark);
+  stroke(c,6,5,13,3,copper,2); stroke(c,7,7,5,14,copper,3);
+  for (const [x,y] of [[5,12],[6,15],[7,18],[9,21]]) box(c,x,y,3,3,hair);
+  stroke(c,8,24,18,19,steel,2);
+  // The oversized bolt cutter pivots around a copper pin at shoulder height.
+  const y=intent?.attack==="shearfall" ? 9 : 13-swing, wide=intent?.attack==="chain-rake" ? 5 : 3;
+  stroke(c,14,26,24,y,dark,4); stroke(c,25,28,24,y,dark,4);
+  stroke(c,15,26,24,y,copper,2); stroke(c,26,28,24,y,copper,2);
+  shape(c,[[23,y+2],[19,y-2],[24-wide,y-8],[25-wide,y-8],[23,y-3],[26,y]],steel);
+  shape(c,[[25,y+2],[29,y-3],[25+wide,y-9],[23+wide,y-7],[26,y-3],[23,y]],steel);
+  box(c,23,y,4,3,dark); box(c,24,y,2,2,ink("#ffd6a0"));
+}
+
 export function drawEnemyFigure(c, enemy, intent, swingPhase, flash) {
   const p = palettes[enemy.theme];
   const wind = Boolean(intent);
   const swing = swingPhase === null ? 0 : Math.round(3*Math.sin(swingPhase*Math.PI));
   const {role,theme} = enemy;
+  if (role === "chaincutter") return chaincutterFigure(c,intent,swing,flash);
   if (role === "rime-cantor") return rimeCantorFigure(c,intent,swing,flash);
   if (role === "cairn-king") return cairnKingFigure(c,intent,swing,flash);
   if (role === "sluice-warden") return sluiceWardenFigure(c,intent,swing,flash);

@@ -59,6 +59,20 @@ Combine Frostbind, Shatter and Chain Lightning. A lethal Frostbind strike can st
 - **Cleanse** removes a cursed item's attribute penalty for 18 gold. Its blood pact keeps granting +2 Life on hit. **Seal** previews the final damage or armor bump and permanently locks the rolls, curse state and socket.
 - In town, salvage an unstarred, unsealed item from the pack for two scrap and recover its fitted rune. Ordinary scrap can be sold in bulk or reserved for crafting.
 
+### Fuse two matching runes
+
+At the blacksmith, recover a rune from unsealed gear or craft a copy in the rune pouch. Tap the rank II preview to compare the effects. Fusing spends exactly two matching loose rank I runes and puts one rank II rune in the pouch. Fitting and removing it work like any other rune.
+
+| Rune | Rank II effect |
+| --- | --- |
+| Shard | Every visible foe within two tiles of a frozen kill receives two shards. Each landed shard can arc with Chain Lightning. |
+| Storm | Weapon lightning and shard lightning deal 75% of the triggering hit. |
+| Conduit | Lightning still freezes and now restores one mana per lightning hit. |
+| Rime | Keep Frostbind and gain three Might. |
+| Blood | Restore four Life per primary weapon hit. |
+| Iron | Gain 16 percentage points of block chance. |
+| Ember | Gain four Might. |
+
 ## Add a new loot type
 
 1. Register a stable family ID in [gear-families.js](../src/descent/gear-families.js). Supply a name, slot, first eligible floor and visual. For example, a new longbow can reuse the existing bow art:

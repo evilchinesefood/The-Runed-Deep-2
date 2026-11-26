@@ -1,4 +1,4 @@
-import {isCantorAttack, isCairnAttack, isFloodAttack} from "./enemy-attacks.js";
+import {isChainAttack, isCantorAttack, isCairnAttack, isFloodAttack} from "./enemy-attacks.js";
 
 // One warning per threatened tile, even when several attacks overlap.
 export function warningTiles(enemies, canSee) {
@@ -7,7 +7,8 @@ export function warningTiles(enemies, canSee) {
     for (const tile of enemy.intent?.tiles ?? []) {
       if (!canSee(tile.x, tile.y)) continue;
       const key = tile.x + "," + tile.y;
-      if (isCantorAttack(enemy.intent.attack)) tiles.set(key, {...tile, chant:enemy.intent.attack});
+      if (isChainAttack(enemy.intent.attack)) tiles.set(key, {...tile, cutter:enemy.intent.attack});
+      else if (isCantorAttack(enemy.intent.attack)) tiles.set(key, {...tile, chant:enemy.intent.attack});
       else if (isCairnAttack(enemy.intent.attack)) tiles.set(key, {...tile, rune:enemy.intent.attack});
       else if (isFloodAttack(enemy.intent.attack)) tiles.set(key, {...tile, flood:true});
       else if (!tiles.has(key)) tiles.set(key, tile);
@@ -19,6 +20,8 @@ export function warningTiles(enemies, canSee) {
 export function warningText(enemies, hero) {
   const ready = enemies.filter(e => e.intent);
   if (!ready.length) {
+    if (enemies.some(e => e.kind === "chaincutter" && e.recovering))
+      return {title:"Sigrun · Recovering", hint:"Strike while her cutters are down"};
     if (enemies.some(e => e.kind === "rime-cantor" && e.recovering))
       return {title:"Rime Cantor · Recovering", hint:"Strike between verses"};
     if (enemies.some(e => e.kind === "cairn-king" && e.recovering))
@@ -30,7 +33,7 @@ export function warningText(enemies, hero) {
   }
   const incoming = ready.find(e => e.intent.tiles.some(t => t.x === hero.x && t.y === hero.y));
   const first = incoming ?? ready[0];
-  const cue = {"frost-chord":"Step up, down, left or right", "storm-verse":"Step diagonally between the bolts", "burial-ring":"Step inside or outside the ring", "grave-cross":"Step diagonally off the cross", "flood-lane":"Step sideways off the arrows", "twin-flood":"Step clear of both flood lanes", "bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
+  const cue = {"chain-rake":"Step toward Sigrun, past the chain", "shearfall":"Step sideways out of the jaws", "frost-chord":"Step up, down, left or right", "storm-verse":"Step diagonally between the bolts", "burial-ring":"Step inside or outside the ring", "grave-cross":"Step diagonally off the cross", "flood-lane":"Step sideways off the arrows", "twin-flood":"Step clear of both flood lanes", "bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
   return {
     title: first.name + " · " + first.intent.label,
     hint: (incoming ? (cue ?? "Move off the marked tiles") : "Keep clear of marked tiles") +
@@ -62,10 +65,37 @@ function drawCantorMark(ctx, x, y, attack, lift = 0) {
   }
 }
 
+function drawCutterMark(ctx,x,y,attack,impact=0) {
+  const rake=attack==="chain-rake";
+  ctx.fillStyle=rake ? "#af6f3a88" : "#93617488";
+  ctx.fillRect(x+1,y+1,30,30);
+  ctx.beginPath();
+  if (rake) {
+    for (const dx of [10,21]) {
+      ctx.moveTo(x+dx-5,y+17-impact); ctx.lineTo(x+dx-4,y+12-impact);
+      ctx.lineTo(x+dx+3,y+10-impact); ctx.lineTo(x+dx+6,y+15-impact);
+      ctx.lineTo(x+dx+4,y+20-impact); ctx.lineTo(x+dx-3,y+22-impact); ctx.closePath();
+    }
+  } else {
+    for (const side of [-1,1]) {
+      ctx.moveTo(x+16+side*(9-impact),y+5); ctx.lineTo(x+16+side*3,y+15);
+      ctx.lineTo(x+16+side*8,y+26);
+    }
+  }
+  ctx.strokeStyle="#30232c"; ctx.lineWidth=5; ctx.stroke();
+  ctx.strokeStyle=rake ? "#ffe4a6" : "#ffdeea"; ctx.lineWidth=2.5; ctx.stroke();
+  ctx.fillStyle=ctx.strokeStyle;
+  for (const dx of [2,26]) for (const dy of [2,27]) ctx.fillRect(x+dx,y+dy,4,3);
+}
+
 export function drawWarningTiles(ctx, tiles) {
   ctx.save();
   for (const tile of tiles) {
     const x = tile.x * 32, y = tile.y * 32;
+    if (tile.cutter) {
+      drawCutterMark(ctx,x,y,tile.cutter);
+      continue;
+    }
     if (tile.chant) {
       drawCantorMark(ctx,x,y,tile.chant);
       continue;
@@ -170,6 +200,10 @@ export function drawEnemyReleases(ctx, frames, time) {
     }
     for (const tile of frame.tiles) {
       const x = tile.x * 32 + 16, y = tile.y * 32 + 16;
+      if (isChainAttack(frame.attack)) {
+        drawCutterMark(ctx,x-16,y-16,frame.attack,Math.round(5*t));
+        continue;
+      }
       if (isCantorAttack(frame.attack)) {
         drawCantorMark(ctx,x-16,y-16,frame.attack,Math.round((frame.attack === "frost-chord" ? 4 : -4) * t));
         continue;

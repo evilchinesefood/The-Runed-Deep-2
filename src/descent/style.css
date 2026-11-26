@@ -552,6 +552,9 @@ button.message::after { content: "›"; margin-left: 5px; color: #a7aa90; }
 #threat-title { font-size: 15px; }
 #threat-hint { margin-top: 2px; font-size: 13px; color: #ffd49b; }
 
+.mine-modifiers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.mine-modifiers button { min-height:44px; padding:4px; border:1px solid #69745c; border-radius:3px; background:#29372e; color:#eee2c8; }
+.mine-modifiers button[aria-pressed="true"] { background:#4f5f41; border:2px solid #dfc380; color:#fff1c3; }
 .rift-tiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 12px 0; }
 .rift-tiers button { min-height: 44px; padding: 4px 0; border: 1px solid #69745c; border-radius: 3px; background: #29372e; color: #eee2c8; }
 .rift-tiers button[aria-pressed="true"] { background: #4f5f41; border: 2px solid #dfc380; color: #fff1c3; font-weight: bold; }

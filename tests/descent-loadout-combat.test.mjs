@@ -144,3 +144,26 @@ test("Conduit needs a lightning hit; Shatter needs a frozen victim and never arc
   assert.ok(second.events.some(e=>e.kind === "shard" && e.target === "other"));
   assert.ok(!second.events.some(e=>e.kind === "lightning"));
 });
+
+test("two Shard II hits independently arc, Storm II raises both arcs and Conduit II restores mana", () => {
+  function volley(upgraded) {
+    const s = arena();
+    const rank = upgraded ? "-2" : "";
+    s.weapon = {...bow, base:8, unique:"winter", rune:"shard" + rank};
+    s.ring1 = {id:"storm", slot:"ring", rune:"storm" + rank};
+    s.neck = {id:"conduit", slot:"neck", rune:"conduit" + rank};
+    s.hero.mp = 0;
+    rat(s,"source",2,2,2);
+    rat(s,"near",3,2,60);
+    rat(s,"far",5,2,60);
+    const {events} = attack(s,"source");
+    return {
+      shards:events.filter(e => e.kind === "shard").map(e => e.amount),
+      arcs:events.filter(e => e.via === "shatter").map(e => e.amount),
+      primaryArc:events.find(e => e.kind === "lightning" && !e.via).amount,
+      mana:s.hero.mp, kills:s.kills,
+    };
+  }
+  assert.deepEqual(volley(false), {shards:[4], arcs:[2], primaryArc:4, mana:0, kills:1});
+  assert.deepEqual(volley(true), {shards:[4,4], arcs:[3,3], primaryArc:6, mana:3, kills:1});
+});

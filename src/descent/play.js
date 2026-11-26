@@ -1,7 +1,8 @@
+import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import "./style.css";
 import qrcode from "qrcode-generator";
 import * as game from "./game.js";
-import { RIFTS, activeRiftId, activeRiftTier, restoreKeeperBests } from "./rift.js";
+import { riftDefinition, activeRiftId, activeRiftTier, restoreKeeperBests } from "./rift.js";
 import { openSpellbook, drawSpellEffects } from "./spellbook-ui.js";
 import { mapSignals } from "./mine-survey.js";
 import { createHeroSheet, spendSheet, retrainSheet } from "./attributes-ui.js";
@@ -131,10 +132,10 @@ function hud() {
     $("place").textContent = "The Resting Stag";
   } else if (state.rift) {
     const rift = state.rift;
-    const destination = RIFTS[activeRiftId(state)];
+    const destination = riftDefinition(activeRiftId(state));
     const gate = !rift.cleared && !state.mine.enemies.length ? " · Stairs open" : "";
-    $("region").textContent = destination.title + " · Tier " + activeRiftTier(state) + gate;
-    $("place").textContent = rift.cleared ? destination.bossName + " defeated" : "Fight " + (rift.stage + 1) + "/3 · " + state.mine.plan;
+    $("region").textContent = destination.title + (activeRiftId(state) === "binding" ? "" : " · Tier " + activeRiftTier(state)) + gate;
+    $("place").textContent = rift.cleared ? destination.bossName + " defeated" : activeRiftId(state) === "binding" ? destination.bossName : "Fight " + (rift.stage + 1) + "/3 · " + state.mine.plan;
   } else {
     const progress = game.mineProgress(state);
     const theme = getMineTheme(progress.style);
@@ -143,7 +144,8 @@ function hud() {
       state.floor +
       " / " +
       (state.descent.firstFloor + progress.totalFloors - 1);
-    $("place").textContent = theme.title;
+    const rule = activeMineModifier(state);
+    $("place").textContent = theme.title + (rule === "none" ? "" : " · " + MINE_MODIFIERS[rule].name);
   }
   for (const id of ["hp", "mp"]) {
     const max = id === "hp" ? h.maxHp : h.maxMp;
@@ -171,6 +173,8 @@ function apply(result) {
   const events = result.events ?? [];
   const riftLoot = events.find(e => e.type === "rift-reward");
   if (riftLoot) tell(riftLoot.name + (riftLoot.rank === "boss" ? " earned. Claim your haul." : " earned. The stairs are open."));
+  const eliteLoot = events.find(e => e.type === "elite-reward");
+  if (eliteLoot) tell("Elite Hunt reward · " + eliteLoot.name);
   const level = events.findLast(e => e.type === "level");
   if (level) {
     const talent = events.some(event => event.type === "level" && event.talent);
@@ -466,7 +470,7 @@ function floorMap() {
   const inTown = state.area === "town";
   const position = inTown ? state.returnTile : state.hero;
   let centerMap;
-  show(state.rift ? RIFTS[activeRiftId(state)].title + " · Fight " + (state.rift.stage + 1) : getMineTheme(state.mine.style).title + " · Floor " + state.floor, state.mine.plan ?? "Explored floor", () => {
+  show(state.rift ? riftDefinition(activeRiftId(state)).title + " · Fight " + (state.rift.stage + 1) : getMineTheme(state.mine.style).title + " · Floor " + state.floor, state.mine.plan ?? "Explored floor", () => {
     const viewport = add("div", "", "survey-viewport");
     const canvas = document.createElement("canvas");
     viewport.append(canvas);
@@ -529,15 +533,17 @@ function menu() {
       "Tap a passage to follow it to the next choice. Travel pauses for enemies and new finds. Tap an enemy once per attack. A bow reaches visible foes up to four tiles away.",
     );
     if (state.rift) {
-      const destination = RIFTS[activeRiftId(state)];
-      stat(destination.title, "Fight " + (state.rift.stage + 1) + " of 3");
-      para("Clear each room to open its stairs. " + destination.bossHint + " Claim your haul after the boss falls.");
+      const destination = riftDefinition(activeRiftId(state));
+      stat(destination.title, activeRiftId(state) === "binding" ? "Final encounter" : "Fight " + (state.rift.stage + 1) + " of 3");
+      para((activeRiftId(state) === "binding" ? "" : "Clear each room to open its stairs. ") + destination.bossHint + " Claim your haul after the boss falls.");
     } else if (state.area === "mine") {
       const progress = game.mineProgress(state);
       stat(
         getMineTheme(progress.style).title,
         "Floor " + progress.sectionFloor + " of " + progress.sectionLength,
       );
+      const rule = activeMineModifier(state);
+      if (rule !== "none") stat(MINE_MODIFIERS[rule].name, MINE_MODIFIERS[rule].description);
       if (getMineTheme(progress.style).loot) para(getMineTheme(progress.style).loot.hint);
       para("Approach a door to open it. Stairs lead up or down one floor.");
       para("Striped tiles show where a foe will strike. Read its attack above the map, then step clear, interrupt it, or finish it this turn.");
@@ -863,6 +869,14 @@ function draw(time) {
         ctx.strokeStyle = "#dfc5fc";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(ex * 32 + 2, ey * 32 + 2, 28, 28);
+      }
+      if (e.mineElite) {
+        const x = Math.round(ex * 32), y = Math.round(ey * 32);
+        ctx.fillStyle = "#241724";
+        ctx.fillRect(x+1,y+3,12,9);
+        ctx.fillStyle = "#ffcf70";
+        ctx.fillRect(x+3,y+6,8,4);
+        for (const dx of [3,6,10]) ctx.fillRect(x+dx,y+4,1,3);
       }
       if (e.intent) drawWindupBadge(ctx, ex * 32, ey * 32);
       if (e.frozen || e.chilled) drawFrost(ctx, ex, ey);

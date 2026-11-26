@@ -1,5 +1,5 @@
 import { GEAR_CATALOG } from "./gear-families.js";
-import { addPower, AFFIXES, ATTRIBUTES, RUNES, SETS, STAT_LABELS, UNIQUES } from "./loot-rules.js";
+import { addPower, AFFIXES, ATTRIBUTES, SOCKET_RUNES, SETS, STAT_LABELS, UNIQUES } from "./loot-rules.js";
 import { addTalentPowers } from "./talents.js";
 
 const copperKitName = "Copper Pick & Buckler";
@@ -80,7 +80,7 @@ export function buildStats(state) {
     stats.armor += protection(item);
     addPower(stats, abilities, GEAR_CATALOG[item.style]);
     addPower(stats, abilities, UNIQUES[item.unique]);
-    addPower(stats, abilities, RUNES[item.rune]);
+    addPower(stats, abilities, SOCKET_RUNES[item.rune]);
     if (item.effect === "Chain Lightning") abilities.add("chain");
     for (const affix of item.affixes ?? []) {
       const def = AFFIXES[affix.id];

@@ -1,6 +1,7 @@
 // Threatened cells are captured when an enemy raises its weapon. The same
 // cells drive the board overlay, saved campaign and eventual damage check.
 const labels = {
+  "chain-rake":"Chain Rake", "shearfall":"Shearfall",
   "frost-chord": "Frost Chord", "storm-verse": "Storm Verse",
   "burial-ring": "Burial Ring", "grave-cross": "Grave Cross",
   "flood-lane": "Flood Lane", "twin-flood": "Twin Flood", "valve-bash": "Valve Bash",
@@ -91,7 +92,35 @@ function planCairnAttack(enemy, hero, canStep, occupied, map) {
   return null;
 }
 
+export const isChainAttack = attack => attack === "chain-rake" || attack === "shearfall";
+
+function planChainAttack(enemy, hero, canStep, occupied, map) {
+  const dx = hero.x-enemy.x, dy = hero.y-enemy.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 5) return null;
+  const forward = Math.abs(dx) > Math.abs(dy) ? {x:Math.sign(dx),y:0} : {x:0,y:Math.sign(dy)};
+  const target = {x:hero.x, y:hero.y};
+  const tileAt = (depth,side) => ({x:target.x+depth*forward.x-side*forward.y,
+    y:target.y+depth*forward.y+side*forward.x});
+  const attacks = enemy.nextChainAttack === "shearfall" ? ["shearfall","chain-rake"] : ["chain-rake","shearfall"];
+  for (const attack of attacks) {
+    const rake = attack === "chain-rake";
+    const exits = rake ? [-1,0,1].map(side=>tileAt(-1,side)) : [-1,1].map(side=>tileAt(0,side));
+    if (!exits.some(t=>canStep(hero,t) && !occupied(t) && !same(t,enemy) && !"<>".includes(map[t.y][t.x]))) continue;
+    const tiles = [];
+    for (let depth = rake ? 0 : -2; depth <= (rake ? 1 : 2); depth++) {
+      const width = rake ? 3 : Math.abs(depth);
+      for (let side = -width; side <= width; side++) {
+        const tile = tileAt(depth,side);
+        if (canStep({x:tile.x-1,y:tile.y},tile)) tiles.push(tile);
+      }
+    }
+    return {attack,label:labels[attack],target,tiles};
+  }
+  return null;
+}
+
 export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
+  if (role === "chaincutter") return planChainAttack(enemy,hero,canStep,occupied,map);
   if (role === "cairn-king") return planCairnAttack(enemy,hero,canStep,occupied,map);
   if (role === "sluice-warden") {
     const flood = planFlood(enemy, hero, map, canStep, occupied);
@@ -184,5 +213,5 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
 }
 
 export function recoversAfter(attack) {
-  return isCantorAttack(attack) || isCairnAttack(attack) || isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
+  return isChainAttack(attack) || isCantorAttack(attack) || isCairnAttack(attack) || isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
 }

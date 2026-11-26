@@ -1,4 +1,4 @@
-import { RIFTS } from "./rift.js";
+import { riftDefinition } from "./rift.js";
 import { SPELLS } from "./spells.js";
 import { enemyDefinition } from "./enemy-catalog.js";
 
@@ -10,7 +10,8 @@ export function recordTurn(state, previousTurn, result) {
   if (!result.ok || previousTurn === state.turn) return;
   const lines = [];
   for (const e of result.events ?? []) {
-    if (e.type === "rift-reward") lines.push((e.rank === "boss" ? RIFTS[e.riftId ?? "winch"].bossName : "Elite") + " reward: " + e.name + ".");
+    if (e.type === "elite-reward") lines.push("Elite Hunt reward: " + e.name + ".");
+    if (e.type === "rift-reward") lines.push((e.rank === "boss" ? riftDefinition(e.riftId ?? "winch").bossName : "Elite") + " reward: " + e.name + ".");
     if (e.type === "windup") lines.push(e.name + " prepares " + e.label + ".");
     if (e.type === "release") lines.push(e.name + " used " + e.label + (e.hit ? "." : " and missed."));
     if (e.type === "key") lines.push("Strongbox unlocked. It holds rare or better gear.");
@@ -25,6 +26,7 @@ export function recordTurn(state, previousTurn, result) {
     if (e.type === "shatter") lines.push("Shatter burst from the frozen foe.");
     if (e.type === "chill" && e.via === "conduit") lines.push("Hoarfrost Conduit froze the arc target.");
     if (e.type === "freeze") lines.push("Frost stopped an enemy turn.");
+    if (e.type === "mana-current") lines.push("Mana Current restored 1 mana.");
     if (e.type === "siphon") lines.push("Siphon restored 1 mana.");
     if (e.type === "leech") lines.push("Drained " + e.amount + " life.");
     if (e.type === "kill") lines.push((e.name ?? enemyDefinition(e.kind)?.name ?? "Enemy") + " slain.");

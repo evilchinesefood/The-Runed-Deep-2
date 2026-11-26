@@ -84,7 +84,13 @@ const rimeCantor = {
   theme:"cloister", hp:90, damage:9,
 };
 
+const chaincutter = {
+  id:"chaincutter", name:"Sigrun Chaincutter", role:"chaincutter", silhouette:"keeper",
+  theme:"barrow", hp:112, damage:11,
+};
+
 export function enemyDefinition(enemyOrKind) {
+  if ((enemyOrKind?.kind ?? enemyOrKind) === chaincutter.id) return chaincutter;
   if ((enemyOrKind?.kind ?? enemyOrKind) === rimeCantor.id) return rimeCantor;
   if ((enemyOrKind?.kind ?? enemyOrKind) === cairnKing.id) return cairnKing;
   if ((enemyOrKind?.kind ?? enemyOrKind) === sluiceWarden.id) return sluiceWarden;

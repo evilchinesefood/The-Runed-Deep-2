@@ -144,7 +144,19 @@ const cloister = [
   },
 ];
 
-const chambers = {winch, cut, barrow, cloister};
+const binding = [{
+  style:"barrow", title:"The Last Binding",
+  rows:[
+    "###############", "###############", "###############",
+    "#####.....#####", "###....@....###", "##...........##",
+    "#.............#", "#.............#", "##.........>.##",
+    "###....<....###", "#####.....#####", "###############",
+  ],
+  feature:{x:7,y:2,kind:"giant-shackle"},
+  props:[{x:4,y:3,kind:"urns"}, {x:10,y:3,kind:"votives"}],
+}];
+
+const chambers = {winch, cut, barrow, cloister, binding};
 
 export function createRiftRoom(stage, id = "winch") {
   const chamber = chambers[id]?.[stage];
@@ -154,7 +166,7 @@ export function createRiftRoom(stage, id = "winch") {
     return {x:chamber.rows[y].indexOf(mark), y};
   }
   return {
-    layoutVersion:3, style:id, plan:chamber.title, planId:stage,
+    layoutVersion:3, style:chamber.style ?? id, plan:chamber.title, planId:stage,
     map:chamber.rows.map(row => row.replace("@", ".")),
     entry:position("<"), exit:position(">"), spawn:position("@"),
     rooms:[{cx:7,cy:6,w:9,h:6}],

@@ -1,5 +1,5 @@
 import { protection, SLOT_LABELS, weaponDamage } from "./gear.js";
-import { rollAffix, RUNES } from "./loot-rules.js";
+import { rollAffix, RUNES, SOCKET_RUNES } from "./loot-rules.js";
 import { syncVitals } from "./hero-vitals.js";
 import { roll } from "./random.js";
 
@@ -39,14 +39,14 @@ function pay(state, cost) {
 }
 
 function socketRune(state, item, rune) {
-  if (rune !== null && (!Object.hasOwn(RUNES, rune) || !(state.runes?.[rune] > 0)))
+  if (rune !== null && (!Object.hasOwn(SOCKET_RUNES, rune) || !(state.runes?.[rune] > 0)))
     return fail("Craft or remove that rune first.");
   if (rune === (item.rune ?? null)) return fail("Select a different rune.");
   const bag = state.runes ??= {};
   if (item.rune) bag[item.rune] = (bag[item.rune] ?? 0) + 1;
   if (rune) bag[rune]--;
   item.rune = rune;
-  return done(rune ? RUNES[rune].name + " fitted to " + item.name + "." : "Rune returned to your pouch.");
+  return done(rune ? SOCKET_RUNES[rune].name + " fitted to " + item.name + "." : "Rune returned to your pouch.");
 }
 
 function workshopAction(state, slot, action, choice) {
@@ -54,6 +54,30 @@ function workshopAction(state, slot, action, choice) {
     return fail("Visit the blacksmith in town.");
   const p = smithPreview(state, slot);
   if (!p) return fail("Select equipped gear.");
+  if (action === "recover-rune") {
+    const owned = [...state.pack, ...Object.keys(SLOT_LABELS).map(key => state[key])];
+    const source = owned.find(gear => gear && gear.id === choice);
+    if (!source?.rune || source.locked) return fail("Select an unsealed item with a fitted rune.");
+    return socketRune(state, source, null);
+  }
+  if (action === "fuse") {
+    if (!Object.hasOwn(RUNES, choice)) return fail("Select a rank I rune.");
+    const count = state.runes?.[choice] ?? 0;
+    if (!Number.isInteger(count) || count < 2) return fail("Requires two matching rank I runes in your pouch.");
+    const upgraded = choice + "-2";
+    state.runes[choice] -= 2;
+    state.runes[upgraded] = (state.runes[upgraded] ?? 0) + 1;
+    return done(SOCKET_RUNES[upgraded].name + " forged and added to your pouch.");
+  }
+  if (action === "craft") {
+    if (!Object.hasOwn(RUNES, choice)) return fail("Select a rune recipe.");
+    const problem = pay(state, runeCost);
+    if (problem) return problem;
+    const bag = state.runes ??= {};
+    bag[choice] = (bag[choice] ?? 0) + 1;
+    return done(RUNES[choice].name + " crafted and added to your rune pouch.");
+  }
+
   if (p.locked) return fail("This item is permanently sealed.");
   const item = state[slot];
 
@@ -74,22 +98,7 @@ function workshopAction(state, slot, action, choice) {
   }
   if (item.enchantOffers || item.affixOffer)
     return fail("Accept or keep the pending workshop roll first.");
-  if (action === "recover-rune") {
-    const owned = [...state.pack, ...Object.keys(SLOT_LABELS).map(key => state[key])];
-    const source = owned.find(gear => gear && gear.id === choice);
-    if (!source?.rune || source.locked) return fail("Select an unsealed item with a fitted rune.");
-    return socketRune(state, source, null);
-  }
   if (action === "socket") return socketRune(state, item, choice);
-  if (action === "craft") {
-    if (!Object.hasOwn(RUNES, choice)) return fail("Select a rune recipe.");
-    const problem = pay(state, runeCost);
-    if (problem) return problem;
-    const bag = state.runes ??= {};
-    bag[choice] = (bag[choice] ?? 0) + 1;
-    return done(RUNES[choice].name + " crafted and added to your rune pouch.");
-  }
-
   if (!["temper", "enchant", "reforge", "cleanse", "rune", "seal"].includes(action))
     return fail("Select a workshop service.");
   if (action === "reforge" && (!Number.isInteger(choice) || !item.affixes?.[choice]))

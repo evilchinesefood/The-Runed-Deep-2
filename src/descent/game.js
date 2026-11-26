@@ -1,4 +1,5 @@
-import { activeRiftId, activeRiftTier, makeRiftMine, riftAccess, riftCampaign, RIFTS, RIFT_DEPTH, RIFT_TIERS, unlockNextRiftTier } from "./rift.js";
+import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
+import { activeRiftId, activeRiftTier, campaignComplete, campaignSeals, makeRiftMine, riftAccess, riftCampaign, riftDefinition, RIFTS, SEAL_RIFTS, RIFT_DEPTH, RIFT_TIERS, unlockNextRiftTier } from "./rift.js";
 import { planEnemyAttack, recoversAfter } from "./enemy-attacks.js";
 import { enemyDefinition, floorEnemies } from "./enemy-catalog.js";
 import { SPELLS, spellDamage } from "./spells.js";
@@ -91,10 +92,10 @@ function weapon(id, name, base, effect = null) {
 // Early three-section saves stored lengths alone, in this fixed order.
 const legacyMineStyles = ["winch", "cut", "barrow"];
 
-function newDescent(rng, difficulty = "normal") {
+function newDescent(rng, difficulty = "normal", modifier = "none") {
   return {
     firstFloor: 1,
-    difficulty,
+    difficulty, modifier,
     styles: [...MINE_SEQUENCE],
     lengths: MINE_SEQUENCE.map((id) => {
       const { minFloors, maxFloors } = getMineTheme(id);
@@ -141,11 +142,21 @@ function makeMine(state, rng = state) {
     const maxHp = state.descent.difficulty === "hard" ? Math.ceil(normalHp * 1.5) : normalHp;
     return { x, y, id:"foe-" + i, kind:enemy.id, name:enemy.name, hp:maxHp, maxHp };
   });
+  if (activeMineModifier(state) === "elite") {
+    const candidates = enemies.slice(1).filter(foe => !mine.caches.some(cache => cache.guardId === foe.id));
+    const elite = candidates.length ? candidates[roll(rng, candidates.length)] : enemies[0];
+    if (elite) {
+      elite.mineElite = true;
+      elite.name = "Elite " + elite.name;
+      elite.maxHp *= 2;
+      elite.hp = elite.maxHp;
+    }
+  }
   return { ...mine, enemies, drops: [] };
 }
 
 export function upgradeMineLayout(state) {
-  if (!state.riftProgress && (state.riftDifficulty || (state.rift && activeRiftId(state) === "winch"))) state.riftProgress = {...riftAccess(state)};
+  if (!state.riftProgress && (state.riftDifficulty || state.lastHaul?.rift === "cleared" || (state.rift && activeRiftId(state) === "winch"))) state.riftProgress = {...riftAccess(state)};
   if (state.rift) return false;
   if (state.mine.layoutVersion >= 3) {
     let changed = false;
@@ -438,7 +449,8 @@ function enemyHit(state, e, base, stats, events) {
     events.push({ type: "block", target: "hero", ...point(state.hero) });
     return "";
   }
-  const amount = Math.max(1, base + Math.floor((state.floor - 1) / 2) +
+  const modifierDamage = activeMineModifier(state) === "blood" ? 3 : e.mineElite ? 2 : 0;
+  const amount = Math.max(1, base + modifierDamage + Math.floor((state.floor - 1) / 2) +
     (state.rift ? RIFT_TIERS[activeRiftTier(state) - 1].damageBonus : state.descent.difficulty === "hard" ? 2 : 0) - stats.armor -
     (spellActive(state, "shield") ? SPELLS.shield.power : 0));
   state.hero.hp = Math.max(0, state.hero.hp - amount);
@@ -509,6 +521,8 @@ function enemyTurn(state, events) {
       }
       events.push({ ...event, hit });
       if (recoversAfter(intent.attack)) e.recovering = true;
+      if (definition.role === "chaincutter")
+        e.nextChainAttack = intent.attack === "chain-rake" ? "shearfall" : "chain-rake";
       if (definition.role === "rime-cantor")
         e.nextCantorAttack = intent.attack === "frost-chord" ? "storm-verse" : "frost-chord";
       if (definition.role === "cairn-king")
@@ -530,7 +544,7 @@ function enemyTurn(state, events) {
       continue;
     }
     if (canStep(e, state.hero)) {
-      if (definition.role === "cairn-king" || definition.role === "rime-cantor") continue; // Leave a trapped hero time to reposition.
+      if (["chaincutter","cairn-king","rime-cantor"].includes(definition.role)) continue; // Leave a trapped hero time to reposition.
       const death = enemyHit(state, e, definition.damage, stats, events);
       if (death) return death;
     } else {
@@ -560,6 +574,21 @@ export function enterRift(state, tier, id = "winch") {
   if (tier === undefined) tier = progress.selected;
   if (!Number.isInteger(tier) || tier < 1 || tier > progress.unlocked)
     return result(false, "Clear the previous Rift tier to enter this one.");
+  const entered = startRift(state, id, tier);
+  riftCampaign(state, id).riftProgress = {...progress, selected:tier};
+  return entered;
+}
+
+export function enterFinale(state) {
+  if (state.rift || state.area !== "town" || at(TOWN_MAP, state.hero.x, state.hero.y) !== "E")
+    return result(false, "Visit the mine entrance to open The Last Binding.");
+  if (campaignSeals(state).length < SEAL_RIFTS.length)
+    return result(false, "Earn all four Rift seals to open The Last Binding.");
+  return startRift(state, "binding", 1);
+}
+
+function startRift(state, id, tier) {
+  const destination = riftDefinition(id);
   const mine = makeRiftMine(0, tier, id);
   const checkpoint = {mine:state.mine, descent:state.descent, floor:state.floor,
     returnTile:point(state.returnTile ?? state.mine.entry)};
@@ -567,8 +596,8 @@ export function enterRift(state, tier, id = "winch") {
   if (!state.riftProgress) state.riftProgress = {...riftAccess(state)};
   state.reachedThemes = [...reachedThemes(state)];
   state.rift = {id, stage:0, tier, cleared:false, checkpoint};
-  riftCampaign(state, id).riftProgress = {...progress, selected:tier};
-  state.descent = {difficulty:tier > 1 ? "hard" : "normal", styles:[id], lengths:[3], firstFloor:RIFT_DEPTH, visited:{}};
+  if (mine.enemies[0].riftRank === "boss") state.rift.keeperEntryTurn = state.turn;
+  state.descent = {difficulty:tier > 1 ? "hard" : "normal", styles:[mine.style], lengths:[destination.encounters.length], firstFloor:RIFT_DEPTH, visited:{}};
   state.mine = mine;
   state.floor = RIFT_DEPTH;
   state.area = "mine";
@@ -576,7 +605,7 @@ export function enterRift(state, tier, id = "winch") {
   state.haul = null;
   outing(state);
   Object.assign(state.hero, mine.entry);
-  return result(true, RIFTS[id].title + " · " + mine.plan, [{type:"rift-room", stage:0}]);
+  return result(true, destination.title + " · " + mine.plan, [{type:"rift-room", stage:0}]);
 }
 
 // All dropped Rift gear is already earned. Collect it before discarding an arena.
@@ -597,10 +626,12 @@ function finishRift(state, outcome, events) {
   closeOuting(state, outcome === "defeated" ? collected : []);
   state.lastHaul.rift = outcome;
   state.lastHaul.riftId = id;
-  state.lastHaul.riftTier = activeRiftTier(state);
+  if (id !== "binding") state.lastHaul.riftTier = activeRiftTier(state);
+  if (state.rift.sealEarned) state.lastHaul.sealEarned = state.rift.sealEarned;
+  if (state.rift.campaignCompleted) state.lastHaul.campaignCompleted = true;
   if (state.rift.unlockedTier) state.lastHaul.unlockedRiftTier = state.rift.unlockedTier;
   if (outcome === "cleared" && Number.isInteger(state.rift.keeperTurns)) {
-    const tier = state.lastHaul.riftTier;
+    const tier = activeRiftTier(state);
     const history = campaign.keeperTurnsByTier ??= {};
     state.lastHaul.previousKeeperTurns = history[tier] ?? null;
     state.lastHaul.keeperTurns = state.rift.keeperTurns;
@@ -615,7 +646,7 @@ function finishRift(state, outcome, events) {
   state.area = "town";
   Object.assign(state.hero, townStart);
   events.push({type:"haul"}, {type:"rift-end", riftId:id, outcome});
-  const title = {cleared:RIFTS[id].bossName + " defeated.", retreated:"You left the Rift.", defeated:"You wake at the Resting Stag."};
+  const title = {cleared:riftDefinition(id).bossName + " defeated.", retreated:"You left the Rift.", defeated:"You wake at the Resting Stag."};
   return title[outcome] + " Your mine portal is waiting.";
 }
 
@@ -638,16 +669,17 @@ function riftStairBlock(state, down) {
   return null;
 }
 
-export function enterFromTown(state, mode = "continue", startTheme = MINE_SEQUENCE[0]) {
+export function enterFromTown(state, mode = "continue", startTheme = MINE_SEQUENCE[0], modifier = "none") {
   if (state.area !== "town" || at(TOWN_MAP, state.hero.x, state.hero.y) !== "E")
     return result(false, "Walk to the mine entrance.");
   if (mode === "continue") return enterMine(state, true);
   if (!["normal", "hard"].includes(mode)) return result(false, "Choose a difficulty.");
+  if (!Object.hasOwn(MINE_MODIFIERS, modifier)) return result(false, "Choose a mine modifier.");
   const reached = reachedThemes(state);
   if (!MINE_SEQUENCE.includes(startTheme) || !reached.has(startTheme))
     return result(false, "Reach that mine section before starting a hunt there.");
   state.reachedThemes = [...reached];
-  state.descent = newDescent(state, mode);
+  state.descent = newDescent(state, mode, modifier);
   const section = state.descent.styles.indexOf(startTheme);
   state.floor = state.descent.firstFloor + state.descent.lengths.slice(0, section).reduce((sum, n) => sum + n, 0);
   state.deepest = Math.max(state.deepest, state.floor);
@@ -712,7 +744,7 @@ function useStairs(state, down) {
     if (down) {
       state.reachedThemes = [...reachedThemes(state)];
       state.floor = 1;
-      state.descent = newDescent(state, descent.difficulty ?? "normal");
+      state.descent = newDescent(state, descent.difficulty ?? "normal", descent.modifier);
       state.mine = makeMine(state);
       ensureEarlyGear(state);
       return result(
@@ -906,6 +938,13 @@ function awardKill(state, enemy, stats, events) {
   }
   awardExperience(state, enemy, events, Boolean(chest));
   spoils(state, enemy, events);
+  if (enemy.mineElite && activeMineModifier(state) === "elite") {
+    const id = "elite-loot-" + state.kills;
+    const random = n => roll(state, n);
+    const item = rollGear(state, id, randomLootSlot(state, random), random);
+    state.mine.drops.unshift({...point(enemy), id, item, earned:true});
+    events.push({type:"drop", ...point(enemy), id, kind:dropFigure(item)}, {type:"elite-reward", name:item.name});
+  }
   if (state.rift && enemy.riftRank) {
     const id = "rift-loot-" + state.kills;
     const random = n => roll(state, n);
@@ -915,7 +954,12 @@ function awardKill(state, enemy, stats, events) {
     events.push({type:"drop", ...point(enemy), id, kind:dropFigure(item)}, {type:"rift-reward", riftId:activeRiftId(state), rank:enemy.riftRank, name:item.name});
     if (boss) {
       if (Number.isInteger(state.rift.keeperEntryTurn)) state.rift.keeperTurns = state.turn - state.rift.keeperEntryTurn;
-      unlockNextRiftTier(state);
+      if (activeRiftId(state) === "binding") {
+        if (!campaignComplete(state)) state.rift.campaignCompleted = true;
+        riftCampaign(state, "binding").completed = true;
+      } else {
+        unlockNextRiftTier(state);
+      }
       state.rift.cleared = true;
     }
   }
@@ -927,6 +971,10 @@ function awardKill(state, enemy, stats, events) {
 
 function arcTarget(state, from) {
   return visibleEnemies(state).find(e => e !== from && distance(e, from) <= 3);
+}
+
+function arcDamage(amount, stats) {
+  return Math.ceil(amount * (stats.abilities.includes("storm-surge") ? 0.75 : 0.5));
 }
 
 function strike(state, enemy, amount, events, from, kind, stats, spellId) {
@@ -952,20 +1000,26 @@ function strike(state, enemy, amount, events, from, kind, stats, spellId) {
       ...(hit.via ? {via: hit.via} : {}),
       ...(hit.spellId ? {spellId: hit.spellId} : {}),
     });
+    if (hit.kind === "lightning" && has("mana-current") && state.hero.mp < state.hero.maxMp) {
+      state.hero.mp++;
+      events.push({type:"mana-current", amount:1, ...point(state.hero)});
+    }
     if (!target.hp) {
       awardKill(state, target, stats, events);
       if (has("shatter") && (target.frozen || target.chilled)) {
         events.push({type: "shatter", target: target.id, ...point(target)});
         for (const nearby of visibleEnemies(state)) {
           if (distance(nearby, target) <= 2) {
-            hits.push({enemy: nearby, from: target, kind: "shard", amount: Math.ceil(stats.damage / 2)});
+            const shard = {enemy: nearby, from: target, kind: "shard", amount: Math.ceil(stats.damage / 2)};
+            hits.push(shard);
+            if (has("paired-shards")) hits.push(shard);
           }
         }
       }
     }
     if (hit.kind === "shard" && has("chain")) {
       hits.push({from: target, kind: "lightning",
-        amount: Math.ceil(hit.amount / 2), via: "shatter"});
+        amount: arcDamage(hit.amount, stats), via: "shatter"});
     }
   }
 }
@@ -994,7 +1048,7 @@ export function attack(state, id) {
   const secondary = Math.max(1, Math.ceil(amount / 2));
   if (stats.abilities.includes("chain")) {
     const second = arcTarget(state, enemy);
-    if (second) strike(state, second, secondary, events, enemy, "lightning", stats);
+    if (second) strike(state, second, arcDamage(amount, stats), events, enemy, "lightning", stats);
   }
   if (stats.abilities.includes("cleave")) {
     for (const other of visibleEnemies(state)) {

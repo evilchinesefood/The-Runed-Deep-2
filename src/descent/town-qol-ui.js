@@ -1,10 +1,11 @@
-import { enterFromTown, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
+import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
+import { enterFromTown, enterFinale, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
 import { comparisonLabels, dropFigure, equipmentComparison, equipmentSlot, protection, SLOT_LABELS } from "./gear.js";
-import { ABILITIES, RUNES, SETS, UNIQUES } from "./loot-rules.js";
+import { ABILITIES, SOCKET_RUNES, SETS, UNIQUES } from "./loot-rules.js";
 import { wornPosition } from "./pack.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
 import { drawFigure } from "./figures.js";
-import { RIFTS, RIFT_TIERS, activeRiftId, riftAccess } from "./rift.js";
+import { RIFTS, RIFT_TIERS, SEAL_RIFTS, activeRiftId, campaignComplete, campaignSeals, riftDefinition, riftAccess } from "./rift.js";
 import { riftWeaponRange } from "./gear-catalog.js";
 
 function haulItemRow(button, item, difference, kind, equipped) {
@@ -20,7 +21,7 @@ function haulItemRow(button, item, difference, kind, equipped) {
   name.textContent = item.name;
   const details = document.createElement("small");
   const signature = UNIQUES[item.unique];
-  const powers = [item.effect, ABILITIES[signature?.ability]?.name, RUNES[item.rune]?.name].filter(Boolean);
+  const powers = [item.effect, ABILITIES[signature?.ability]?.name, SOCKET_RUNES[item.rune]?.name].filter(Boolean);
   if (signature && !signature.ability) powers.push("Unique power");
   const detailsText = [base + " base", ...powers];
   if (weapon && !powers.length) detailsText.push("No effect");
@@ -51,21 +52,37 @@ function haulItemRow(button, item, difference, kind, equipped) {
 
 
 export function createTownUI({ state, show, add, stat, para, choice, apply, close, inspectStored }) {
-  function descend(mode, theme) {
+  function descend(mode, theme, modifier) {
     close();
-    apply(enterFromTown(state, mode, theme));
+    apply(enterFromTown(state, mode, theme, modifier));
   }
-  function fresh(id) {
+  function fresh(id, modifier = "none") {
     const theme = getMineTheme(id);
     show("Fresh descent", theme.title, () => {
       para(theme.loot?.hint ?? "All eligible gear can drop here.");
       para("Start at this section’s first floor. This replaces your current mine, portal and ground loot. You keep your gear, gold and deepest record.");
-      choice("Start on Normal", () => descend("normal", id), true);
+      add("h3", "Run modifier");
+      const row = add("div", "", "mine-modifiers");
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", "Run modifier");
+      for (const [key, rule] of Object.entries(MINE_MODIFIERS)) {
+        const button = document.createElement("button");
+        button.textContent = rule.name;
+        button.setAttribute("aria-pressed", String(key === modifier));
+        button.onclick = () => {
+          fresh(id, key);
+          document.querySelector(".mine-modifiers [aria-pressed=true]").focus();
+        };
+        row.append(button);
+      }
+      para(MINE_MODIFIERS[modifier].description);
+      choice("Start on Normal", () => descend("normal", id, modifier), true);
       choice("Start on Hard", () => {
         show("Fresh descent · Hard", theme.title, () => {
           para("Enemies have 50% more life and hit for 2 more damage before armor. Gear rolls four item levels higher.");
-          choice("Enter " + theme.title + " on Hard", () => descend("hard", id), true);
-          choice("Back", () => fresh(id));
+          stat("Run modifier", MINE_MODIFIERS[modifier].name);
+          choice("Enter " + theme.title + " on Hard", () => descend("hard", id, modifier), true);
+          choice("Back", () => fresh(id, modifier));
         });
       });
       choice("Back", hunts);
@@ -126,19 +143,35 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
   }
   function exitRift() {
     if (state.rift.cleared) return apply(leaveRift(state));
-    show(RIFTS[activeRiftId(state)].title, "Leave the Rift?", () => {
+    show(riftDefinition(activeRiftId(state)).title, "Leave the Rift?", () => {
       para("Return to town with the gear you’ve earned. Your next Rift starts at the first fight.");
       choice("Stay in the Rift", close, true);
       choice("Leave for town", () => { close(); apply(leaveRift(state)); });
+    });
+  }
+  function binding() {
+    const seals = campaignSeals(state);
+    show("Beneath the mountain", "The Last Binding", () => {
+      para(campaignComplete(state) ? "The giant sleeps. The seals remember the last battle." :
+        "Four chains vanish through a stone door. Each Tier 1 Rift guardian carries a seal for one of its locks.");
+      for (const id of SEAL_RIFTS)
+        stat(getMineTheme(id).title, seals.includes(id) ? "✓ Seal held" : RIFTS[id].bossName + " · Tier 1");
+      if (seals.length === 4) {
+        if (!campaignComplete(state)) para("Beyond the door, Sigrun cuts the giant’s last chain. She would wake it to break the mountain and bury the gods’ prison.");
+        choice(campaignComplete(state) ? "Challenge Sigrun again" : "Face Sigrun Chaincutter", () => { close(); apply(enterFinale(state)); }, true);
+      }
+      choice("Back", entrance);
     });
   }
   function entrance() {
     show("Mine entrance", "Head underground", () => {
       const difficulty = state.descent.difficulty === "hard" ? "Hard" : "Normal";
       const theme = getMineTheme(state.mine.style);
-      choice("Continue · Floor " + state.floor + " · " + difficulty, () => descend("continue"), true);
+      const rule = activeMineModifier(state);
+      choice("Continue · Floor " + state.floor + " · " + difficulty + (rule === "none" ? "" : " · " + MINE_MODIFIERS[rule].name), () => descend("continue"), true);
       if (theme.loot) para(theme.title + " · " + theme.loot.hint);
       choice("Start a fresh descent", hunts);
+      choice("The Last Binding · " + (campaignComplete(state) ? "Completed" : campaignSeals(state).length + "/4 seals"), binding);
       for (const [id, destination] of Object.entries(RIFTS)) {
         const available = riftAvailable(state, id);
         choice(destination.title + (available ? "" : " · " + destination.unlockHint),
@@ -149,11 +182,21 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
   function recap() {
     const haul = state.lastHaul;
     if (!haul) return;
-    const destination = RIFTS[haul.riftId ?? "winch"];
+    const destination = riftDefinition(haul.riftId ?? "winch");
+    const finale = haul.riftId === "binding";
     const outcome = {cleared:destination.bossName + " defeated", retreated:"Rift abandoned", defeated:"Fallen in the Rift"};
     const riftTitle = destination.title + (haul.riftTier ? " · Tier " + haul.riftTier : "");
     show(haul.rift ? riftTitle : "Last outing · Floor " + haul.floor, outcome[haul.rift] ?? "Your haul", () => {
       if (haul.rift === "cleared") {
+        if (haul.sealEarned) {
+          stat(getMineTheme(haul.sealEarned).title + " seal", campaignSeals(state).length + "/4 seals held");
+          if (campaignSeals(state).length === 4) para("The Last Binding is open at the mine entrance.");
+        }
+        if (haul.campaignCompleted) {
+          stat("Campaign complete", "The Last Binding");
+          para("Sigrun’s shears fall silent. You set the four seals into the broken clasp. The giant draws one slow breath and sleeps. Above you, the lamps of the Resting Stag burn steady.");
+          para("Your hero can return to the mine, hunt higher Rift tiers, or challenge Sigrun again.");
+        }
         if (Number.isInteger(haul.keeperTurns)) {
           const turns = n => n + (n === 1 ? " turn" : " turns");
           const best = Number.isInteger(haul.bestKeeperTurns) ? " · Best " + haul.bestKeeperTurns : "";
@@ -161,9 +204,9 @@ export function createTownUI({ state, show, add, stat, para, choice, apply, clos
           if (Number.isInteger(haul.previousKeeperTurns)) {
             const delta = haul.keeperTurns - haul.previousKeeperTurns;
             const pace = delta ? Math.abs(delta) + (delta < 0 ? " fewer" : " more") + " this time" : "Same pace";
-            stat("Previous Tier " + haul.riftTier + " clear", turns(haul.previousKeeperTurns) + " · " + pace);
+            stat(finale ? "Previous victory" : "Previous Tier " + haul.riftTier + " clear", turns(haul.previousKeeperTurns) + " · " + pace);
           } else {
-            para("First recorded clear on Tier " + haul.riftTier + ".");
+            para(finale ? "First victory over Sigrun." : "First recorded clear on Tier " + haul.riftTier + ".");
           }
         }
         if (haul.unlockedRiftTier) para("Tier " + haul.unlockedRiftTier + " unlocked at the mine entrance.");

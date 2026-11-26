@@ -84,8 +84,16 @@ Each elite opens the route forward and gives an extra gear roll. Each boss award
 
 After victory, tap **Claim**. The haul recap shows turns spent in the boss chamber through the killing blow, your previous clear, and your personal best for that rift and tier. Existing Bell Keeper records stay with Cinder Winch. Choose **Return to mine** to resume at your saved tile, or visit the blacksmith first. If you retreat or die, you keep earned gear and can resume the mine through the town portal.
 
+## The Last Binding
+
+Clear Tier 1 in Cinder Winch, Drowned Cut, Barrow Breach, and Frostbound Cloister to earn the four seals. The mine entrance shows which guardians still hold one. Existing tier unlocks count automatically. With all four seals, open **The Last Binding** to face Sigrun Chaincutter in a single chamber. Her first defeat ends the campaign and earns a level-16 rare-or-better reward. Claim it in town, return to your exact mine tile, or challenge her again for a faster clear.
+
 ## Between runs
 
 The mine entrance offers **Continue** or a fresh hunt on Normal or Hard. Pick any section you have reached to begin at its first floor and hunt its favored gear. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.
+
+For a fresh descent, choose one optional modifier before selecting Normal or Hard. **Elite Hunt** marks one foe per floor with a gold crown. It has double Life, hits for two additional damage before armor, and drops an extra item. **Blood Price** adds three damage to incoming enemy hits and gives Vampiric affixes and Blood Runes four times their usual selection weight on eligible gear. **None** uses the section’s ordinary rules. The choice stays with the mine through town visits, floor changes, death and reload. Rifts and the final chamber use their own rules.
+
+At the blacksmith, open **Rune pouch** to fuse two matching loose runes into one Rank II rune. See the [rune effects and fusion rules](docs/loot-progression.md).
 
 Review the latest haul from the pack. The pack groups finds by equipment type. Open **Equipped gear** for all 11 slots or **Character stats** to see how attributes, powers and sets combine. Tap a quiet corridor to follow its bends to the next junction or obstacle. On the explored map, drag to pan and tap explored ground to walk there. Once you discover the downstairs, **↓ Stairs** retraces an explored route to the landing. Travel pauses for enemies and newly visible doors, stairs, loot, traps, or caches. Tap the stairs themselves when you want to change floors. Tap the latest message for recent turns. When using a paired campaign, wait for **Saved to host** before switching devices.

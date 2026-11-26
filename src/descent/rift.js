@@ -10,6 +10,8 @@ export const RIFT_TIERS = [
   { tier:5, healthMultiplier:4.5, damageBonus:14, itemLevel:20 },
 ];
 
+export const SEAL_RIFTS = ["winch","cut","barrow","cloister"];
+
 export const RIFTS = {
   winch: {
     title:"Cinder Winch Rift", bossName:"Bell Keeper", bossLabel:"Keeper", unlockHint:"Reach floor 4",
@@ -49,6 +51,22 @@ export const RIFTS = {
   },
 };
 
+// The finale has one fight and no tier ladder. Its timing record is independent.
+const finale = {
+  itemLevel:16, title:"The Last Binding", bossName:"Sigrun Chaincutter", bossLabel:"Chaincutter",
+  bossHint:"Step toward Sigrun over the dragged chain. When her shears rise, step sideways.",
+  encounters:[{kind:"chaincutter", name:"Sigrun Chaincutter"}],
+};
+
+export const riftDefinition = id => id === "binding" ? finale : RIFTS[id];
+
+export function campaignSeals(state) {
+  // Tier 2 is a permanent receipt for a first clear, including in old saves.
+  return SEAL_RIFTS.filter(id => riftAccess(state,id).unlocked >= 2);
+}
+
+export const campaignComplete = state => state.riftsById?.binding?.completed === true;
+
 export const activeRiftId = state => state.rift?.id ?? "winch";
 
 // Original campaigns store Cinder progress directly on the campaign object.
@@ -61,6 +79,10 @@ export function riftCampaign(state, id) {
 const oldTier = difficulty => difficulty === "hard" ? 2 : 1;
 export function activeRiftTier(state) {
   return state.rift.tier ?? oldTier(state.rift.difficulty);
+}
+
+export function activeRiftItemLevel(state) {
+  return riftDefinition(activeRiftId(state)).itemLevel ?? RIFT_TIERS[activeRiftTier(state) - 1].itemLevel;
 }
 
 export function riftAccess(state, id = "winch") {
@@ -84,6 +106,7 @@ export function unlockNextRiftTier(state) {
   // An in-flight legacy Hard run can earn its first recorded victory here.
   progress.selected = cleared;
   if (next > progress.unlocked) {
+    if (cleared === 1 && SEAL_RIFTS.includes(id)) state.rift.sealEarned = id;
     progress.unlocked = next;
     state.rift.unlockedTier = next;
   }
@@ -109,7 +132,7 @@ export function restoreKeeperBests(state) {
 
 export function makeRiftMine(stage, tier, id = "winch") {
   const mine = createRiftRoom(stage, id);
-  const {encounters} = RIFTS[id];
+  const {encounters} = riftDefinition(id);
   const {kind, name} = encounters[stage];
   const boss = stage === encounters.length - 1;
   const base = enemyDefinition(kind).hp + 3 * (RIFT_DEPTH - 1);
