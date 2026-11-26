@@ -1,3 +1,7 @@
+import { setWorkbench, workbenchItem } from "./workbench.js";
+import { eyeIcon, watchItemControls } from "./gear-watch-ui.js";
+import { watchedEffects, watchLabel } from "./gear-watch.js";
+import { markSalvage, salvageEligible } from "./marked-salvage.js";
 import { lodgeOf, selectHero, replaceActiveHero } from "./lodge.js";
 import { heroSlots, sharedChest } from "./lodge-ui.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
@@ -8,6 +12,7 @@ import { townServices } from "./town-services.js";
 
 import qrcode from "qrcode-generator";
 import * as game from "./game.js";
+import { temperCrossover } from "./blacksmith.js";
 import { riftDefinition, activeRiftId, activeRiftTier, restoreKeeperBests } from "./rift.js";
 import { openSpellbook, drawSpellEffects } from "./spellbook-ui.js";
 import { mapSignals } from "./mine-survey.js";
@@ -27,7 +32,7 @@ import { getMineTheme } from "./mine-themes.js";
 import { enemyDefinition } from "./enemy-catalog.js";
 import { warningTiles, warningText, drawWarningTiles, drawWindupBadge, drawEnemyReleases } from "./enemy-warnings.js";
 import { drawTerrain } from "./terrain.js";
-import { drawBurning, drawFrost, drawLootEffects } from "./loot-effect-art.js";
+import { drawAshEmber, drawBurning, drawFrost, drawLootEffects } from "./loot-effect-art.js";
 import { drawFigure, drawMarker } from "./figures.js";
 import { paintIcon } from "./icons.js";
 import {
@@ -36,8 +41,12 @@ import {
   dropFigure,
   ensureEarlyGear,
 } from "./gear.js";
-import { ABILITIES, ATTRIBUTES, SETS, itemDetails } from "./loot-rules.js";
+import { ABILITIES, AFFIXES, ATTRIBUTES, SETS, itemDetails, affixRollText, perfectAffixes } from "./loot-rules.js";
 import { abilityName, compareGear, itemStat, nextLoot, packItems, recentGearIds, statNames, wornPosition } from "./pack.js";
+import { openCompendium } from "./compendium-ui.js";
+import { openItemEntry } from "./item-entry.js";
+import { linkItemTerms } from "./item-reference-ui.js";
+import { readyPowers } from "./power-readiness.js";
 import { openSave } from "./save.js";
 
 const $ = (id) => document.getElementById(id);
@@ -82,7 +91,9 @@ function clearAim() {
   aimedSpell = undefined;
   $("cancel-aim").hidden = true;
 }
+let renderCurrentSheet;
 function show(tag, title, body, service) {
+  renderCurrentSheet = () => show(tag, title, body, service);
   clearAim();
   walking++;
   trail = [];
@@ -126,6 +137,9 @@ function hud() {
   floorMarkers = new Map();
   const town = state.area === "town",
     h = state.hero;
+  const ready = readyPowers(state);
+  $("ready-powers").hidden = !ready;
+  if ($("ready-powers").textContent !== ready) $("ready-powers").textContent = ready;
   const foes = game.visibleEnemies(state);
   dangerTiles = warningTiles(foes, (x, y) => game.visibleAt(state, x, y));
   const warning = warningText(foes, h);
@@ -283,7 +297,7 @@ function wornPreview(preview) {
 }
 
 let packView = "All";
-function gearDetails(title, rows) {
+function detailRows(title, rows) {
   if (!rows.length) return;
   const panel = add("details", "", "gear-details");
   const toggle = document.createElement("summary");
@@ -298,10 +312,49 @@ function gearDetails(title, rows) {
     panel.append(row);
   }
 }
+function previewHunt(hunt) {
+  const body = $("sheet-body");
+  // Keep the exact Compendium search or item entry alive while browsing tiers.
+  const title = $("sheet-title").textContent, tag = $("sheet-tag").textContent;
+  const scroll = body.scrollTop;
+  const nodes = [...body.childNodes];
+  const back = () => {
+    show(tag, title, () => body.append(...nodes));
+    body.scrollTop = scroll;
+  };
+  townUI.previewHunt(hunt, back);
+}
+
+function walkToEntrance(onArrival) {
+  sheet.close();
+  const y = game.TOWN_MAP.findIndex(row => row.includes("E"));
+  walk(game.TOWN_MAP[y].indexOf("E"), y, {onArrival});
+}
+function openItemReference(entry, source) {
+  const body = $("sheet-body");
+  const redraw = renderCurrentSheet;
+  const scrollTop = body.scrollTop;
+  const expanded = [...body.querySelectorAll("details")].map(panel => panel.open);
+  const sourceIndex = [...body.querySelectorAll(".item-term")].indexOf(source);
+  const back = () => {
+    redraw();
+    [...body.querySelectorAll("details")].forEach((panel, i) => { panel.open = expanded[i] ?? false; });
+    body.querySelectorAll(".item-term")[sourceIndex]?.focus({preventScroll:true});
+    body.scrollTop = scrollTop;
+  };
+  openItemEntry(state, {show, add, para, stat, choice, apply, back, previewHunt}, entry.category, entry.id);
+}
+
 function itemInfo(item) {
+  const names = (item.affixes ?? []).map(affix => AFFIXES[affix.id]?.name).filter(Boolean);
+  if (names.length) stat("Affixes", names.join(" · "));
+  for (const affix of perfectAffixes(item))
+    add("p", "♛ Perfect roll · " + affixRollText(item, affix), "perfect-roll");
   const rows = itemDetails(item);
   if (item.locked) rows.push(["Finish", "Permanently sealed"]);
-  gearDetails("Item details · " + (item.rarity ?? "common"), rows);
+  detailRows("Item details · " + (item.rarity ?? "common"), rows);
+  watchItemControls(state,item,add,apply);
+  linkItemTerms($("sheet-body"), item, openItemReference);
 }
 function compareItem(item, position, selectPosition) {
   const plan = equipPlan(state, item, position);
@@ -338,17 +391,33 @@ function compareItem(item, position, selectPosition) {
     const [label,value] = full.find(([name])=>name === statNames[key]);
     stat(label,value);
   }
+  const crossover = temperCrossover(state, item);
+  if (crossover) {
+    const {count,gold,damage,current} = crossover;
+    stat("After " + count + (count === 1 ? " temper" : " tempers") + " · " + gold + " gold",
+      damage + " hero damage vs " + current + " now");
+  }
   for (const label of ["Gain effect", "Lose effect"]) {
     const names = rows.filter(row => row[0] === label).map(row => row[1]);
     if (names.length) stat(label, names.join(" · "));
   }
   const extra = rows.filter(([name])=>!full.some(([label])=>label === name));
-  gearDetails("Full comparison", [...full,...extra]);
+  detailRows("Full comparison", [...full,...extra]);
   return true;
 }
 function inspectStored(item, position = equipPosition(state, item), back = {label:"Back to pack",open:pack}) {
   const worn = wornPosition(state, item);
   show(worn ? "Equipped · " + SLOT_LABELS[worn] : "From your pack", item.name, () => {
+    if (back.review) {
+      const {index,count,step} = back.review;
+      const nav = add("div","","haul-review-nav");
+      nav.setAttribute("aria-label","Haul navigation");
+      const previous = choice("Previous",() => step(-1),false,index === 0);
+      const cursor = document.createElement("strong");
+      cursor.textContent = (index+1) + " of " + count;
+      const next = choice("Next",() => step(1),false,index === count-1);
+      nav.append(previous,cursor,next);
+    }
     if (worn) {
       stat(SLOT_LABELS[worn], itemStat(item));
       for (const [label,value] of itemDetails(item)) {
@@ -357,21 +426,34 @@ function inspectStored(item, position = equipPosition(state, item), back = {labe
       }
       if (worn !== "weapon" && worn !== "torso") choice("Move to pack", () => {
         apply(game.unequipStored(state, worn));
-        back.open();
+        if (back.review) inspectStored(item,position,back); else back.open();
       });
     } else if (compareItem(item, position, slot => inspectStored(item, slot, back))) {
       choice("Equip " + item.name, () => {
         apply(game.equipStored(state, item.id, position));
-        back.open();
+        if (back.review) inspectStored(item,position,back); else back.open();
       }, true);
+    }
+    if (!worn) {
+      const current = workbenchItem(state);
+      const assigned = current?.id === item.id;
+      choice(assigned ? "Remove from workbench" : current ? "Replace " + current.name + " on workbench" : "Set on workbench", () => {
+        apply(setWorkbench(state,assigned ? null : item.id));
+        inspectStored(item,position,back);
+      });
     }
     itemInfo(item);
     choice(item.favorite ? "Remove star" : "Star this item", () => {
       item.favorite = !item.favorite;
+      if (item.favorite) delete item.salvageMarked;
       save.store();
       inspectStored(item, position, back);
     });
-    if (!worn && !item.favorite && !item.locked && state.area === "town") {
+    if (salvageEligible(state,item)) choice(item.salvageMarked ? "Remove salvage mark" : "Mark for salvage", () => {
+      apply(markSalvage(state,item.id,!item.salvageMarked));
+      inspectStored(item,position,back);
+    });
+    if (salvageEligible(state,item) && state.area === "town") {
       choice("Salvage for 2 ordinary pieces", () => {
         show("Salvage", item.name, () => {
           para("Break this item down into two ordinary pieces for the workshop.");
@@ -414,8 +496,8 @@ function characterSheet() {
       if (stats[key] || key === "armor" || key === "damage") stat(...row);
       else other.push(row);
     }
-    gearDetails("Inactive stats", other);
-    gearDetails("Attributes", Object.entries(ATTRIBUTES).map(([id,a])=>[a.name + " · " + stats[id],a.description]));
+    detailRows("Inactive stats", other);
+    detailRows("Attributes", Object.entries(ATTRIBUTES).map(([id,a])=>[a.name + " · " + stats[id],a.description]));
     for (const id of stats.abilities) stat(abilityName(id), ABILITIES[id]?.description ?? "Active");
     for (const set of stats.sets) stat(SETS[set.id].name, set.count + " equipped");
     choice("Back to pack", pack);
@@ -460,7 +542,7 @@ function pack() {
       packView === "Since town" ? "No new items in your pack." : "Your pack is empty.");
     const groups = new Map();
     for (const item of items) {
-      const type = equipmentSlot(item);
+      const type = watchedEffects(state,item).length ? "Watched finds" : equipmentSlot(item);
       if (!groups.has(type)) groups.set(type, []);
       groups.get(type).push(item);
     }
@@ -471,15 +553,27 @@ function pack() {
         const info = document.createElement("small");
         const {kind} = equipmentComparison(state,item);
         const labels = [itemStat(item)];
+        const watches = watchedEffects(state,item);
+        if (watches.length) labels.push("Watched · " + watches.map(watchLabel).join(", "));
+        if (item.id === state.hero.workbenchId) labels.push("Workbench");
+        if (item.salvageMarked) labels.push("Marked for salvage");
         if (kind === "upgrade" || kind === "tradeoff" || kind === "blocked") labels.push(comparisonLabels[kind]);
+        if (perfectAffixes(item).length) {
+          const badge = document.createElement("span");
+          badge.className = "pack-roll-crown";
+          badge.textContent = " ♛";
+          badge.setAttribute("aria-label", "Perfect roll");
+          button.append(badge);
+        }
         if (packView === "All" && recent.has(item.id)) labels.push("New");
         info.className = "pack-item-note verdict-" + kind;
         info.textContent = labels.join(" · ");
+        if (watches.length) info.prepend(eyeIcon());
         button.append(info);
         if (item.rarity) button.dataset.rarity = item.rarity;
       }
     }
-    gearDetails("Progress & supplies", [
+    detailRows("Progress & supplies", [
       ["Level " + progress.level,progress.xp + " / " + xpNeeded(progress.level) + " XP"],
       ["Ordinary gear",state.ordinary],["Next find",nextLoot(state.kills)],
     ]);
@@ -500,6 +594,12 @@ function inspect(drop, position = equipPosition(state, drop.item)) {
     choice("Keep in pack", () => {
       sheet.close();
       apply(game.takeDrop(state, drop.id));
+    });
+    const bench = workbenchItem(state);
+    choice(bench ? "Replace " + bench.name + " on workbench" : "Send to workbench", () => {
+      const pickedUp = game.takeDrop(state, drop.id);
+      sheet.close();
+      apply(pickedUp.ok ? setWorkbench(state, item.id) : pickedUp);
     });
     itemInfo(item);
   });
@@ -645,6 +745,7 @@ function fieldGuide() {
       "⇅  Tradeoff · You gain something and give something up.",
       "⚒  Stronger base · Consider taking it to the blacksmith.",
       "◇  Rare effect · Inspect it even if its base is weaker.",
+      "♛  Perfect roll · An affix reached the top of its roll range.",
     ]);
     guideTopic("Loot and returning to town", [
       "Tap a drop to compare or equip it. Every fifth kill earns a weapon or armor.",
@@ -691,7 +792,7 @@ function menu() {
     slot.textContent = "Hero " + lodgeOf(state).active + " · Level " + state.hero.progression.level;
     heroes.prepend(portrait);
     heroes.append(slot);
-    for (const [label, open] of [["Last haul", state.lastHaul && townUI.recap], ["Recent turns", journal], ["Field guide", fieldGuide]]) {
+    for (const [label, open] of [["Last haul", state.lastHaul && townUI.recap], ["Recent turns", journal], ["Compendium", () => openCompendium(state, {show, add, apply, back:menu, previewHunt})], ["Field guide", fieldGuide]]) {
       if (open) choice(label, open).classList.add("menu-link");
     }
     stat("Campaign save", !$("save-status").hidden ? $("save-status").textContent : save.shared ? "Paired with host" : "This browser");
@@ -753,7 +854,7 @@ function startExploredTravel(target, mappedRoute) {
   walk(target.x, target.y, { knownRoute: route });
 }
 
-async function walk(x, y, { after, knownRoute, followCorridor = false } = {}) {
+async function walk(x, y, { after, knownRoute, followCorridor = false, onArrival } = {}) {
   const ticket = ++walking;
   const route = knownRoute ?? game.pathTo(state, x, y);
   const stair = knownRoute && ["<", ">"].includes(state.mine.map[y]?.[x]);
@@ -784,6 +885,10 @@ async function walk(x, y, { after, knownRoute, followCorridor = false } = {}) {
     const area = state.area, floor = state.floor, stage = state.rift?.stage;
     facing = { x: tile.x - previous.x, y: tile.y - previous.y };
     const result = apply(game.step(state, tile.x, tile.y));
+    if (onArrival && result.ok && result.interaction === "entrance") {
+      onArrival();
+      return;
+    }
     if (ticket !== walking || blocked) return;
     if (!result.ok || result.interaction || state.area !== area || state.floor !== floor || state.rift?.stage !== stage) {
       trail = [];
@@ -996,6 +1101,8 @@ function draw(time) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(shade, 0, 0, shade.width * 32, shade.height * 32);
     ctx.restore();
+    if (state.mine.ashEmber && state.turn <= state.mine.ashEmber.turn+1 && game.visibleAt(state,state.mine.ashEmber.x,state.mine.ashEmber.y))
+      drawAshEmber(ctx,state.mine.ashEmber,time);
     drawWarningTiles(ctx, dangerTiles);
   }
   ctx.fillStyle = "#ddc3878c";
@@ -1081,8 +1188,10 @@ function draw(time) {
     ))
       drawFigure(ctx, f.kind, f.x * 32, f.y * 32, time, { death: at(f, 360) });
   }
-  for (const arrow of frames.filter(e => e.type === "arrow" && time - e.start < 170)) {
-    const progress = clamp(at(arrow, 170), 0, 1);
+  for (const arrow of frames.filter(e => e.type === "arrow")) {
+    const age = time - arrow.start - (arrow.fork ? 150 : 0);
+    if (age < 0 || age >= 170) continue;
+    const progress = age / 170;
     const dx = arrow.x - arrow.fromX, dy = arrow.y - arrow.fromY;
     const length = Math.hypot(dx, dy) || 1;
     const x = (arrow.fromX + progress * dx) * 32 + 16;
@@ -1149,7 +1258,7 @@ function resumeMessage() {
 }
 function setup() {
   previousTurn = state.turn;
-  townUI = createTownUI({state,show,add,stat,para,choice,apply,close: () => sheet.close(),inspectStored});
+  townUI = createTownUI({state,show,add,stat,para,choice,detailRows,apply,walkToEntrance,close: () => sheet.close(),inspectStored});
   saveStatus(save.shared ? "Paired" : "Saved here");
   $("message").onclick = journal;
   sheet.addEventListener("cancel", (e) => {

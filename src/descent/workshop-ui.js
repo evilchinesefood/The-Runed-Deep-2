@@ -1,18 +1,23 @@
-import { smithPreview, workGear } from "./blacksmith.js";
-import { SLOT_LABELS } from "./gear.js";
-import { AFFIXES, RUNES, SOCKET_RUNES, formatModifier } from "./loot-rules.js";
-import { sellOrdinary } from "./game.js";
+import { salvageSheet } from "./salvage-ui.js";
+import { previewSalvage } from "./marked-salvage.js";
+import { workbenchItem, setWorkbench } from "./workbench.js";
+import { compareGear } from "./pack.js";
+import { smithItem, smithPreview, workGear } from "./blacksmith.js";
+import { equipmentComparison, equipPlan, equipmentSlot, SLOT_LABELS } from "./gear.js";
+import { AFFIXES, RUNES, SOCKET_RUNES, formatModifier, affixRollText, isPerfectAffix } from "./loot-rules.js";
+import { equipStored, sellOrdinary } from "./game.js";
 
-function affixText(affix) {
+function affixText(item, affix) {
   const def = AFFIXES[affix.id];
-  return def.name + " · " + formatModifier(def.stat, affix.value) + (affix.critical ? " ★" : "");
+  return def.name + " · " + affixRollText(item, affix) + (affix.critical ? " · ★ Doubled" : "") +
+    (isPerfectAffix(item,affix) ? " · ♛ Perfect roll" : "");
 }
 
-export function showWorkshop(state, ui, initialSlot = "weapon") {
+export function showWorkshop(state, ui, initialSlot = workbenchItem(state) ? "bench" : "weapon") {
   const {show, add, choice, stat, para, apply} = ui;
 
   function open(slot, note = "") {
-    const item = state[slot], p = smithPreview(state, slot);
+    const item = smithItem(state,slot), p = smithPreview(state, slot);
     if (!p) return;
     const canSocket = !p.locked && !p.enchant.offers && !p.reforge.offer;
     const affordable = cost => state.gold >= cost.gold && state.ordinary >= (cost.parts ?? 0);
@@ -78,7 +83,7 @@ export function showWorkshop(state, ui, initialSlot = "weapon") {
           () => work("enchant"), false, !affordable(p.enchant));
         if (item.affixes?.length) choice("Reroll an affix · " + p.reforge.gold + " gold", () => {
           show("Blacksmith · Choose an affix", item.name, () => {
-            item.affixes.forEach((affix, i) => choice("Reroll " + affixText(affix) + " · " + p.reforge.gold + " gold",
+            item.affixes.forEach((affix, i) => choice("Reroll " + affixText(item, affix) + " · " + p.reforge.gold + " gold",
               () => work("reforge", i)));
             choice("Back to workshop", () => open(slot));
           });
@@ -103,7 +108,9 @@ export function showWorkshop(state, ui, initialSlot = "weapon") {
     }
     show("Town · Workshop", "The Blacksmith", () => {
       const select = add("select", "", "choice");
-      select.setAttribute("aria-label", "Equipped gear to work on");
+      select.setAttribute("aria-label", "Gear to work on");
+      const bench = workbenchItem(state);
+      if (bench) select.add(new Option("Workbench · " + bench.name,"bench"));
       for (const [id, label] of Object.entries(SLOT_LABELS)) {
         if (state[id]) select.add(new Option(label + " · " + state[id].name, id));
       }
@@ -111,6 +118,41 @@ export function showWorkshop(state, ui, initialSlot = "weapon") {
       select.onchange = () => open(select.value);
       stat("Current " + p.stat, p.value);
       stat("Workshop supplies", state.gold + " gold · " + state.ordinary + " scrap");
+      if (slot === "bench") {
+        const position = equipPlan(state,item).slot;
+        const plan = equipPlan(state,item,position);
+        if (plan.error) para(plan.error);
+        else {
+          const comparison = equipmentComparison(state,item,position);
+          stat("If equipped · damage",comparison.before.damage + " → " + comparison.after.damage);
+          stat("If equipped · armor",comparison.before.armor + " → " + comparison.after.armor);
+          const more = add("details","","gear-details");
+          const summary = document.createElement("summary");
+          summary.textContent = "Full comparison";
+          more.append(summary);
+          for (const [name,value] of compareGear(state,item,position,comparison)) {
+            const line = document.createElement("p");
+            line.textContent = name + " · " + value;
+            more.append(line);
+          }
+          const equip = target => {
+            const outcome = apply(equipStored(state,item.id,target));
+            open(outcome.ok ? target : "bench",outcome.message);
+          };
+          if (equipmentSlot(item) === "ring") choice("Equip " + item.name, () => {
+            show("Workbench","Choose a ring slot",() => {
+              for (const target of ["ring1","ring2"]) {
+                const diff = equipmentComparison(state,item,target);
+                stat(SLOT_LABELS[target],state[target]?.name ?? "Empty");
+                for (const [name,value] of compareGear(state,item,target,diff)) stat(name,value);
+                choice("Equip on " + SLOT_LABELS[target],() => equip(target));
+              }
+              choice("Back to workshop",() => open("bench"));
+            });
+          });
+          else choice("Equip " + item.name,() => equip(position));
+        }
+      }
       if (note) add("p", note, "sheet-note");
       if (p.locked) {
         para("Sealed at the forge. Its final bonus is permanent.");
@@ -121,8 +163,8 @@ export function showWorkshop(state, ui, initialSlot = "weapon") {
         choice("Keep current +" + p.enchant.current, () => work("keep"));
       } else if (p.reforge.offer) {
         const {index, replacement} = p.reforge.offer;
-        choice("Replace with " + affixText(replacement), () => work("accept-affix"));
-        choice("Keep " + affixText(item.affixes[index]), () => work("keep-affix"));
+        choice("Replace with " + affixText(item, replacement), () => work("accept-affix"));
+        choice("Keep " + affixText(item, item.affixes[index]), () => work("keep-affix"));
       } else {
         choice("Temper · " + p.value + " → " + p.temper.after + " " + p.stat + " · " + p.temper.gold + " gold",
           () => work("temper"), true, !affordable(p.temper));
@@ -130,6 +172,18 @@ export function showWorkshop(state, ui, initialSlot = "weapon") {
 
       }
       choice("Rune pouch · " + (SOCKET_RUNES[item.rune]?.name ?? "Empty socket"), () => pouch());
+      if (state.pack.length) choice("Salvage marked gear · " + previewSalvage(state).items.length,
+        () => salvageSheet(state,ui,note => open(slot,note)));
+      if (state.pack.length) choice(bench ? "Change workbench item" : "Choose a workbench item",() => {
+        show("Blacksmith","Workbench item",() => {
+          for (const candidate of state.pack) choice(candidate.name,() => {
+            apply(setWorkbench(state,candidate.id));
+            open("bench");
+          });
+          if (bench) choice("Clear workbench",() => { apply(setWorkbench(state,null)); open("weapon"); });
+          choice("Back to workshop",() => open(slot));
+        });
+      });
       function sell(reserve) {
         const result = apply(sellOrdinary(state, reserve));
         open(slot, result.message);

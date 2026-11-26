@@ -53,8 +53,14 @@ test("at equal depth, all themes still drop every family, while their specialtie
     samples[style] = count;
   }
 
+  // Both smithing themes favor the hands slot equally. Neither should have
+  // to beat the other on a finite sample when new unique items enter the pool.
+  for (const style of ["winch", "glassworks"])
+    for (const other of ["cut", "barrow", "cloister"])
+      assert.ok(samples[style].gloves > samples[other].gloves, style + " should favor gloves over " + other);
+
   for (const [style, metric] of [
-    ["winch","heavy"],["winch","gloves"],["cut","bows"],["cut","frost"],
+    ["winch","heavy"],["cut","bows"],["cut","frost"],
     ["barrow","curse"],["barrow","leech"],["cloister","shards"],["cloister","rune"],["glassworks","fire"],
   ]) {
     const favored = samples[style][metric];

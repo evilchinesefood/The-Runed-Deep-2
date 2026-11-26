@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createGame,step,heal,attack} from "../src/descent/game.js";
+import {buildStats,dropFigure,equipPlan,equipItem,projectEquipment} from "../src/descent/gear.js";
+function mine() {
+  const s=createGame(67);s.area="mine";
+  Object.assign(s.mine,{map:["##########",...Array(7).fill("#........#"),"##########"],enemies:[],traps:[],caches:[],drops:[]});
+  Object.assign(s.hero,{x:3,y:4,hp:60,maxHp:100,mp:80,maxMp:80,attributes:{}});
+  s.weapon={id:"sword",slot:"weapon",style:"watch-sword",base:8};
+  return s;
+}
+function foe(s,id,x,y,hp=60,asleep=true){
+  const f={id,kind:"kobold",name:id,x,y,hp,maxHp:hp};
+  if(asleep) f.sleepUntil=999;
+  s.mine.enemies.push(f);return f;
+}
+const item=(style,props={})=>({id:style,style,...props});
+const bow=item("shaft-bow",{base:8});
+const quiver=item("shaft-quiver",{unique:"forked-string"});
+
+test("quivers fit bows in both equip orders and stow when swapping to a melee weapon",()=>{
+  const s=mine(),shield=item("iron-buckler");
+  s.offhand=shield;
+  assert.match(equipPlan(s,quiver).error,/bow/);
+  assert.ok(equipItem(s,bow).displaced.includes(shield));
+  equipItem(s,quiver);
+  const bow2={...bow,id:"second"};
+  assert.equal(projectEquipment(s,bow2).offhand.id,quiver.id);equipItem(s,bow2);
+  assert.match(equipPlan(s,shield).error,/one-handed/);
+  const sword=item("watch-sword");
+  const projected=projectEquipment(s,sword);
+  assert.equal(projected.offhand,null);
+  equipItem(s,sword);
+  assert.ok(s.pack.some(i=>i.id===quiver.id));
+  assert.deepEqual(s.offhand,projected.offhand);
+});
+
+test("Ashwake lights only the first pursuer and the ember expires after one decision",()=>{
+  const s=mine();s.cloak=item("shaft-cloak",{unique:"ashwake"});
+  s.mine.map=s.mine.map.map((r,i)=>i===4?r:"#".repeat(r.length));
+  const f=foe(s,"pursuer",4,4,60,false);
+  const moved=step(s,2,4);
+  assert.equal(moved.events.filter(e=>e.type==="ash-ember").length,1);
+  assert.equal(moved.events.filter(e=>e.via==="ashwake").length,1);
+  assert.equal(s.mine.ashEmber,undefined);
+  assert.equal(f.burning.remaining,2);assert.equal(f.hp,60);
+  const paused=mine();paused.cloak=s.cloak;foe(paused,"sleeping",4,4);
+  step(paused,2,4);assert.equal(paused.mine.ashEmber.x,3);
+  const loaded=JSON.parse(JSON.stringify(paused));heal(loaded);
+  assert.equal(loaded.mine.ashEmber,undefined);
+  const quiet=mine();quiet.cloak=s.cloak;step(quiet,2,4);
+  assert.equal(quiet.mine.ashEmber,undefined);
+});
+
+test("the third arrow forks forward to two visible foes, survives reload and never hits the hero's flank",()=>{
+  const s=mine();s.weapon=bow;s.offhand={...quiver};s.hero.x=2;
+  const primary=foe(s,"primary",4,4,200);
+  foe(s,"above",5,3);foe(s,"below",5,5);foe(s,"flank",3,3);
+  for(let i=0;i<2;i++) {
+    primary.sleepUntil=999;
+    assert.ok(!attack(s,primary.id).events.some(e=>e.kind==="forked-arrow"));
+    Object.assign(primary,{x:4,y:4});
+  }
+  assert.equal(s.offhand.forkShots,2);
+  const loaded=JSON.parse(JSON.stringify(s));
+  const arrows=attack(loaded,primary.id).events.filter(e=>e.kind==="forked-arrow");
+  assert.deepEqual(arrows.map(e=>e.target),["above","below"]);
+  assert.ok(arrows.every(e=>e.amount===4));assert.equal(loaded.offhand.forkShots,0);
+});
+
+test("two Thornward pieces prime one strike; only spending a three-piece charge pierces",()=>{
+  for(const pieces of [2,3]){
+    const s=mine();s.rng=2000;s.offhand=item("briar-buckler",{set:"thornward"});s.hands=item("grip-gloves",{set:"thornward"});
+    if(pieces===3)s.cloak=item("shaft-cloak",{set:"thornward"});
+    const lead=foe(s,"source",4,4,100,false),back=foe(s,"behind",5,4);
+    const blocked=heal(s);const thorns=buildStats(s).thorns;
+    assert.ok(blocked.events.some(e=>e.type==="block"));assert.equal(s.hero.thornCharge,thorns);
+    assert.equal(back.hp,60);
+    s.rng=0;
+    const strike=attack(s,lead.id);
+    assert.equal(strike.events.find(e=>e.kind==="weapon").amount,8+thorns);
+    assert.equal(strike.events.filter(e=>e.kind==="thorn-pierce").length,pieces===3?1:0);
+    assert.equal(back.hp,pieces===3?60-thorns:60);
+    assert.equal(s.hero.thornCharge,undefined);
+    assert.ok(!attack(s,lead.id).events.some(e=>e.kind==="thorn-pierce"));
+    assert.equal(dropFigure(s.hands),"thornward-gauntlets");
+  }
+});

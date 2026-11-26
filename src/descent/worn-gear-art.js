@@ -156,6 +156,31 @@ const weapons = {
 // Ground and worn positions use the same inked glyphs. Small jewelry uses a
 // single bright setting on the figure, so it stays readable at dungeon zoom.
 const accessories = {
+  quiver:{behind:true,worn:[0,9],ink:["#534030","#94704a","#d1b281","#f1dcaf"],rows:[
+    ".do..do..do",".dbo.dbo.do","..bo..bo.bo","..bo..bobo.","..obbbbboo.","..odcccbo..",
+    "...obcbao..","...obcbao..","...oabao...","....obao...","....ooo...."]},
+  "forked-quiver":{behind:true,worn:[0,7],ink:["#35455a","#53738b","#a3cfce","#ffe49f"],rows:[
+    "ddo...do.do",".dbo.ododo.","..boo.dbbo.","...bo..bo..","...bo..bo..","..ooddddbo.",
+    "..ocbbbcbo.","...ocbcbo..","...obccbo..","....ocbo...","....oabo...",".....oo...."]},
+  "ashwake-cloak":{behind:true,worn:[-3,14],ink:["#482e39","#71434a","#cc663d","#ffd596"],rows:[
+    ".......oooo...", ".....oabbcco..", "....oabbbabco.", "...oabcbbbaoo.", "...oabbcbabao.",
+    "..oabbbcbabao.", ".oababbbccbao.",".oabcbaabbcbao","oabcbbabbcbaao","oabdbbcbdbbaoo",
+    "oacdcbadbcboo.","ocdoobdcbooo..","oo...oco......"]},
+  "thornward-targe":{layer:2,worn:[0,12],ink:["#364139","#62745c","#b5bd7d","#ffd6a2"],rows:[
+    "o....o....o","oc..odo..co",".occcdccco.","..obdddbo..","oobcabacboo",".ocbdddbco.",
+    ".oabcddbao.","..oabbabo..","..ocbbbco..","...obdbo...","....oco...."]},
+  "thornward-gauntlets":{worn:[17,15],ink:["#364139","#62745c","#b5bd7d","#ffd6a2"],rows:[
+    "..o.o.o..",".ocococoo","oabcccabo","oabdddbbo",".obababo.","..odddo..","..ooooo.."]},
+  "thornward-mantle":{behind:true,worn:[-2,15],ink:["#364139","#62745c","#b5bd7d","#ffd6a2"],rows:[
+    "..o...o..o...",".oc..ococo...","..obcdddbo...","...obbbcbo...","..obccbbcbo..",
+    ".obbbccbbbo..",".obbccbbcbo..","obcbbbccbbbo.","ocbbccbbcbbo.","ocboobbbcboo.","oo...oocbboo."]},
+  "briar-buckler": {layer:2, worn:[0,14], ink:["#41392b","#795e35","#ac9955","#d9d394"], rows:[
+    "..o..o....","..obocoo..","ooabdcbooo",".obcbabco.","oabcddbbo.","oabcdcbco.",
+    ".obbcbboo.","..ocaaabo.","..oobbooo.","....oo...."]},
+  "thornwake-shield": {layer:2, worn:[0,11], ink:["#332d35","#603b42","#ae7a5b","#ffd594"], rows:[
+    "o....o....o","oc..odo..co",".obocdcobo.","..ocbabco..","oobcdddcboo",".ocdadadco.",
+    "oabcdddcbao","oacbdbdbcao",".obcdddcbo.","..obcdcbo..",
+    "...obdbo...","...ocbco...","....odo....",".....o....."]},
   shield: { layer: 2, worn:[0,13], ink:["#3d464e","#738991","#b7c7c5","#dcaf65"], rows:[
     "..oooooo..",".oaaabbaao","oabcddbcao","oabdddbcao","oabbddbcao","oabbdabcao",
     ".oabbbaao.",".oaabbaao.","..oaaaao..","...oabo...","....oo...."] },

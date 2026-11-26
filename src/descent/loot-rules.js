@@ -12,11 +12,22 @@ export const ATTRIBUTES = {
 export const STAT_LABELS = {
   might: "Might", finesse: "Finesse", vitality: "Vitality", spirit: "Spirit",
   damage: "damage", armor: "armor", crit: "crit chance", block: "block chance",
+  riposting:"next-hit damage after block", kindling:"burn damage per tick", echoing:"casts per echo", reaping:"next-hit damage per kill",
   thorns: "retaliation damage", leech: "Life on hit", fortune: "scrap per kill",
   life: "maximum Life", mana: "maximum mana", heal: "healing",
 };
 
 export const ABILITIES = {
+  ashwake:{name:"Ashwake",description:"Step out of reach of an adjacent foe to leave an ember on your old tile for one turn. The first foe to enter it ignites."},
+  "forked-string":{name:"Forked String",description:"Every third bow hit forks into up to two foes behind the target, dealing half weapon damage to each."},
+  "thorn-charge":{name:"Thorn Charge",description:"A block primes your next weapon hit with extra damage equal to your Thorns. Further blocks refresh the charge."},
+  "thorn-pierce":{name:"Piercing Spikes",description:"Retaliation and a charged weapon hit send Thorns through the target into the tile directly behind it."},
+  toll: {name:"Third Toll", description:"Every third melee hit staggers all adjacent foes. They lose their next action."},
+  undertow: {name:"Undertow", description:"Melee hits send water two tiles beyond the target. Foes in that line take half damage."},
+  cairn: {name:"Cairn Harvest", description:"Each kill restores up to 8 Life."},
+  refrain: {name:"Winter Refrain", description:"Damage from your attack spells freezes each foe it hits for one action."},
+  "barbed-guard": {name:"Barbed Guard", description:"Blocked hits return your full retaliation damage to the attacker."},
+  thornwake: {name:"Thornwake", description:"Retaliation kills hit foes next to the slain enemy for your full retaliation damage. These kills can burst again."},
   ignite: {name:"Ignite", description:"Weapon and Cleave hits light a foe for 2 turns. Each tick deals one quarter of weapon damage."},
   detonate: {name:"Detonate", description:"A melee strike against a burning foe deals an extra weapon hit in a 2-tile blast. Other burning foes caught in it explode too."},
   chain: {name: "Chain Lightning", description: "Arc to a second visible foe within 3 tiles for half damage."},
@@ -43,6 +54,14 @@ export const AFFIXES = {
   parrying: { name: "Parrying", stat: "block", weight: 3, step: 4, slots: ["weapon","offhand","hands","ring"] },
   sanguine: { name: "Vampiric", stat: "leech", weight: 2, slots: ["weapon","neck","ring","hands"] },
   lucky: { name: "Prospector’s", stat: "fortune", weight: 2, slots: ["backpack","ring","neck","feet"] },
+  riposting: {name:"Riposting", stat:"riposting", weight:2, slots:["offhand","hands"], excludeType:"quiver", range:[2,8],
+    description:"After blocking, your next weapon hit gains the rolled damage. Further blocks refresh the charge."},
+  kindling: {name:"Kindling", stat:"kindling", weight:2, slots:["weapon","ring"], range:[1,4],
+    description:"Adds the rolled damage to each tick of a burn you apply with Ignite."},
+  echoing: {name:"Echoing", stat:"echoing", weight:2, slots:["neck","cloak"], range:[4,6], lowerIsBetter:true,
+    description:"Every fourth to sixth damaging spell repeats on the same targets at half damage, for no extra Mana or turn. Your fastest interval applies."},
+  reaping: {name:"Reaping", stat:"reaping", weight:2, slots:["weapon","hands"], range:[1,3],
+    description:"Each kill from any source adds the rolled damage to your next weapon hit, up to five kills. A weapon hit that leaves its target alive resets the streak."},
 };
 
 export const RUNES = {
@@ -78,6 +97,13 @@ for (const [id, upgrade] of Object.entries(secondRanks)) {
 }
 
 export const UNIQUES = {
+  ashwake:{name:"Ashwake Cloak",family:"shaft-cloak",visual:"ashwake-cloak",ability:"ashwake"},
+  "forked-string":{name:"Forked String",family:"shaft-quiver",visual:"forked-quiver",ability:"forked-string"},
+  "bell-hammer": {name:"Bell Keeper’s Hammer", guardian:"winch", family:"ember-maul", ability:"toll"},
+  "sluice-pike": {name:"Sluice Pike", guardian:"cut", family:"tide-glaive", ability:"undertow"},
+  "cairn-mantle": {name:"Cairnkeeper’s Mantle", guardian:"barrow", family:"shaft-cloak", ability:"cairn"},
+  "cantor-chime": {name:"Cantor’s Chime", guardian:"cloister", family:"amber-torque", ability:"refrain"},
+  thornwake: {name:"Thornwake", family:"briar-buckler", visual:"thornwake-shield", stats:{thorns:3}, ability:"thornwake"},
   glassblower: {name:"Glassblower’s Grips", family:"grip-gloves", visual:"kiln-mitts", ability:"ignite"},
   "furnace-heart": {name:"Furnace Heart", family:"kiln-breaker", ability:"ignite"},
   hailstone: {name:"Hailstone Band", family:"iron-band", ability:"shatter"},
@@ -88,7 +114,17 @@ export const UNIQUES = {
   aegis: {name:"The Bramble Gate", family:"iron-buckler", stats:{thorns:5, block:12}},
 };
 
+export const GUARDIAN_SIGNATURES = Object.fromEntries(
+  Object.entries(UNIQUES).filter(([, item]) => item.guardian).map(([id, item]) => [item.guardian, id])
+);
+
 export const SETS = {
+  thornward:{
+    name:"Thornward",
+    pieces:{"briar-buckler":"Thornward Targe","grip-gloves":"Thornward Gauntlets","shaft-cloak":"Thornward Mantle"},
+    visuals:{"briar-buckler":"thornward-targe","grip-gloves":"thornward-gauntlets","shaft-cloak":"thornward-mantle"},
+    bonuses:[{count:2,stats:{thorns:2,block:8},ability:"thorn-charge"},{count:3,ability:"thorn-pierce"}],
+  },
   delver: {
     name:"Oath of the Deep",
     pieces:{"lamp-helm":"Oathkeeper’s Lamp", "ore-satchel":"Oathkeeper’s Pack", "grip-gloves":"Oathkeeper’s Grip"},
@@ -107,17 +143,58 @@ export const SETS = {
   },
 };
 
+function affixRange(def, depth, critical) {
+  if (def.range) return {min:def.range[0],max:def.range[1]};
+  const min = (def.step ?? 1) * (critical ? 2 : 1);
+  return {min, max:min * (2 + Math.floor(depth / 4))};
+}
+
+export function affixRollRange(item, affix) {
+  const def = AFFIXES[affix.id];
+  if (!def) return null;
+  // Legacy drops and paid reforges both used the saved item level.
+  const range = affix.rollRange ?? (def.range ? affixRange(def) : Number.isInteger(item.level) && item.level > 0
+    ? affixRange(def, item.level, affix.critical) : null);
+  if (!range || !Number.isInteger(range.min) || !Number.isInteger(range.max) || range.min < 1 ||
+      range.max < range.min || affix.value < range.min || affix.value > range.max ||
+      !Number.isInteger(affix.value) || (!def.range && affix.value % range.min !== 0)) return null;
+  return range;
+}
+
+export function isPerfectAffix(item, affix) {
+  const range = affixRollRange(item,affix);
+  return Boolean(range && affix.value === (AFFIXES[affix.id].lowerIsBetter ? range.min : range.max));
+}
+
+export function perfectAffixes(item) {
+  return (item?.affixes ?? []).filter(affix => isPerfectAffix(item,affix));
+}
+
+export function affixRollText(item, affix) {
+  const def = AFFIXES[affix.id];
+  const range = affixRollRange(item, affix);
+  if (def.range && range) {
+    const value = def.lowerIsBetter ? "Every " + affix.value + " damaging casts" : formatModifier(def.stat, affix.value);
+    return value + " · " + range.min + "–" + range.max + (def.lowerIsBetter ? ", best " + range.min : "");
+  }
+  if (!range) return formatModifier(def.stat, affix.value);
+  const unit = ["crit", "block"].includes(def.stat) ? "%" : "";
+  return "+" + affix.value + unit + " of " + range.max + unit + " " + STAT_LABELS[def.stat];
+}
+
 export function rollAffix(item, depth, random, excluded = [], preferences = {}) {
   const eligible = Object.entries(AFFIXES).filter(([id, def]) =>
-    !excluded.includes(id) && (!def.slots || def.slots.includes(item.slot ?? "weapon")));
+    !excluded.includes(id) && (!def.excludeType || def.excludeType !== GEAR_CATALOG[item.style]?.type) && (!def.slots || def.slots.includes(item.slot ?? "weapon")));
   const weight = (id, def) => def.weight * (preferences[id] ?? 1);
   let ticket = random(eligible.reduce((total, [id, def]) => total + weight(id, def), 0) || 1);
   for (const [id, def] of eligible) {
     ticket -= weight(id, def);
     if (ticket >= 0) continue;
-    const critical = random(100) >= 100 - Math.min(18, 2 + depth);
-    const value = (1 + random(2 + Math.floor(depth / 4))) * (def.step ?? 1) * (critical ? 2 : 1);
-    return {id, value, critical};
+    const critical = !def.range && random(100) >= 100 - Math.min(18, 2 + depth);
+    const rollRange = affixRange(def, depth, critical);
+    const step = def.range ? 1 : rollRange.min;
+    const value = rollRange.min + step * random(1 + (rollRange.max - rollRange.min) / step);
+    return {id, value, critical, rollRange};
   }
   return null;
 }
@@ -137,6 +214,7 @@ export function itemDetails(item) {
   const rows = [["Quality", item.rarity ? item.rarity[0].toUpperCase() + item.rarity.slice(1) : "Common"]];
   if (item.level) rows.push(["Item level", String(item.level)]);
   const family = GEAR_CATALOG[item.style];
+  if (family?.type === "quiver") rows.push(["Off-hand","Requires a bow"]);
   if (family?.range || family?.hands === 2)
     rows.push(["Reach", (family.range ?? 1) + " tiles" + (family.hands === 2 ? " · two-handed" : "")]);
   if (family?.stats || family?.ability) rows.push(["Innate", powerText(family)]);
@@ -146,7 +224,7 @@ export function itemDetails(item) {
   }
   for (const affix of item.affixes ?? []) {
     const def = AFFIXES[affix.id];
-    if (def) rows.push([def.name + (affix.critical ? " ★" : ""), formatModifier(def.stat, affix.value)]);
+    if (def) rows.push([def.name + (affix.critical ? " · ★ Doubled" : ""), affixRollText(item, affix)]);
   }
   const unique = UNIQUES[item.unique];
   if (unique) rows.push([unique.name, powerText(unique)]);

@@ -24,16 +24,25 @@ export function equipPosition(state, item, preferred) {
 
 export const equippedItem = (state, item, preferred) => state[equipPosition(state, item, preferred)];
 
+function offhandFits(weapon, offhand) {
+  const main = GEAR_CATALOG[weapon?.style];
+  const type = GEAR_CATALOG[offhand?.style]?.type;
+  if (type === "quiver") return main?.accepts === type;
+  return main?.hands !== 2;
+}
+
 export function equipPlan(state, item, preferred) {
   const slot = equipPosition(state, item, preferred);
   const displaced = [];
   if (!Object.hasOwn(SLOT_LABELS, slot) || (preferred && preferred !== slot))
     return {slot, displaced, error:"That item does not fit this slot."};
-  if (slot === "offhand" && GEAR_CATALOG[state.weapon?.style]?.hands === 2)
+  if (slot === "offhand" && !offhandFits(state.weapon,item) && GEAR_CATALOG[item.style]?.type === "quiver")
+    return {slot, displaced, error:"Equip a bow before wearing a quiver."};
+  if (slot === "offhand" && !offhandFits(state.weapon,item))
     return {slot, displaced, error:"Equip a one-handed weapon before wearing a shield."};
 
   if (state[slot] && state[slot].id !== item.id) displaced.push(state[slot]);
-  if (GEAR_CATALOG[item.style]?.hands === 2 && state.offhand) displaced.push(state.offhand);
+  if (slot === "weapon" && state.offhand && !offhandFits(item,state.offhand)) displaced.push(state.offhand);
   return {slot, displaced};
 }
 
@@ -42,7 +51,7 @@ function wear(state, item, slot) {
     const other = slot === "ring1" ? "ring2" : "ring1";
     if (state[other]?.id === item.id) state[other] = null;
   }
-  if (GEAR_CATALOG[item.style]?.hands === 2) state.offhand = null;
+  if (slot === "weapon" && state.offhand && !offhandFits(item,state.offhand)) state.offhand = null;
   state[slot] = item;
 }
 
@@ -84,7 +93,9 @@ export function buildStats(state) {
     if (item.effect === "Chain Lightning") abilities.add("chain");
     for (const affix of item.affixes ?? []) {
       const def = AFFIXES[affix.id];
-      if (def) stats[def.stat] += affix.value;
+      if (!def) continue;
+      if (def.lowerIsBetter) stats[def.stat] = Math.min(stats[def.stat] || Infinity, affix.value);
+      else stats[def.stat] += affix.value;
     }
     if (item.curse) {
       stats.leech += 2;
@@ -130,8 +141,11 @@ export function equipmentComparison(state, item, position) {
   let loss = before.abilities.some(id => !after.abilities.includes(id));
   for (const key of Object.keys(before)) {
     if (typeof before[key] !== "number") continue;
-    if (after[key] > before[key]) gain = true;
-    if (after[key] < before[key]) loss = true;
+    // An absent echo has zero frequency; shorter positive intervals cast more often.
+    const oldValue = key === "echoing" && before[key] ? 1/before[key] : before[key];
+    const newValue = key === "echoing" && after[key] ? 1/after[key] : after[key];
+    if (newValue > oldValue) gain = true;
+    if (newValue < oldValue) loss = true;
   }
   const kind = gain ? (loss ? "tradeoff" : "upgrade") : (loss ? "downgrade" : "equal");
   return {kind, before, after};
@@ -164,7 +178,7 @@ export function copperKit(id) {
 }
 
 export function dropFigure(item) {
-  const visual = UNIQUES[item.unique]?.visual ?? GEAR_CATALOG[item.style]?.visual;
+  const visual = UNIQUES[item.unique]?.visual ?? SETS[item.set]?.visuals?.[item.style] ?? GEAR_CATALOG[item.style]?.visual;
   if (visual) return visual;
   if (equipmentSlot(item) === "torso") return "mantle";
   return isCopperKit(item) ? "copper-kit" : "axe";

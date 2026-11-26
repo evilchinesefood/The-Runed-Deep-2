@@ -1,9 +1,11 @@
+import { watchedEffects } from "./gear-watch.js";
 import { weaponDamage } from "./blacksmith.js";
 import { equipmentComparison, equipmentSlot, equippedItem, protection, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, SETS } from "./loot-rules.js";
 
 export const statNames = {
   damage: "Damage", armor: "Total armor", range: "Attack range", crit: "Critical chance",
+  riposting:"Riposte bonus", kindling:"Burn tick bonus", echoing:"Echo interval", reaping:"Weapon bonus per kill",
   thorns: "Thorns", leech: "Life on hit", block: "Block chance", heal: "Healing bonus",
   life: "Bonus Life", mana: "Bonus Mana", fortune: "Bonus scrap per kill",
   might: "Might", finesse: "Finesse", vitality: "Vitality", spirit: "Spirit",
@@ -28,6 +30,11 @@ export function compareGear(state, item, position, comparison = equipmentCompari
     rows.push([label, from + unit + " → " + to + unit + (delta ? " (" + (delta > 0 ? "+" : "−") + Math.abs(delta) + ")" : "")]);
   }
   for (const [key, label] of Object.entries(statNames)) {
+    if (key === "echoing" && after[key] !== before[key]) {
+      const interval = value => value ? value + " casts" : "Off";
+      rows.push([label, interval(before[key]) + " → " + interval(after[key])]);
+      continue;
+    }
     if (after[key] !== before[key] || key === (weapon ? "damage" : "armor"))
       change(label, before[key], after[key], ["crit", "block"].includes(key) ? "%" : "");
   }
@@ -66,5 +73,6 @@ export function packItems(state, view) {
     if (view === "Since town") return rank.has(item.id);
     if (view === "Starred") return item.favorite;
     return true;
-  }).sort((a, b) => (rank.get(b.id) ?? -1) - (rank.get(a.id) ?? -1));
+  }).sort((a, b) => Number(Boolean(watchedEffects(state,b).length)) - Number(Boolean(watchedEffects(state,a).length)) ||
+    (rank.get(b.id) ?? -1) - (rank.get(a.id) ?? -1));
 }

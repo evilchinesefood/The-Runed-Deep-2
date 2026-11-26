@@ -1,4 +1,5 @@
-import { protection, SLOT_LABELS, weaponDamage } from "./gear.js";
+import { workbenchItem } from "./workbench.js";
+import { buildStats, equipmentSlot, projectEquipment, protection, SLOT_LABELS, weaponDamage } from "./gear.js";
 import { rollAffix, RUNES, SOCKET_RUNES } from "./loot-rules.js";
 import { syncVitals } from "./hero-vitals.js";
 import { roll } from "./random.js";
@@ -9,11 +10,15 @@ const runeCost = { gold: 12, parts: 2 };
 const fail = (message) => ({ ok: false, message, events: [], stop: true });
 const done = (message) => ({ ok: true, message, events: [], stop: true });
 
+export function smithItem(state,slot) {
+  if (slot === "bench") return workbenchItem(state);
+  return Object.hasOwn(SLOT_LABELS,slot) ? state[slot] : null;
+}
+
 export function smithPreview(state, slot = "weapon") {
-  if (!Object.hasOwn(SLOT_LABELS, slot)) return null;
-  const item = state[slot];
+  const item = smithItem(state,slot);
   if (!item) return null;
-  const weapon = slot === "weapon";
+  const weapon = slot === "bench" ? equipmentSlot(item) === "weapon" : slot === "weapon";
   // Older weapons gained exactly one bonus point per temper. Keep their paid ranks.
   const rank = weapon ? (item.temperRank ?? item.bonus ?? 0) : (item.armorBonus ?? 0);
   const gain = weapon ? Math.max(2, Math.ceil(item.base / 4)) : 1;
@@ -29,6 +34,26 @@ export function smithPreview(state, slot = "weapon") {
     cleanse: { gold: 18, available: Boolean(item.cursed) },
     seal: { gold: 12 + 2 * rank, after: value + Math.max(1, Math.ceil(value / 6)) },
   };
+}
+
+// Project the same equipment swap and paid ranks used at the forge. No gold or
+// gear is changed by inspection, including for older weapons with implicit ranks.
+export function temperCrossover(state, item) {
+  if (equipmentSlot(item) !== "weapon" || !(item.base > state.weapon?.base) || item.locked) return null;
+  const projected = projectEquipment(state, {...item}, "weapon");
+  const current = buildStats(state).damage;
+  let damage = buildStats(projected).damage;
+  if (damage > current) return null;
+  let count = 0, gold = 0;
+  while (damage <= current) {
+    const quote = smithPreview(projected, "weapon");
+    gold += quote.temper.gold;
+    projected.weapon.bonus = (projected.weapon.bonus ?? 0) + quote.temper.after - quote.value;
+    projected.weapon.temperRank = quote.temper.rank;
+    count++;
+    damage = buildStats(projected).damage;
+  }
+  return {count,gold,damage,current};
 }
 
 function pay(state, cost) {
@@ -79,7 +104,7 @@ function workshopAction(state, slot, action, choice) {
   }
 
   if (p.locked) return fail("This item is permanently sealed.");
-  const item = state[slot];
+  const item = smithItem(state,slot);
 
   if (action === "choose" || action === "keep") {
     const offers = item.enchantOffers;
@@ -119,7 +144,7 @@ function workshopAction(state, slot, action, choice) {
     return done("Replacement rolled. Choose which affix to keep.");
   }
   if (action === "enchant") {
-    const base = slot === "weapon" ? item.base : item.armor ?? 0;
+    const base = p.stat === "damage" ? item.base : item.armor ?? 0;
     const range = Math.max(3, 2 + Math.floor(base / 3));
     const first = 1 + roll(state, range);
     const second = 1 + roll(state, range - 1);
@@ -134,13 +159,13 @@ function workshopAction(state, slot, action, choice) {
     item.cursed = false;
     return done("Curse lifted from " + item.name + ".");
   }
-  const field = slot === "weapon" ? "bonus" : "armorBonus";
+  const field = p.stat === "damage" ? "bonus" : "armorBonus";
   item[field] = (item[field] ?? 0) + cost.after - p.value;
   if (action === "seal") {
     item.locked = true;
     return done(item.name + " is permanently sealed at " + cost.after + " " + p.stat + ".");
   }
-  if (slot === "weapon") item.temperRank = cost.rank;
+  if (p.stat === "damage") item.temperRank = cost.rank;
   return done(item.name + " tempered · " + p.value + " → " + cost.after + " " + p.stat + ".");
 }
 

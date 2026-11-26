@@ -1,3 +1,5 @@
+import { salvagePackedItem } from "./marked-salvage.js";
+import { countHaulHit } from "./haul-combat.js";
 import { effectiveMineFloor, endlessDescent, endlessProgress, ENDLESS_FLOORS } from "./endless.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import { activeRiftId, activeRiftTier, campaignComplete, campaignSeals, makeRiftMine, riftAccess, riftCampaign, riftDefinition, RIFTS, SEAL_RIFTS, RIFT_DEPTH, RIFT_TIERS, unlockNextRiftTier } from "./rift.js";
@@ -6,11 +8,12 @@ import { ENEMY_ROSTERS, enemyDefinition, floorEnemies } from "./enemy-catalog.js
 import { SPELLS, spellDamage } from "./spells.js";
 import { scryFloor } from "./mine-survey.js";
 import { FORGE_TILE, smithPreview, weaponDamage, workGear } from "./blacksmith.js";
+import { perfectAffixes } from "./loot-rules.js";
 import { roll } from "./random.js";
 import { knownSpellIds } from "./spell-learning.js";
 import { awardExperience, ensureProgression } from "./progression.js";
 import { syncVitals } from "./hero-vitals.js";
-import { randomLootSlot, rollGear, rollStrongboxGear } from "./gear-catalog.js";
+import { randomLootSlot, rollGear, rollGuardianGear, rollStrongboxGear } from "./gear-catalog.js";
 import { mineLayout } from "./mine-layout.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
 import {
@@ -403,6 +406,7 @@ export function markers(state, item) {
   if (weapon && item.base > (wearing?.base ?? 0)) tags.push("base");
   if (item.effect || item.rune || item.unique || item.set || item.cursed || item.affixes?.some(a => a.critical) ||
       item.rarity === "rare") tags.push("rare");
+  if (perfectAffixes(item).length) tags.push("perfect");
   return tags;
 }
 
@@ -419,6 +423,10 @@ function bankOrdinary(state, amount) {
   outing(state).ordinary += amount;
 }
 function returnAfterDeath(state, events) {
+  delete state.hero.riposteCharge;
+  delete state.hero.thornCharge;
+  delete state.hero.reapingStreak;
+  delete state.hero.echoCasts;
   delete state.hero.spellEffects;
   if (state.rift || state.endless) {
     const message = state.rift ? finishRift(state, "defeated", events) : finishEndless(state, "defeated", events);
@@ -453,7 +461,16 @@ function returnAfterDeath(state, events) {
   return "You wake at the Resting Stag. Your gear is safe. The mine has shifted.";
 }
 
-function moveEnemy(e, tile, events) {
+function enterAshEmber(state,e,tile,events) {
+  const ember=state.mine.ashEmber;
+  if (!ember || (ember.x !== tile.x || ember.y !== tile.y) || state.turn > ember.turn+1) return;
+  delete state.mine.ashEmber;
+  e.burning={turn:state.turn,remaining:2,damage:ember.damage};
+  events.push({type:"ignite",target:e.id,name:e.name,via:"ashwake",...point(tile)});
+}
+
+function moveEnemy(state,e, tile, events) {
+  enterAshEmber(state,e,tile,events);
   events.push({
     type: "move", target: e.id, kind: e.kind, fromX: e.x, fromY: e.y, ...point(tile),
   });
@@ -463,6 +480,12 @@ function moveEnemy(e, tile, events) {
 function enemyHit(state, e, base, stats, events) {
   if (stats.block > 0 && roll(state, 100) < stats.block) {
     events.push({ type: "block", target: "hero", ...point(state.hero) });
+    if (stats.riposting) state.hero.riposteCharge = stats.riposting;
+    if (stats.abilities.includes("thorn-charge")) state.hero.thornCharge = stats.thorns;
+    if (stats.thorns > 0 && stats.abilities.includes("barbed-guard")) {
+      events.push({type:"barbed-guard",target:e.id,...point(e),fromX:state.hero.x,fromY:state.hero.y});
+      strike(state,e,stats.thorns,events,state.hero,"thorns",stats);
+    }
     return "";
   }
   const modifierDamage = activeMineModifier(state) === "blood" ? 3 : e.mineElite ? 2 : 0;
@@ -503,6 +526,12 @@ function enemyTurn(state, events) {
       delete e.intent;
       continue;
     }
+    if (e.staggered) {
+      delete e.staggered;
+      delete e.intent;
+      events.push({type:"stagger", target:e.id, name:e.name, ...point(e)});
+      continue;
+    }
     const stoppedBy = spellActive(state, "time-stop") ? "time-stop" :
       state.turn < e.sleepUntil ? "sleep-monster" :
       state.turn < e.slowUntil && (e.slowUntil - state.turn) % 2 === 0 ? "slow-monster" : null;
@@ -538,11 +567,12 @@ function enemyTurn(state, events) {
         for (const tile of intent.tiles) {
           if (occupiedAt(tile) || !canStep(previous, tile)) break;
           if (tile.x === state.hero.x && tile.y === state.hero.y) { hit = true; break; }
+          enterAshEmber(state,e,tile,events);
           previous = tile;
           // A rush can cross the marked landing, but leaves the stair itself clear.
           if (!"<>".includes(at(map, tile.x, tile.y))) destination = tile;
         }
-        if (destination !== e) moveEnemy(e, destination, events);
+        if (destination !== e) moveEnemy(state,e, destination, events);
       }
       events.push({ ...event, hit });
       if (recoversAfter(intent.attack)) e.recovering = true;
@@ -574,9 +604,10 @@ function enemyTurn(state, events) {
       if (death) return death;
     } else {
       const next = route(map, e, state.hero, occupied, true)[0];
-      if (next) moveEnemy(e, next, events);
+      if (next) moveEnemy(state,e, next, events);
     }
   }
+  if (state.mine.ashEmber && state.turn > state.mine.ashEmber.turn) delete state.mine.ashEmber;
   return "";
 }
 // Legacy campaigns already know the themes of their active and visited floors.
@@ -969,6 +1000,12 @@ export function step(state, x, y) {
     return result(true, "", events, false);
   }
   if (tile === ">" || tile === "<") return useStairs(state, tile === ">");
+  if (state.mine.enemies.some(e=>clearStep(map,e,approach.x,approach.y) && !clearStep(map,e,x,y)) &&
+      buildStats(state).abilities.includes("ashwake")) {
+    const stats=buildStats(state);
+    state.mine.ashEmber={...approach,turn:state.turn,damage:Math.ceil(stats.damage/4)+stats.kindling};
+    events.push({type:"ash-ember",...approach});
+  }
   const feature = resolveMineTile(state, x, y, approach, events);
   if (hero.hp === 0)
     return result(true, feature + " " + returnAfterDeath(state, events), events);
@@ -1009,6 +1046,8 @@ function spoils(state, enemy, events) {
   } else bankOrdinary(state, 1);
 }
 function awardKill(state, enemy, stats, events) {
+  if (stats.reaping) state.hero.reapingStreak = Math.min(5,(state.hero.reapingStreak ?? 0)+1);
+  else delete state.hero.reapingStreak;
   state.mine.enemies = state.mine.enemies.filter(e => e !== enemy);
   events.push({type: "kill", target: enemy.id, ...point(enemy), kind: enemy.kind});
   const chest = state.mine.caches?.find(c => c.kind === "strongbox" && !c.claimed && c.guardId === enemy.id);
@@ -1035,7 +1074,7 @@ function awardKill(state, enemy, stats, events) {
     const id = "rift-loot-" + state.kills;
     const random = n => roll(state, n);
     const boss = enemy.riftRank === "boss";
-    const item = boss ? rollStrongboxGear(state, id, random) : rollGear(state, id, randomLootSlot(state, random), random);
+    const item = boss ? rollGuardianGear(state, id, activeRiftId(state), random) : rollGear(state, id, randomLootSlot(state, random), random);
     state.mine.drops.unshift({...point(enemy), id, item, earned:true});
     events.push({type:"drop", ...point(enemy), id, kind:dropFigure(item)}, {type:"rift-reward", riftId:activeRiftId(state), rank:enemy.riftRank, name:item.name});
     if (boss) {
@@ -1048,6 +1087,11 @@ function awardKill(state, enemy, stats, events) {
       }
       state.rift.cleared = true;
     }
+  }
+  if (stats.abilities.includes("cairn") && state.hero.hp < state.hero.maxHp) {
+    const amount = Math.min(8, state.hero.maxHp - state.hero.hp);
+    state.hero.hp += amount;
+    events.push({type:"heal",amount,target:"hero",...point(state.hero)});
   }
   if (stats.abilities.includes("siphon") && state.hero.mp < state.hero.maxMp) {
     state.hero.mp++;
@@ -1066,6 +1110,7 @@ function arcDamage(amount, stats) {
 function strike(state, enemy, amount, events, from, kind, stats, spellId) {
   const has = id => stats.abilities.includes(id);
   const hits = [{enemy, amount, from, kind, spellId}];
+  let detonations = 0;
   // A death can release one volley; a shard can arc once. Arcs do not
   // produce more arcs on hit. Processing the queue also handles room clears.
   for (const hit of hits) {
@@ -1078,6 +1123,7 @@ function strike(state, enemy, amount, events, from, kind, stats, spellId) {
       // Consume before queueing any blast. A burning foe can chain exactly
       // once, even when several neighbors overlap or the initial hit is lethal.
       delete target.burning;
+      detonations++;
       events.push({type:"detonate",target:target.id,...point(target)});
       for (const nearby of visibleEnemies(state)) {
         if (distance(nearby,target) <= 2 && (nearby !== target || primary))
@@ -1085,15 +1131,18 @@ function strike(state, enemy, amount, events, from, kind, stats, spellId) {
       }
     } else if ((primary || hit.kind === "cleave") && has("ignite") && hit.amount < target.hp) {
       const fresh = !target.burning;
-      target.burning = {turn:state.turn, remaining:2, damage:Math.max(1,Math.ceil(stats.damage/4))};
+      target.burning = {turn:state.turn, remaining:2, damage:Math.max(1,Math.ceil(stats.damage/4)) + stats.kindling};
       if (fresh) events.push({type:"ignite",target:target.id,name:target.name,...point(target)});
     }
-    const freeze = hit.kind === "cold" ? hit.spellId : primary && has("frost") ? "frost" :
+    const freeze = hit.spellId && has("refrain") ? "refrain" : hit.kind === "cold" ? hit.spellId : primary && has("frost") ? "frost" :
       hit.kind === "lightning" && has("conduit") ? "conduit" : null;
     if (freeze) {
       target.frozen = true;
       events.push({type: "chill", target: target.id, ...point(target), via: freeze});
     }
+    const haul = outing(state);
+    countHaulHit(haul, hit, target.hp);
+    if (detonates) haul.combat.longestChain = Math.max(haul.combat.longestChain, detonations);
     target.hp = Math.max(0, target.hp - hit.amount);
     events.push({
       type: "hit", target: target.id, kind: hit.kind, amount: hit.amount,
@@ -1105,8 +1154,16 @@ function strike(state, enemy, amount, events, from, kind, stats, spellId) {
       state.hero.mp++;
       events.push({type:"mana-current", amount:1, ...point(state.hero)});
     }
+    if (primary && target.hp) delete state.hero.reapingStreak;
     if (!target.hp) {
       awardKill(state, target, stats, events);
+      if ((hit.kind === "thorns" || hit.kind === "thornburst") && has("thornwake")) {
+        events.push({type:"thornwake", target:target.id, ...point(target)});
+        for (const nearby of visibleEnemies(state)) {
+          if (clearStep(state.mine.map,target,nearby.x,nearby.y))
+            hits.push({enemy:nearby,from:target,kind:"thornburst",amount:stats.thorns});
+        }
+      }
       if (has("shatter") && (target.frozen || target.chilled)) {
         events.push({type: "shatter", target: target.id, ...point(target)});
         for (const nearby of visibleEnemies(state)) {
@@ -1131,6 +1188,24 @@ export function canAttack(state, enemy) {
     clearStep(state.mine.map, state.hero, enemy.x, enemy.y);
 }
 
+// Branches travel at most two tiles beyond the impact and never turn backward
+// or through a corner. Nearer targets are picked before more distant ones.
+function forkTargets(state,primary) {
+  const dx=primary.x-state.hero.x, dy=primary.y-state.hero.y;
+  return visibleEnemies(state).filter(foe=>{
+    const x=foe.x-primary.x, y=foe.y-primary.y, reach=distance(foe,primary);
+    const forward=dx*x+dy*y;
+    if (!reach || reach>2 || forward<=0 || Math.abs(dx*y-dy*x)>forward) return false;
+    let prev=primary;
+    for(let i=1;i<=reach;i++) {
+      const tile={x:primary.x+Math.round(x*i/reach),y:primary.y+Math.round(y*i/reach)};
+      if(!clearStep(state.mine.map,prev,tile.x,tile.y)) return false;
+      prev=tile;
+    }
+    return true;
+  }).sort((a,b)=>distance(primary,a)-distance(primary,b)).slice(0,2);
+}
+
 export function attack(state, id) {
   const enemy = visibleEnemies(state).find(e => e.id === id);
   if (!enemy || !canAttack(state, enemy)) return result(false, "Move within weapon range.");
@@ -1140,7 +1215,49 @@ export function attack(state, id) {
   const critical = stats.crit > 0 && roll(state, 100) < stats.crit;
   const amount = stats.damage * (critical ? 2 : 1);
   if (stats.range > 1) events.push({ type: "arrow", fromX: state.hero.x, fromY: state.hero.y, ...point(enemy) });
-  strike(state, enemy, amount, events, state.hero, critical ? "critical" : "weapon", stats);
+  const riposte = Math.min(stats.riposting,state.hero.riposteCharge ?? 0);
+  const reap = stats.reaping * (state.hero.reapingStreak ?? 0);
+  delete state.hero.riposteCharge;
+  if (riposte) events.push({type:"riposte",amount:riposte,...point(enemy)});
+  if (reap) events.push({type:"reaping",amount:reap,...point(enemy)});
+  const thorn = stats.abilities.includes("thorn-charge") ? Math.min(state.hero.thornCharge ?? 0,stats.thorns) : 0;
+  delete state.hero.thornCharge;
+  if (thorn) events.push({type:"thorn-charge",amount:thorn,...point(enemy)});
+  strike(state, enemy, amount + riposte + reap + thorn, events, state.hero, critical ? "critical" : "weapon", stats);
+  if (thorn && stats.abilities.includes("thorn-pierce")) {
+    const x=enemy.x+Math.sign(enemy.x-state.hero.x), y=enemy.y+Math.sign(enemy.y-state.hero.y);
+    const pierced=visibleEnemies(state).find(foe=>foe.x===x && foe.y===y);
+    if (pierced && clearStep(state.mine.map,enemy,x,y)) strike(state,pierced,thorn,events,enemy,"thorn-pierce",stats);
+  }
+  if (stats.range>1 && stats.abilities.includes("forked-string") && state.offhand) {
+    state.offhand.forkShots=((state.offhand.forkShots ?? 0)+1)%3;
+    if (!state.offhand.forkShots) {
+      for (const foe of forkTargets(state,enemy)) {
+        events.push({type:"arrow",fork:true,fromX:enemy.x,fromY:enemy.y,...point(foe)});
+        strike(state,foe,Math.ceil(stats.damage/2),events,enemy,"forked-arrow",stats);
+      }
+    }
+  }
+  if (stats.range === 1 && stats.abilities.includes("toll")) {
+    state.weapon.tollHits = ((state.weapon.tollHits ?? 0) + 1) % 3;
+    if (state.weapon.tollHits === 0) {
+      events.push({type:"third-toll",...point(state.hero)});
+      for (const foe of visibleEnemies(state)) {
+        if (clearStep(state.mine.map, state.hero, foe.x, foe.y)) foe.staggered = true;
+      }
+    }
+  }
+  if (stats.range === 1 && stats.abilities.includes("undertow")) {
+    const dx = Math.sign(enemy.x - state.hero.x), dy = Math.sign(enemy.y - state.hero.y);
+    let from = enemy;
+    for (let step = 0; step < 2; step++) {
+      const tile = {x:from.x + dx, y:from.y + dy};
+      if (!clearStep(state.mine.map, from, tile.x, tile.y)) break;
+      const foe = visibleEnemies(state).find(e => e.x === tile.x && e.y === tile.y);
+      if (foe) strike(state, foe, Math.ceil(amount / 2), events, from, "undertow", stats);
+      from = tile;
+    }
+  }
   if (stats.leech > 0 && state.hero.hp < state.hero.maxHp) {
     const gained = Math.min(stats.leech, state.hero.maxHp - state.hero.hp);
     state.hero.hp += gained;
@@ -1195,8 +1312,11 @@ function attackSpell(state, spell, tile, foes, events) {
   const stats = buildStats(state);
   const power = spellDamage(spell, stats.spirit);
   const direct = foes.find(e => e.x === tile.x && e.y === tile.y);
-  const strikeWithSpell = (foe, amount, from) =>
+  const struck = [];
+  function strikeWithSpell(foe, amount, from) {
+    struck.push({foe, amount, from});
     strike(state, foe, amount, events, from, spell.element, stats, spell.id);
+  }
   if (direct) strikeWithSpell(direct, power, state.hero);
   if (spell.burst) {
     for (const nearby of foes) {
@@ -1206,6 +1326,17 @@ function attackSpell(state, spell, tile, foes, events) {
   } else if (spell.id === "lightning-bolt") {
     const second = arcTarget(state, direct);
     if (second) strikeWithSpell(second, Math.ceil(power / 2), direct);
+  }
+  if (!stats.echoing) delete state.hero.echoCasts;
+  else if (struck.length) {
+    state.hero.echoCasts = (state.hero.echoCasts ?? 0) + 1;
+    if (state.hero.echoCasts >= stats.echoing) {
+      state.hero.echoCasts = 0;
+      events.push({type:"echo",spellId:spell.id,...point(tile)});
+      for (const {foe,amount,from} of struck) {
+        if (foe.hp) strike(state,foe,Math.ceil(amount/2),events,from,spell.element,stats,spell.id);
+      }
+    }
   }
   return spell.name + " cast.";
 }
@@ -1303,6 +1434,8 @@ export function equipStored(state, id, slot) {
   const plan = equipItem(state, item, slot);
   if (plan.error) return result(false, plan.error);
   state.pack.splice(index, 1);
+  if (state.hero.workbenchId === item.id) delete state.hero.workbenchId;
+  delete item.salvageMarked;
   syncVitals(state);
   return result(true, "Equipped " + item.name + ".");
 }
@@ -1318,15 +1451,9 @@ export function unequipStored(state, slot) {
 }
 
 export function salvageStored(state, id) {
-  const index = state.pack.findIndex(item => item.id === id);
-  if (state.area !== "town" || index < 0 || state.pack[index].favorite || state.pack[index].locked)
+  const item = state.pack.find(candidate => candidate.id === id);
+  if (state.area !== "town" || !salvagePackedItem(state,item))
     return result(false, "Choose an unsealed, unstarred item in your pack in town.");
-  const [item] = state.pack.splice(index, 1);
-  if (item.rune) {
-    state.runes ??= {};
-    state.runes[item.rune] = (state.runes[item.rune] ?? 0) + 1;
-  }
-  state.ordinary += 2;
   return result(true, "Salvaged " + item.name + " for 2 ordinary pieces.");
 }
 export function sellOrdinary(state, reserve = 0) {

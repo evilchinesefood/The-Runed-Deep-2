@@ -22,7 +22,21 @@ At the mine entrance, **Start a fresh descent** shows each section’s favored l
 
 These preferences apply when equipment is generated. Every eligible family and rune can still appear in any section. Rolled equipment can arrive with a removable rune already fitted, including common gear. The chance of a fitted rune is 6% in Cinder Winch and Barrow Breach, 16% in Drowned Cut, 18% in the Glassworks and 22% in Frostbound Cloister. A curse rolls on 22% of Barrow gear and 6% elsewhere. Town affix rerolls use the standard pool.
 
-On the ground, a green **↑** means equipping the item improves at least one stat or adds an active ability without losing another. Amber **⇅** means you gain something and give something up. Tap the item to see both sides, including the shield a bow would stow. A purely cosmetic swap gets no comparison marker. The hammer still identifies a stronger weapon base for the blacksmith, and the diamond still flags noteworthy properties.
+On the ground, a green **↑** means equipping the item improves at least one stat or adds an active ability without losing another. Amber **⇅** means you gain something and give something up. Tap the item to see both sides, including the shield a bow would stow. A purely cosmetic swap gets no comparison marker. The hammer identifies a stronger weapon base for the blacksmith. The diamond flags noteworthy properties. A gold **♛** marks an item with at least one best possible affix roll, even if the item is weaker than your equipped gear. A level-8 doubled Barbed affix rolls 2, 4, 6, or 8 retaliation damage. Only +8 earns the crown in that range. The **★ Doubled** label describes the doubled roll, and the crown identifies the best value in that roll’s range.
+
+## Follow a build
+
+In **Menu → Compendium**, browse by category or search names and effects. Spell entries include mana cost, target, how to learn the spell, and whether the current hero knows it. Open a power, affix, or stat and tap **Watch on loot**. You can also watch from an inspected item. Each hero keeps their own watches. Matches move to the front of their pack and haul.
+
+A higher-base weapon that currently deals less damage (or ties) shows how many tempers and how much gold it would take to beat your current loadout. Mark unwanted pack items from the haul or inventory, then review the batch at the smith. Each eligible piece yields two scrap and returns its fitted rune. Equipped, starred, and sealed gear is protected.
+
+After an outing involving combat, expand the combat figures in the haul to see damage by source, thorns kills, and your longest detonation chain. Damage totals count only Life actually removed.
+
+At the blacksmith, **Workbench** works on a carried item while your equipped gear keeps its stats. Inspect a find on the ground, in your pack, or in the haul to set it aside. Each hero can reserve one item, which is protected from salvage. The comparison shows the result of equipping it after each improvement.
+
+In the Compendium, **Where can I find this?** lists eligible gear, favored themes, and guardian rewards. In town, preview a destination, choose an unlocked tier, and walk to the entrance when ready. Entering the Rift saves the selected tier.
+
+In a haul, **Previous** and **Next** step through the finds in the original review order. Item effects open their Compendium entries. **Back to item** restores the selected ring slot, open details, and scroll position. In a fight, a ready-power line shows when the next hit or attack spell will trigger a charged effect.
 
 ## Build a loadout
 
@@ -51,6 +65,21 @@ The other six affixes are **Keen** (critical chance), **Hardened** (armor), **Ba
 ### A frost and lightning build
 
 Combine Frostbind, Shatter and Chain Lightning. A lethal Frostbind strike can start the combo immediately. With eight weapon damage, the first frozen kill throws four-damage shards at nearby enemies. Each shard that hits can arc for another two damage to a different visible enemy within three tiles. Add Hoarfrost Conduit and those arcs also freeze their targets. If an arc kills one, that enemy shatters too. Damage, kills and rewards resolve in the original attack turn. Tap the field journal to see which power dealt each hit.
+
+### A retaliation build
+
+The **Briar Buckler** can drop from floor 1. Its Barbed Guard deals your full retaliation damage to the attacker when you block. Look for Barbed armor and Parrying gear to increase the damage and trigger it more often. **Thornwake**, the unique version, also bursts when retaliation kills a foe. The burst starts at the slain foe, and kills from the burst can continue the chain.
+
+### Hunt a guardian signature
+
+Each of the four Rift guardians has a one-in-four direct roll for its own signature before the usual boss reward roll. You still earn one boss item. The entrance shows the signature and what it does before you pick a tier. The same uniques can drop from ordinary loot wherever their base family is eligible.
+
+| Rift | Signature | Power |
+| --- | --- | --- |
+| Cinder Winch | Bell Keeper’s Hammer | Every third melee strike staggers adjacent foes. |
+| Drowned Cut | Sluice Pike | Melee strikes pierce the next two tiles behind the target for half damage. |
+| Barrow Breach | Cairnkeeper’s Mantle | Kills restore up to eight Life. |
+| Frostbound Cloister | Cantor’s Chime | Direct damaging spells freeze enemies they hit. |
 
 ## Take an item to the blacksmith
 
@@ -98,3 +127,20 @@ The original game supplied the weighted affixes, critical rolls, unique signatur
 The two-handed **Kiln Breaker** enters the ordinary weapon pool on floor 4. Its innate Detonate power triggers on a melee hit against an already-burning foe. **Glassblower’s Grips** grant Ignite, and **Furnace Heart** combines both powers on the hammer. The Tinder and Blast runes let other loadouts use either power. Both runes support fusion. Glassworks favors these items and sockets. Other destinations can still roll them.
 
 Ignite marks surviving weapon and Cleave targets with a flame and two embers. One ember burns away on each subsequent spent turn, dealing a quarter of the weapon damage at ignition, rounded up. Further igniting hits refresh the timer. A detonating strike consumes the flame and deals an extra weapon hit to the target and visible enemies within two tiles. Every burning neighbor caught in the blast explodes once, extending the chain. Ranged attacks can prime the group before a melee finisher.
+
+## Triggered affixes
+
+| Affix | Slots | What the roll does |
+| --- | --- | --- |
+| Riposting | Shield, gloves | Blocking primes **+2–8** damage on your next weapon hit. Another block refreshes the charge. |
+| Kindling | Weapon, ring | Each Ignite tick deals **+1–4** damage. You need a source of Ignite to apply a burn. |
+| Echoing | Neck, cloak | Every **4–6** damaging spell casts, surviving original targets take half damage again without spending another turn or Mana. Four casts is the crowned roll. Two Echoing items use the shorter interval. |
+| Reaping | Weapon, gloves | Each kill from any source adds **+1–3** to your next weapon hit, up to five stacks. A weapon hit that leaves its target alive resets the streak. |
+
+These four ranges stay fixed at all item levels and do not double. Bonuses from matching Riposting, Kindling or Reaping items add together.
+
+## Position-dependent gear
+
+- **Ashwake Cloak.** Walk out of an adjacent foe’s reach to leave an ember on the tile you vacated. It lasts through your next turn and ignites the first enemy to enter. The two burn ticks use your Ignite damage, including Kindling.
+- **Forked String.** Quivers occupy the off-hand while wielding a bow. Equipping a melee weapon sends the quiver back to your pack. This unique quiver splits every third arrow into up to two visible enemies within two tiles behind the original target. Each branch deals half weapon damage and stops at solid terrain.
+- **Thornward.** Collect the Targe, Gauntlets and Mantle. With two distinct pieces, blocking primes one extra Thorns hit’s worth of damage on the next weapon strike. The third piece sends the charged spikes through the target, hitting the tile directly behind it. Ordinary retaliation still hits only the attacker.

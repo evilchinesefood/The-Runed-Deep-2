@@ -475,7 +475,7 @@ export function drawFigure(ctx, kind, x, y, time, options = {}) {
         ctx.fillStyle = options.mantle ? "#6299d1" : "#b44b40";
         ctx.fillRect(10, 16, 3, 6);
       }
-      if (options.copperKit && !options.gearStyles?.includes("shield"))
+      if (options.copperKit && !options.gearStyles?.some(style=>["shield","briar-buckler","thornwake-shield","thornward-targe"].includes(style)))
         paint(
           ctx,
           buckler,
@@ -534,13 +534,17 @@ const badgeShapes = {
   upgrade: ["..x..", ".xxx.", "xxxxx", "..x..", "..x.."],
   tradeoff: [".x...x.", "xxx..x.", ".x...x.", ".x..xxx", ".x...x."],
   base: [".xxx.", "..xxx", "..xx.", ".x...", "x...."],
+  perfect: ["x..x..x", "xx.x.xx", "xxxxxxx", ".xxxxx.", ".xxxxx."],
   rare: ["..x..", ".x.x.", "x...x", ".x.x.", "..x.."],
 };
-const badgeColors = { upgrade: "#b4efb1", tradeoff: "#ffac52", base: "#f3ca7e", rare: "#c9aeff" };
+const badgeColors = { upgrade: "#b4efb1", tradeoff: "#ffac52", base: "#f3ca7e", rare: "#c9aeff", perfect: "#ffda51" };
 
 export function drawMarker(ctx, x, y, markers, time) {
   const visible = [...new Set(markers || [])].filter((key) => badgeShapes[key]);
-  const width = visible.reduce((total,key) => total + badgeShapes[key][0].length + 3, 0);
+  const badgesWidth = visible.reduce((total,key) => total + badgeShapes[key][0].length + 2, 0);
+  const gaps = Math.max(0, visible.length - 1);
+  const gap = badgesWidth + gaps <= 32 ? 1 : 0;
+  const width = badgesWidth + gaps * gap;
   let left = Math.round(x + 16 - width / 2);
   const top = Math.round(y + 1);
   for (const key of visible) {
@@ -551,6 +555,6 @@ export function drawMarker(ctx, x, y, markers, time) {
       for (let dx = 0; dx < row.length; dx++)
         if (row[dx] === "x") ctx.fillRect(left + 1 + dx, top + 1 + dy, 1, 1);
     });
-    left += badgeShapes[key][0].length + 3;
+    left += badgeShapes[key][0].length + 2 + gap;
   }
 }

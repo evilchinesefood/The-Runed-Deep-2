@@ -1,6 +1,6 @@
 import { effectiveMineFloor } from "./endless.js";
 import { activeMineModifier } from "./mine-modifiers.js";
-import { rollAffix, RUNES, SETS, UNIQUES } from "./loot-rules.js";
+import { rollAffix, RUNES, SETS, UNIQUES, GUARDIAN_SIGNATURES } from "./loot-rules.js";
 import { MINE_THEMES } from "./mine-themes.js";
 import { GEAR_CATALOG } from "./gear-families.js";
 import { activeRiftItemLevel, RIFT_TIERS } from "./rift.js";
@@ -64,6 +64,15 @@ function pickStyle(state, slot, random) {
 
 export function rollGear(state, id, slot, random, milestone = false) {
   return rollFamily(state, id, pickStyle(state, slot, random), random, {milestone});
+}
+
+export function rollGuardianGear(state, id, guardian, random) {
+  const unique = GUARDIAN_SIGNATURES[guardian];
+  if (unique && random(4) === 0) {
+    const signature = signatures.find(option => option.unique === unique);
+    return rollFamily(state, id, signature.style, random, {milestone:true, signature});
+  }
+  return rollStrongboxGear(state, id, random);
 }
 
 export function rollStrongboxGear(state, id, random) {

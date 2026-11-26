@@ -91,7 +91,7 @@ test("a personal best survives slower clears and reloads independently on each t
     const rows = [];
     const recap = {...s, lastHaul:{...s.lastHaul,itemIds:[]}};
     createTownUI({state:recap,show:(tag,title,body)=>body(),stat:(k,v)=>rows.push([k,v]),
-      para:()=>{},choice:()=>{}}).recap();
+      para:()=>{},choice:()=>{},detailRows:()=>{}}).recap();
     assert.ok(rows.some(([k,v]) => k === "Keeper fight" && v.endsWith(" · Best " + expected)));
   }
 });

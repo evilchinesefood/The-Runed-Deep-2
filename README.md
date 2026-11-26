@@ -19,6 +19,8 @@ npm run dev
 
 Open the [local game](http://127.0.0.1:4319/) or the [seeded floor preview](http://127.0.0.1:4319/tools/mine-preview.html). Development uses a browser-local campaign. Run `npm run check` to execute the test suite and build `dist/`. To serve the built game on loopback, run `node scripts/play.mjs`. GitHub runs the same test and build checks for pull requests and pushes to main.
 
+See the [deployment plan](docs/deployment.md) for the paired Mac and phone rollout, save backup, rollback, and optional web release.
+
 ## Where to continue
 
 | Work | Start here |
@@ -97,6 +99,8 @@ Clear Tier 1 in Cinder Winch, Drowned Cut, Barrow Breach, and Frostbound Cloiste
 After defeating Sigrun, visit the mine entrance and choose **Endless Descent**. Each depth has three short generated floors. Defeat the Depth Warden on the last floor and take the stairs to unlock one higher depth. Choose when to enter it or replay an unlocked depth. The mine portal holds your place while you hunt. Depth 1 awards level 18–20 gear. Each depth above it adds four item levels and increases enemy Life and damage.
 
 ## Between runs
+
+Open **Menu → Compendium** to search affixes, spells, powers, runes, uniques, sets, talents, and stats. Watch an effect from its entry or from a piece of gear. Matching finds appear first in the pack and haul. Inspect a stronger weapon base to see what it would cost to overtake your current damage, and review marked salvage at the blacksmith. [Loot guide](docs/loot-progression.md)
 
 The mine entrance offers **Continue** or a fresh hunt on Normal or Hard. Pick any section you have reached to begin at its first floor and hunt its favored gear. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.
 

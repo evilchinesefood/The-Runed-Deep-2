@@ -36,3 +36,11 @@ test("ring choice and set thresholds change the verdict for the projected loadou
   assert.deepEqual(markers({weapon:sword},setCloak), ["rare"]);
   assert.deepEqual(markers({weapon:{...sword,set:"stormwatch"}},setCloak), ["upgrade","rare"]);
 });
+
+test("a weaker shield can earn a perfect-roll crown without getting an upgrade arrow", () => {
+  const perfect = {id:"old-drop", style:"iron-buckler", armor:1, level:8,
+    affixes:[{id:"barbed",value:8,critical:true}]};
+  const state = {weapon:sword,offhand:{...perfect,id:"worn",armor:3}};
+  assert.deepEqual(markers(state, perfect), ["rare","perfect"]);
+  assert.deepEqual(markers(state, {...perfect,level:12}), ["rare"]);
+});

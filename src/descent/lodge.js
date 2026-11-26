@@ -43,6 +43,8 @@ export function depositGear(state, id) {
   if (index < 0) return outcome(false,"Select gear in your pack.");
   const [item] = state.pack.splice(index,1);
   if (item.id === "cobalt-watch-mantle") state.claimedMantle = true;
+  if (state.hero.workbenchId === item.id) delete state.hero.workbenchId;
+  delete item.salvageMarked;
   lodge.chest.push({key:++lodge.serial, from:lodge.active, item});
   return outcome(true,item.name + " stored.");
 }
