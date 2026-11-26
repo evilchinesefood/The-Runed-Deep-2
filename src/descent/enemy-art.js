@@ -339,11 +339,39 @@ function sluiceWardenFigure(c, intent, swing, flash) {
   box(c,x-1,y-1,3,3,ink("#b4ffee"));
 }
 
+function cairnKingFigure(c, intent, swing, flash) {
+  const ink = color => flash || color;
+  const shadow = ink("#272132"), bone = ink("#e6d5ae"), shade = ink("#a89d88");
+  const amethyst = ink(intent ? "#f1d8ff" : "#9b7eab");
+  // An ermine mantle and ragged triangular cloak bracket the small bare skull.
+  shape(c,[[4,15],[9,12],[19,12],[24,17],[27,30],[21,28],[17,31],
+    [12,28],[7,30],[2,29]],shadow);
+  shape(c,[[6,16],[13,15],[19,15],[24,28],[17,25],[11,27],[4,27]],ink("#68466e"));
+  shape(c,[[6,15],[11,13],[19,13],[22,16],[19,19],[16,17],
+    [13,19],[10,17],[7,19],[4,17]],shade);
+  box(c,8,8,11,7,bone); box(c,10,14,7,3,shade);
+  box(c,9,11,3,2,shadow); box(c,15,11,3,2,shadow);
+  box(c,13,13,2,2,shadow); box(c,10,11,1,1,amethyst); box(c,16,11,1,1,amethyst);
+  shape(c,[[6,2],[10,5],[13,0],[16,5],[21,1],[19,10],[7,10]],shadow);
+  shape(c,[[7,3],[11,7],[13,2],[16,7],[20,3],[18,9],[8,9]],ink("#d0ae70"));
+  box(c,12,7,3,3,amethyst);
+  // The ring spreads the King's arms; the cross raises his grave crook.
+  const ring = intent?.attack === "burial-ring";
+  const cross = intent?.attack === "grave-cross";
+  stroke(c,8,18,ring ? 1 : 6,ring ? 14 : 22,bone,2);
+  stroke(c,18,18,ring ? 24 : 21,cross ? 12 : 18,bone,2);
+  const y = cross ? 1 : 6-swing, x = ring ? 26 : 23;
+  stroke(c,x,28,x,y+4,shadow,3); stroke(c,x+1,27,x+1,y+4,shade);
+  shape(c,[[x-3,y+2],[x,y],[x+5,y+1],[x+6,y+5],[x+3,y+7],
+    [x+1,y+6],[x+4,y+4],[x+2,y+2],[x,y+3],[x,y+6]],bone);
+}
+
 export function drawEnemyFigure(c, enemy, intent, swingPhase, flash) {
   const p = palettes[enemy.theme];
   const wind = Boolean(intent);
   const swing = swingPhase === null ? 0 : Math.round(3*Math.sin(swingPhase*Math.PI));
   const {role,theme} = enemy;
+  if (role === "cairn-king") return cairnKingFigure(c,intent,swing,flash);
   if (role === "sluice-warden") return sluiceWardenFigure(c,intent,swing,flash);
   if (role === "bell-keeper") return bellKeeperFigure(c,intent,swing,flash);
   if (role === "skitter" || role === "rat" || role === "charger") {

@@ -1,6 +1,7 @@
 // Threatened cells are captured when an enemy raises its weapon. The same
 // cells drive the board overlay, saved campaign and eventual damage check.
 const labels = {
+  "burial-ring": "Burial Ring", "grave-cross": "Grave Cross",
   "flood-lane": "Flood Lane", "twin-flood": "Twin Flood", "valve-bash": "Valve Bash",
   "bell-toll": "Bell Toll", "clapper-swing": "Clapper Swing",
   slinger: "Aimed Shot", keeper: "Overhead Swing", lancer: "Spear Thrust",
@@ -47,7 +48,46 @@ function planFlood(enemy, hero, map, canStep, occupied) {
   return {attack:"flood-lane", label:labels["flood-lane"], target, tiles:primary};
 }
 
+export function isCairnAttack(attack) {
+  return attack === "burial-ring" || attack === "grave-cross";
+}
+
+function planCairnAttack(enemy, hero, canStep, occupied, map) {
+  const target = {x:hero.x, y:hero.y};
+  const distance = (x,y) => Math.max(Math.abs(x-enemy.x), Math.abs(y-enemy.y));
+  const radius = distance(hero.x, hero.y);
+  if (!radius || radius > 4) return null;
+  const escapes = compass.map(([dx,dy]) => ({x:hero.x+dx, y:hero.y+dy})).filter(tile =>
+    canStep(hero,tile) && !occupied(tile) && !same(tile,enemy) && !"<>".includes(map[tile.y][tile.x]));
+  if (!escapes.length) return null;
+
+  const patterns = enemy.nextCairnAttack === "grave-cross"
+    ? ["grave-cross","burial-ring"] : ["burial-ring","grave-cross"];
+  for (const attack of patterns) {
+    const tiles = [];
+    if (attack === "burial-ring") {
+      for (let y = enemy.y-radius; y <= enemy.y+radius; y++) {
+        for (let x = enemy.x-radius; x <= enemy.x+radius; x++) {
+          const tile = {x,y};
+          if (distance(x,y) === radius && canStep({x:x-1,y},tile)) tiles.push(tile);
+        }
+      }
+    } else {
+      tiles.push(target);
+      for (const [dx,dy] of cardinal) {
+        const tile = {x:hero.x+dx, y:hero.y+dy};
+        if (canStep(hero,tile)) tiles.push(tile);
+      }
+    }
+    if (escapes.some(exit => !tiles.some(tile => same(exit,tile)))) {
+      return {attack, label:labels[attack], target, tiles};
+    }
+  }
+  return null;
+}
+
 export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
+  if (role === "cairn-king") return planCairnAttack(enemy,hero,canStep,occupied,map);
   if (role === "sluice-warden") {
     const flood = planFlood(enemy, hero, map, canStep, occupied);
     if (flood || !canStep(enemy,hero)) return flood;
@@ -113,5 +153,5 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
 }
 
 export function recoversAfter(attack) {
-  return isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
+  return isCairnAttack(attack) || isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
 }

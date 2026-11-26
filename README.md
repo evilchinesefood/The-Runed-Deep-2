@@ -67,6 +67,7 @@ Portal to town and visit the mine entrance to choose a rift. Each has three figh
 | --- | --- | --- |
 | Cinder Winch | Reach mine floor 4 | Clear Chain Yard and Slag Crossing, then face the Bell Keeper in The Toll House. Escape its marked band and punish the clapper swing during recovery. |
 | Drowned Cut | Reach the Drowned Cut in the mine | Fight an elite Eel Spearfisher in Reed Landing and an elite Breakwater Boar on Breakwater Bridge. In The Sluice Works, watch the Sluice Warden’s flood warning and step sideways into dry ground before the water hits. |
+| Barrow Breach | Reach Barrow Breach in the mine | Fight the elite Ash Urn Bearer and Grave Cantor. In The Crown Vault, cross the Cairn King’s marked burial ring to reach safe ground. When the grave cross forms underfoot, step diagonally out of it. |
 
 | Rift tier | Enemy Life multiplier | Extra enemy hit damage | Drop item level |
 | --- | --- | --- | --- |
@@ -78,7 +79,7 @@ Portal to town and visit the mine entrance to choose a rift. Each has three figh
 
 The entrance previews the base damage a weapon can drop with on your selected tier and the next tier. Blacksmith upgrades and your hero’s attributes apply separately.
 
-Each elite opens the route forward and gives an extra gear roll. Each boss awards a rare-or-better item from its mine section’s existing pool. Drowned Cut favors bows and frostbound gear.
+Each elite opens the route forward and gives an extra gear roll. Each boss awards a rare-or-better item from its mine section’s existing pool. Drowned Cut favors bows and frostbound gear. Barrow Breach favors cursed gear, cleavers, burial armor, and Life on hit.
 
 After victory, tap **Claim**. The haul recap shows turns spent in the boss chamber through the killing blow, your previous clear, and your personal best for that rift and tier. Existing Bell Keeper records stay with Cinder Winch. Choose **Return to mine** to resume at your saved tile, or visit the blacksmith first. If you retreat or die, you keep earned gear and can resume the mine through the town portal.
 

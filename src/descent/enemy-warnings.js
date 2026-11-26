@@ -1,4 +1,4 @@
-import {isFloodAttack} from "./enemy-attacks.js";
+import {isCairnAttack, isFloodAttack} from "./enemy-attacks.js";
 
 // One warning per threatened tile, even when several attacks overlap.
 export function warningTiles(enemies, canSee) {
@@ -7,7 +7,8 @@ export function warningTiles(enemies, canSee) {
     for (const tile of enemy.intent?.tiles ?? []) {
       if (!canSee(tile.x, tile.y)) continue;
       const key = tile.x + "," + tile.y;
-      if (isFloodAttack(enemy.intent.attack)) tiles.set(key, {...tile, flood:true});
+      if (isCairnAttack(enemy.intent.attack)) tiles.set(key, {...tile, rune:enemy.intent.attack});
+      else if (isFloodAttack(enemy.intent.attack)) tiles.set(key, {...tile, flood:true});
       else if (!tiles.has(key)) tiles.set(key, tile);
     }
   }
@@ -17,6 +18,8 @@ export function warningTiles(enemies, canSee) {
 export function warningText(enemies, hero) {
   const ready = enemies.filter(e => e.intent);
   if (!ready.length) {
+    if (enemies.some(e => e.kind === "cairn-king" && e.recovering))
+      return {title:"Cairn King · Recovering", hint:"Strike while his crown is dark"};
     if (enemies.some(e => e.kind === "sluice-warden" && e.recovering))
       return {title:"Sluice Warden · Recovering", hint:"The gate is draining for one turn"};
     const keeper = enemies.find(e => e.kind === "bell-keeper" && e.recovering);
@@ -24,7 +27,7 @@ export function warningText(enemies, hero) {
   }
   const incoming = ready.find(e => e.intent.tiles.some(t => t.x === hero.x && t.y === hero.y));
   const first = incoming ?? ready[0];
-  const cue = {"flood-lane":"Step sideways off the arrows", "twin-flood":"Step clear of both flood lanes", "bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
+  const cue = {"burial-ring":"Step inside or outside the ring", "grave-cross":"Step diagonally off the cross", "flood-lane":"Step sideways off the arrows", "twin-flood":"Step clear of both flood lanes", "bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
   return {
     title: first.name + " · " + first.intent.label,
     hint: (incoming ? (cue ?? "Move off the marked tiles") : "Keep clear of marked tiles") +
@@ -36,6 +39,25 @@ export function drawWarningTiles(ctx, tiles) {
   ctx.save();
   for (const tile of tiles) {
     const x = tile.x * 32, y = tile.y * 32;
+    if (tile.rune) {
+      ctx.fillStyle = "#8c63be80";
+      ctx.fillRect(x+1,y+1,30,30);
+      // Corner stones stay visible under a figure. The ring and fork have
+      // separate shapes so a player can recognize the attack without color.
+      ctx.fillStyle = "#f2ddff";
+      for (const left of [2,26]) for (const top of [2,26]) ctx.fillRect(x+left,y+top,4,4);
+      ctx.beginPath();
+      if (tile.rune === "burial-ring") {
+        ctx.moveTo(x+16,y+6); ctx.lineTo(x+24,y+16); ctx.lineTo(x+16,y+26);
+        ctx.lineTo(x+8,y+16); ctx.closePath();
+      } else {
+        ctx.moveTo(x+16,y+26); ctx.lineTo(x+16,y+6);
+        ctx.moveTo(x+8,y+10); ctx.lineTo(x+16,y+17); ctx.lineTo(x+24,y+10);
+      }
+      ctx.strokeStyle="#372b49"; ctx.lineWidth=6; ctx.stroke();
+      ctx.strokeStyle="#fff2d4"; ctx.lineWidth=2.5; ctx.stroke();
+      continue;
+    }
     if (tile.flood) {
       ctx.fillStyle = "#239eae77";
       ctx.fillRect(x + 1,y,30,32);
@@ -117,6 +139,18 @@ export function drawEnemyReleases(ctx, frames, time) {
     }
     for (const tile of frame.tiles) {
       const x = tile.x * 32 + 16, y = tile.y * 32 + 16;
+      if (isCairnAttack(frame.attack)) {
+        ctx.fillStyle = "#b790ed99";
+        ctx.fillRect(x-13,y-13,26,26);
+        const reach = 3 + 9*t;
+        ctx.strokeStyle = "#fff0d6"; ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (const side of [-1,1]) {
+          ctx.moveTo(x+side*reach,y+7); ctx.lineTo(x+side*(reach-2),y-5-8*t);
+        }
+        ctx.stroke();
+        continue;
+      }
       if (isFloodAttack(frame.attack)) {
         ctx.fillStyle = "#39b3b9aa";
         ctx.fillRect(x - 15,y - 16,30,32);

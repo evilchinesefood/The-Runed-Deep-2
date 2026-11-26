@@ -10,13 +10,13 @@ const entrance = state => Object.assign(state.hero, {x:10,y:4});
 const tile = ({x,y}) => ({x,y});
 const reload = state => JSON.parse(JSON.stringify(state));
 
-function townFromCut() {
+function townFromSection(id = "cut") {
   const state = createGame(21);
   entrance(state);
-  assert.equal(enterRift(state,1,"cut").ok,false);
+  assert.equal(enterRift(state,1,id).ok,false);
   assert.ok(enterFromTown(state,"continue").ok);
-  while (state.mine.style !== "cut") {
-    assert.equal(riftAvailable(state,"cut"),false);
+  while (state.mine.style !== id) {
+    assert.equal(riftAvailable(state,id),false);
     Object.assign(state.hero,state.mine.exit);
     assert.ok(useCurrentStairs(state).ok);
   }
@@ -36,7 +36,12 @@ function clear(state, id, tier, extraTurns = 0) {
     assert.equal(state.mine.style,id);
     const foe = state.mine.enemies[0];
     Object.assign(state.hero,{x:foe.x - 1,y:foe.y});
-    if (id === "cut") assert.equal(foe.kind,["cut-lancer","cut-charger","sluice-warden"][stage]);
+    const kinds = {
+      winch:["kobold-slinger","winch-bombardier","bell-keeper"],
+      cut:["cut-lancer","cut-charger","sluice-warden"],
+      barrow:["barrow-bombardier","barrow-chanter","cairn-king"],
+    };
+    assert.equal(foe.kind,kinds[id][stage]);
     if (stage === 2) {
       for (let n = 0; n < extraTurns; n++) {
         state.hero.hp = state.hero.maxHp - 4;
@@ -60,7 +65,7 @@ function clear(state, id, tier, extraTurns = 0) {
 }
 
 test("Drowned stairs unlock from a first visit and stay available after replacing a legacy descent", () => {
-  const state = townFromCut();
+  const state = townFromSection();
   delete state.reachedThemes;
   assert.ok(riftAvailable(state,"cut"));
   assert.ok(enterFromTown(state,"normal","winch").ok);
@@ -69,7 +74,7 @@ test("Drowned stairs unlock from a first visit and stay available after replacin
 });
 
 test("Cut and Cinder tiers, last clears and bests stay independent across all five tiers and reloads", () => {
-  let state = townFromCut();
+  let state = townFromSection();
   const mine = structuredClone(state.mine), returnTile = tile(state.returnTile);
   state = clear(state,"winch",1,1);
   assert.deepEqual(riftAccess(state,"cut"),{unlocked:1,selected:1});
@@ -100,7 +105,7 @@ test("Cut and Cinder tiers, last clears and bests stay independent across all fi
 });
 
 test("Cut retreat preserves legacy Cinder records and Cut uses the existing Drowned gear weights", () => {
-  let state = townFromCut();
+  let state = townFromSection();
   state.riftDifficulty = "hard";
   state.lastHaul = {rift:"cleared",riftTier:2,keeperTurns:6,previousKeeperTurns:5};
   state.keeperTurnsByTier = {2:6};
@@ -124,4 +129,45 @@ test("Cut retreat preserves legacy Cinder records and Cut uses the existing Drow
   assert.deepEqual(riftAccess(state,"winch"),{unlocked:3,selected:2});
   assert.deepEqual(state.keeperBestTurnsByTier,{2:5});
   assert.deepEqual(riftAccess(state,"cut"),{unlocked:1,selected:1});
+});
+
+test("Barrow has five independent tiers, boss records and a return to the original burial floor", () => {
+  let state = townFromSection("barrow");
+  const home = tile(state.returnTile), originalMine = structuredClone(state.mine);
+  state = clear(state,"winch",1,1);
+  state = clear(state,"cut",1,2);
+  const cut = structuredClone(state.riftsById.cut);
+  for (const {tier} of RIFT_TIERS) {
+    entrance(state);
+    assert.equal(enterRift(state,tier+1,"barrow").ok,false);
+    state = clear(state,"barrow",tier);
+    assert.equal(state.lastHaul.previousKeeperTurns,null);
+    assert.deepEqual(riftAccess(state,"barrow"),{selected:tier,unlocked:Math.min(5,tier+1)});
+  }
+  state = clear(state,"barrow",1,1);
+  assert.equal(state.lastHaul.previousKeeperTurns,1);
+  assert.equal(state.lastHaul.bestKeeperTurns,1);
+  assert.equal(state.lastHaul.keeperTurns,2);
+  assert.deepEqual(state.riftsById.cut,cut);
+  assert.deepEqual(state.keeperBestTurnsByTier,{1:2});
+  assert.deepEqual(riftAccess(state,"winch"),{selected:1,unlocked:2});
+  assert.deepEqual(state.mine,originalMine);
+  assert.ok(portal(state).ok);
+  assert.deepEqual(tile(state.hero),home);
+});
+
+test("Barrow rift rewards use the ordinary Barrow families, curses and affixes at the tier item level", () => {
+  const state = townFromSection("barrow");
+  const burialFloor = state.mine;
+  assert.ok(enterRift(state,1,"barrow").ok);
+  const ordinary = {...state, mine:burialFloor, rift:undefined, floor:RIFT_TIERS[0].itemLevel};
+  const inRift = {rng:103}, inMine = {rng:103}, samples = [];
+  for (let i = 0; i < 200; i++) {
+    const item = rollGear(state,"example","weapon",n => roll(inRift,n));
+    assert.deepEqual(item,rollGear(ordinary,"example","weapon",n => roll(inMine,n)));
+    samples.push(item);
+  }
+  assert.ok(samples.some(item => item.style === "barrow-cleaver"));
+  assert.ok(samples.some(item => item.cursed));
+  assert.ok(samples.some(item => item.affixes?.some(affix => affix.id === "sanguine")));
 });

@@ -29,6 +29,15 @@ export const RIFTS = {
       {kind:"sluice-warden", name:"Sluice Warden"},
     ],
   },
+  barrow: {
+    title:"Barrow Breach Rift", bossName:"Cairn King", bossLabel:"King", unlockHint:"Reach Barrow Breach",
+    bossHint:"Step inside or outside the burial ring. Dodge the grave cross diagonally.",
+    encounters:[
+      {kind:"barrow-bombardier", name:"Elite Ash Urn Bearer"},
+      {kind:"barrow-chanter", name:"Elite Grave Cantor"},
+      {kind:"cairn-king", name:"Cairn King"},
+    ],
+  },
 };
 
 export const activeRiftId = state => state.rift?.id ?? "winch";

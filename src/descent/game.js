@@ -510,6 +510,8 @@ function enemyTurn(state, events) {
       }
       events.push({ ...event, hit });
       if (recoversAfter(intent.attack)) e.recovering = true;
+      if (definition.role === "cairn-king")
+        e.nextCairnAttack = intent.attack === "burial-ring" ? "grave-cross" : "burial-ring";
       if (definition.role === "sluice-warden" && intent.attack !== "valve-bash") e.twinFlood = !e.twinFlood;
       if (definition.role === "bell-keeper") {
         e.nextBellAttack = intent.attack === "bell-toll" ? "clapper-swing" : "bell-toll";
@@ -527,6 +529,7 @@ function enemyTurn(state, events) {
       continue;
     }
     if (canStep(e, state.hero)) {
+      if (definition.role === "cairn-king") continue; // A trapped hero gets time to reposition.
       const death = enemyHit(state, e, definition.damage, stats, events);
       if (death) return death;
     } else {
@@ -543,8 +546,8 @@ export function reachedThemes(state) {
 }
 
 export function riftAvailable(state, id = "winch") {
-  if (id === "cut") return reachedThemes(state).has("cut");
-  return id === "winch" && state.deepest >= RIFT_DEPTH;
+  if (id === "winch") return state.deepest >= RIFT_DEPTH;
+  return Object.hasOwn(RIFTS, id) && reachedThemes(state).has(id);
 }
 
 export function enterRift(state, tier, id = "winch") {

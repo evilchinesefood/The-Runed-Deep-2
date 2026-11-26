@@ -74,7 +74,13 @@ const sluiceWarden = {
   theme:"cut", hp:66, damage:7,
 };
 
+const cairnKing = {
+  id:"cairn-king", name:"Cairn King", role:"cairn-king", silhouette:"keeper",
+  theme:"barrow", hp:78, damage:8,
+};
+
 export function enemyDefinition(enemyOrKind) {
+  if ((enemyOrKind?.kind ?? enemyOrKind) === cairnKing.id) return cairnKing;
   if ((enemyOrKind?.kind ?? enemyOrKind) === sluiceWarden.id) return sluiceWarden;
   if ((enemyOrKind?.kind ?? enemyOrKind) === bellKeeper.id) return bellKeeper;
   if (enemyOrKind?.kind === "kobold" && enemyOrKind.name === "Strongbox Keeper") return ENEMIES["strongbox-keeper"];
