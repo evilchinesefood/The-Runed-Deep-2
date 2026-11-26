@@ -2,6 +2,7 @@ import { eyeIcon } from "./gear-watch-ui.js";
 import { watchedEffects, watchLabel } from "./gear-watch.js";
 import { haulCombatSummary } from "./haul-combat.js";
 import { openEndless, confirmEndlessRetreat } from "./endless-ui.js";
+import { ENDLESS_FLOORS } from "./endless.js";
 import { GEAR_CATALOG } from "./gear-families.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import { TOWN_MAP, enterFromTown, enterFinale, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
@@ -270,7 +271,7 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
     const summary = endless ? {cleared:"Depth cleared",defeated:"Fallen in the depths",retreated:"Returned to town"}[endless.outcome] : outcome[haul.rift] ?? "Your haul";
     show(title,summary,() => {
       if (endless) {
-        stat("Floors reached",endless.floor + " / 3");
+        stat("Floors reached",haul.floor + " / " + ENDLESS_FLOORS);
         if (endless.unlocked) para("Depth " + endless.unlocked + " unlocked at the mine entrance.");
       }
       if (haul.rift === "cleared") {

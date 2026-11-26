@@ -145,6 +145,7 @@ test("divination charts through walls, marks distant objects, obstacles and last
 test("light reveals distant tiles and remains valid when aiming on its last turn; blinks use clear landings", () => {
   const s = arena({wayfinding:5,elements:3});
   const enemy = spawn(s,"far",10,2);
+  const second = spawn(s,"arc-target",10,3);
   assert.equal(visibleAt(s,enemy.x,enemy.y),false);
   castSpell(s,"light");
   assert.equal(sightRadius(s),8);
@@ -152,7 +153,8 @@ test("light reveals distant tiles and remains valid when aiming on its last turn
   assert.equal(s.mine.survey[2][10],".");
   s.turn = s.hero.spellEffects.light - 1;
   enemy.x = 10;
-  assert.ok(castSpell(s,"lightning-bolt",enemy).events.some(e => e.target === enemy.id && e.type === "hit"));
+  const {events} = castSpell(s,"lightning-bolt",enemy);
+  assert.deepEqual(events.filter(e => e.type === "hit").map(e => e.target), [enemy.id, second.id]);
   assert.equal(sightRadius(s),5);
   s.mine.traps.push({x:4,y:2});
   const turn = s.turn;

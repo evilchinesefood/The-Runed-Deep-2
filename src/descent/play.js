@@ -1264,9 +1264,6 @@ function setup() {
   townUI = createTownUI({state,show,add,stat,para,choice,detailRows,apply,walkToEntrance,close: () => sheet.close(),inspectStored});
   saveStatus(save.shared ? "Paired" : "Saved here");
   $("message").onclick = journal;
-  sheet.addEventListener("cancel", (e) => {
-    if (blocked || state.hero.progression.creating) e.preventDefault();
-  });
   hud();
   tell(
     save.resumed ? resumeMessage() : state.area === "town"
@@ -1355,6 +1352,10 @@ function saveStatus(text) {
   status.textContent = text;
   status.hidden = !["Save failed", "Sync paused", "Saving…"].includes(text);
 }
+// A paired save can fail before setup has a campaign to render.
+sheet.addEventListener("cancel", event => {
+  if (blocked || state?.hero.progression.creating) event.preventDefault();
+});
 openSave(game.createGame, tell, prepareCampaign, saveStatus)
   .then((s) => {
     save = s;

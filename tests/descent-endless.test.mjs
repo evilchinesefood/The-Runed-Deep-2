@@ -4,6 +4,7 @@ import { attack, createGame, enterEndless, enterRift, leaveEndless, portal, upgr
 import { endlessItemLevel, endlessProgress } from "../src/descent/endless.js";
 import { selectHero } from "../src/descent/lodge.js";
 import { rollGear } from "../src/descent/gear-catalog.js";
+import { createTownUI } from "../src/descent/town-qol-ui.js";
 
 const reload = state => JSON.parse(JSON.stringify(state));
 const position = ({x,y}) => ({x,y});
@@ -119,6 +120,29 @@ test("endless retreat and death restore the ordinary mine and bank earned gear f
     assert.deepEqual(s.returnTile,original.returnTile);
     assert.equal(s.pack.filter(i=>i.id==="earned").length,1);
   }
+});
+
+test("the endless recap reports the deepest floor reached after climbing back to retreat", () => {
+  let s = campaign();
+  assert.ok(enterEndless(s).ok);
+  assert.ok(stairs(s).ok);
+  assert.ok(stairs(s).ok);
+  for (const floor of [2, 1]) {
+    Object.assign(s.hero, s.mine.entry);
+    assert.ok(useCurrentStairs(s).ok);
+    assert.equal(s.floor, floor);
+  }
+  assert.equal(portal(s).interaction, "endless-retreat");
+  assert.ok(leaveEndless(s).ok);
+  s = reload(s);
+  const stats = new Map();
+  createTownUI({
+    state: s,
+    show: (_title, _summary, render) => render(),
+    stat: (label, value) => stats.set(label, value),
+    choice: () => {},
+  }).recap();
+  assert.equal(stats.get("Floors reached"), "3 / 3");
 });
 
 test("depth raises matching foes' life and actual incoming hits on an identical generated layout", () => {

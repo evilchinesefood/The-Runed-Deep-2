@@ -39,6 +39,6 @@ export function mapSignals(mine) {
   return [
     ...(mine.sensedFoes ?? []).map(p => ({...p, kind:"foe"})),
     ...(mine.traps ?? []).filter(p => p.seen && !p.spent).map(p => ({...p, kind:"trap"})),
-    ...(mine.caches ?? []).filter(p => p.detected && !p.claimed).map(p => ({...p, kind:"cache"})),
+    ...(mine.caches ?? []).filter(p => (p.seen || p.detected) && !p.claimed).map(p => ({...p, kind:"cache"})),
   ];
 }

@@ -1115,8 +1115,8 @@ function awardKill(state, enemy, stats, events) {
   }
 }
 
-function arcTarget(state, from) {
-  return visibleEnemies(state).find(e => e !== from && distance(e, from) <= 3);
+function arcTarget(foes, from) {
+  return foes.find(e => e !== from && e.hp > 0 && distance(e, from) <= 3);
 }
 
 function arcDamage(amount, stats) {
@@ -1130,7 +1130,7 @@ function strike(state, enemy, amount, events, from, kind, stats, spellId) {
   // A death can release one volley; a shard can arc once. Arcs do not
   // produce more arcs on hit. Processing the queue also handles room clears.
   for (const hit of hits) {
-    const target = hit.enemy ?? arcTarget(state, hit.from);
+    const target = hit.enemy ?? arcTarget(visibleEnemies(state), hit.from);
     if (!target?.hp) continue; // An earlier hit in this volley already killed it.
     delete target.sleepUntil;
     const primary = hit.kind === "weapon" || hit.kind === "critical";
@@ -1277,7 +1277,7 @@ export function attack(state, id) {
   }
   const secondary = Math.max(1, Math.ceil(amount / 2));
   if (stats.abilities.includes("chain")) {
-    const second = arcTarget(state, enemy);
+    const second = arcTarget(visibleEnemies(state), enemy);
     if (second) strike(state, second, arcDamage(amount, stats), events, enemy, "lightning", stats);
   }
   if (stats.abilities.includes("cleave")) {
@@ -1336,7 +1336,7 @@ function attackSpell(state, spell, tile, foes, events) {
         strikeWithSpell(nearby, Math.ceil(power / 2), tile);
     }
   } else if (spell.id === "lightning-bolt") {
-    const second = arcTarget(state, direct);
+    const second = arcTarget(foes, direct);
     if (second) strikeWithSpell(second, Math.ceil(power / 2), direct);
   }
   if (!stats.echoing) delete state.hero.echoCasts;

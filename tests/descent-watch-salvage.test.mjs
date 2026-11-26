@@ -6,6 +6,7 @@ import { FORGE_TILE } from "../src/descent/blacksmith.js";
 import { itemEffectIds, setEffectWatch, watchedEffects, isEffectWatched, watchLabel } from "../src/descent/gear-watch.js";
 import { markSalvage, previewSalvage, salvageMarked } from "../src/descent/marked-salvage.js";
 import { packItems } from "../src/descent/pack.js";
+import { buildStats } from "../src/descent/gear.js";
 
 test("watches match affix, ability, rune and stat sources, and persist per hero",() => {
   const state = createGame(10);
@@ -61,4 +62,22 @@ test("equipping marked gear or sending it to the shared chest removes its old ma
   Object.assign(s.hero,{x:4,y:7});
   assert.ok(depositGear(s,"pack").ok);
   assert.equal(s.lodge.chest[0].item.salvageMarked,undefined);
+});
+
+test("watching a set-only power highlights its pieces without activating the bonus early", () => {
+  const state = createGame(218);
+  const targe = {id:"targe",name:"Thornward Targe",style:"briar-buckler",set:"thornward"};
+  const gloves = {id:"gloves",name:"Thornward Gauntlets",style:"grip-gloves",set:"thornward"};
+  const ordinary = {id:"ordinary",name:"Briar Buckler",style:"briar-buckler"};
+  state.pack = [ordinary,targe,gloves];
+  state.lastHaul = {itemIds:[targe.id,gloves.id,ordinary.id]};
+
+  assert.ok(setEffectWatch(state,"thorn-charge",true).ok);
+  assert.deepEqual(watchedEffects(state,ordinary),[]);
+  assert.deepEqual(watchedEffects(state,targe),["thorn-charge"]);
+  assert.deepEqual(packItems(state,"Since town"),[gloves,targe,ordinary]);
+  assert.ok(equipStored(state,targe.id).ok);
+  assert.ok(!buildStats(state).abilities.includes("thorn-charge"));
+  assert.ok(equipStored(state,gloves.id).ok);
+  assert.ok(buildStats(state).abilities.includes("thorn-charge"));
 });

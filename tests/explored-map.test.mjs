@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mapSignals } from "../src/descent/mine-survey.js";
 import { drawExploredMap, rememberFind, rememberedFinds, retraceRoute, surveyFloor } from "../src/descent/explored-map.js";
 import { step } from "../src/descent/game.js";
 
@@ -73,7 +74,11 @@ test("a wall hides untouched traps and caches until they enter line of sight", (
   const state = {area:"mine",hero:{x:2,y:1},mine};
   surveyFloor(state);
   assert.ok(!mine.traps[0].seen && !mine.caches[0].seen);
+  assert.deepEqual(mapSignals(mine), []);
   mine.map[1] = "#../..#";
   surveyFloor(state);
   assert.ok(mine.traps[0].seen && mine.caches[0].seen);
+  assert.deepEqual(mapSignals(mine).map(mark => mark.kind), ["trap", "cache"]);
+  mine.caches[0].claimed = true;
+  assert.deepEqual(mapSignals(mine).map(mark => mark.kind), ["trap"]);
 });

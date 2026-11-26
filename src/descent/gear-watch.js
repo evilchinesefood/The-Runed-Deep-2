@@ -1,5 +1,5 @@
 import { GEAR_CATALOG } from "./gear-families.js";
-import { ABILITIES, AFFIXES, SOCKET_RUNES, STAT_LABELS, UNIQUES } from "./loot-rules.js";
+import { ABILITIES, AFFIXES, SETS, SOCKET_RUNES, STAT_LABELS, UNIQUES } from "./loot-rules.js";
 
 export function watchLabel(id) {
   if (typeof id !== "string") return null;
@@ -21,6 +21,10 @@ export function itemEffectIds(item) {
   addPower(GEAR_CATALOG[item.style]);
   addPower(UNIQUES[item.unique]);
   addPower(SOCKET_RUNES[item.rune]);
+  const set = SETS[item.set];
+  if (set?.pieces[item.style]) {
+    for (const bonus of set.bonuses) addPower(bonus);
+  }
   if (item.effect) {
     const innate = Object.entries(ABILITIES).find(([id,def]) => id === item.effect || def.name === item.effect);
     if (innate) ids.add(innate[0]);
