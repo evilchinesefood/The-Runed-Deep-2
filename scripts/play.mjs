@@ -42,6 +42,7 @@ const mime = {
   ".jpg": "image/jpeg",
   ".png": "image/png",
   ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
 };
 const launchBrowser = process.argv.includes("--open");
 const fragment = session ? "/#pair=" + session.token : "";

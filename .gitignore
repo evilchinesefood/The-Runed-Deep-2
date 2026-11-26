@@ -16,3 +16,7 @@ Play my hosted campaign.html
 # Local diagnostics
 *.log
 coverage/
+
+# Keep game icons tracked on Macs with a Finder Icon ignore rule.
+!/public/icons/
+!/public/icons/*.png

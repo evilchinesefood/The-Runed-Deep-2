@@ -14,7 +14,11 @@ function write(key, value) {
 }
 export async function openSave(createGame, notify, prepareCampaign, status = () => {}) {
   const incoming = new URLSearchParams(location.hash.slice(1)).get("pair");
-  const token = incoming || read(pairingKey);
+  // iOS copies first-party cookies when installing a Home Screen app, but starts
+  // the app with fresh local storage. Only the validated hosted pairing travels.
+  const webPairing = hosted && location.protocol === "https:";
+  const cookieToken = webPairing && document.cookie.match(/(?:^|; *)rd2_pair=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const token = incoming || read(pairingKey) || cookieToken;
   const localKey = token ? SLOT + ":paired:" + token.slice(0, 10) : SLOT;
   let state = read(localKey),
     rev = 0,
@@ -39,8 +43,12 @@ export async function openSave(createGame, notify, prepareCampaign, status = () 
       if (!response.ok) throw Error();
       const latest = await response.json();
       rev = latest.revision;
+      if (webPairing && /^[a-f0-9]{64}$/.test(token)) {
+        const path = new URL(".", location.href).pathname;
+        document.cookie = `rd2_pair=${token}; Path=${path}; Max-Age=31536000; Secure; SameSite=Strict`;
+      }
+      if (incoming || cookieToken) write(pairingKey, token);
       if (incoming) {
-        write(pairingKey, incoming);
         history.replaceState(null, "", location.pathname + location.search);
       }
       if (latest.state) { state = latest.state; resumed = true; }
