@@ -8,6 +8,8 @@ import { heroSlots, sharedChest } from "./lodge-ui.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import "./style.css";
 import "./town-ui.css";
+import "./pack.css";
+import { itemFace } from "./pack-item-ui.js";
 import "./town-markers.css";
 import { townServices } from "./town-services.js";
 
@@ -430,8 +432,8 @@ function inspectStored(item, position = equipPosition(state, item), back = {labe
       const next = choice("Next",() => step(1),false,index === count-1);
       nav.append(previous,cursor,next);
     }
+    itemFace(add("div", "", "pack-inspect-face"), item, null, SLOT_LABELS[worn ?? position]);
     if (worn) {
-      stat(SLOT_LABELS[worn], itemStat(item));
       for (const [label,value] of itemDetails(item)) {
         if (["Innate","On hit","Socket",item.name].includes(label) && value !== "Empty")
           stat(label === item.name ? "Signature" : label, String(value).split(" · ")[0]);
@@ -479,26 +481,20 @@ function inspectStored(item, position = equipPosition(state, item), back = {labe
 }
 
 function equipmentSheet() {
-  show("Inventory", "Equipped gear", () => {
-    const filled = Object.keys(SLOT_LABELS).filter(slot=>state[slot]).length;
-    para(filled + " of " + Object.keys(SLOT_LABELS).length + " slots equipped");
-    const grid = add("div", "", "gear-slots");
-    for (const [slot, title] of Object.entries(SLOT_LABELS)) {
+  show("Inventory", "Your pack", () => {
+    packNavigation(true);
+    const entries = Object.entries(SLOT_LABELS);
+    for (const [slot, title] of entries) {
       const item = state[slot];
-      const button = document.createElement("button");
-      button.disabled = !item;
-      const label = document.createElement("small");
-      label.textContent = title;
-      const name = document.createElement("strong");
-      name.textContent = item?.name ?? "Empty";
-      button.append(label, name);
-      if (item) button.onclick = () => inspectStored(item,slot,{label:"Back to equipment",open:equipmentSheet});
-      grid.append(button);
+      if (!item) continue;
+      const button = choice("", () => inspectStored(item, slot, {label:"Back to equipped gear", open:equipmentSheet}));
+      itemFace(button, item, item.name, title);
     }
-    choice("Back to pack", pack);
+    const empty = entries.filter(([slot]) => !state[slot]);
+    detailRows("Empty slots · " + empty.length, empty.map(([, title]) => [title, "Empty"]));
   });
 }
-function characterSheet() {
+function characterSheet(back) {
   const stats = buildStats(state);
   show("Inventory", "Character", () => {
     const other = [];
@@ -512,30 +508,39 @@ function characterSheet() {
     detailRows("Attributes", Object.entries(ATTRIBUTES).map(([id,a])=>[a.name + " · " + stats[id],a.description]));
     for (const id of stats.abilities) stat(abilityName(id), ABILITIES[id]?.description ?? "Active");
     for (const set of stats.sets) stat(SETS[set.id].name, set.count + " equipped");
-    choice("Back to pack", pack);
+    choice("Back to pack", back);
   });
 }
 const pointUI = {show, para, stat, choice, add, apply};
 
-function pack() {
+function packNavigation(equipped) {
+  const tabs = add("nav", "", "smith-tabs pack-sections");
+  tabs.setAttribute("aria-label", "Inventory sections");
+  for (const [name, action, selected] of [["Carried", pack, !equipped], ["Equipped", equipmentSheet, equipped]]) {
+    const tab = document.createElement("button");
+    tab.textContent = name;
+    tab.setAttribute("aria-pressed", String(selected));
+    tab.onclick = action;
+    tabs.append(tab);
+  }
+  const loadout = add("div", "", "loadout pack-loadout");
+  loadout.append(heroPortrait(heroAppearance(state), ""));
+  const summary = document.createElement("div");
   const totals = buildStats(state);
+  const title = document.createElement("strong");
+  title.textContent = totals.damage + " damage · " + totals.armor + " armor";
+  const stats = document.createElement("button");
+  stats.className = "worn-item";
+  stats.textContent = "Character stats · Lv " + state.hero.progression.level;
+  stats.onclick = () => characterSheet(equipped ? equipmentSheet : pack);
+  summary.append(title, stats);
+  loadout.append(summary);
+}
+
+function pack() {
   show("Inventory", "Your pack", () => {
-    const loadout = add("div", "", "loadout");
-    loadout.append(heroPortrait(heroAppearance(state), "Equipped"));
-    const summary = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = totals.damage + " damage · " + totals.armor + " armor";
-    summary.append(title);
-    for (const [label, action] of [["Equipped gear", equipmentSheet], ["Character stats", characterSheet]]) {
-      const button = document.createElement("button");
-      button.className = "worn-item";
-      button.textContent = label;
-      button.onclick = action;
-      summary.append(button);
-    }
-    loadout.append(summary);
+    packNavigation(false);
     const progress = state.hero.progression;
-    title.textContent += " · Lv " + progress.level;
     if (progress.points) choice("Spend point · " + progress.points + " available", () => spendSheet(state, pointUI, pack), true);
     const talentPicks = availableTalents(state);
     if (talentPicks) choice("Choose talent · " + talentPicks + " available",
@@ -561,10 +566,11 @@ function pack() {
     for (const [type, group] of groups) {
       add("h3", SLOT_LABELS[type] ?? (type === "ring" ? "Rings" : type), "pack-group");
       for (const item of group) {
-        const button = choice((item.favorite ? "★ " : "") + item.name, () => inspectStored(item));
+        const button = choice("", () => inspectStored(item));
+        itemFace(button, item, (item.favorite ? "★ " : "") + item.name);
         const info = document.createElement("small");
         const {kind} = equipmentComparison(state,item);
-        const labels = [itemStat(item)];
+        const labels = [];
         const watches = watchedEffects(state,item);
         if (watches.length) labels.push("Watched · " + watches.map(watchLabel).join(", "));
         if (item.id === state.hero.workbenchId) labels.push("Workbench");
@@ -575,14 +581,13 @@ function pack() {
           badge.className = "pack-roll-crown";
           badge.textContent = " ♛";
           badge.setAttribute("aria-label", "Perfect roll");
-          button.append(badge);
+          button.querySelector("strong").append(badge);
         }
         if (packView === "All" && recent.has(item.id)) labels.push("New");
         info.className = "pack-item-note verdict-" + kind;
         info.textContent = labels.join(" · ");
         if (watches.length) info.prepend(eyeIcon());
-        button.append(info);
-        if (item.rarity) button.dataset.rarity = item.rarity;
+        if (labels.length) button.querySelector(".pack-item-copy").append(info);
       }
     }
     detailRows("Progress & supplies", [
@@ -597,6 +602,7 @@ function inspect(drop, position = equipPosition(state, drop.item)) {
   if (rememberFind(state, drop)) save.store();
   const item = drop.item;
   show("On the ground", item.name, () => {
+    itemFace(add("div", "", "pack-inspect-face"), item, null, SLOT_LABELS[position]);
     if (compareItem(item, position, slot => inspect(drop, slot))) {
       choice("Equip here", () => {
         sheet.close();

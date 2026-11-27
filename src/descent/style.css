@@ -34,9 +34,23 @@
 * {
   box-sizing: border-box;
 }
+/* Repeated taps on the map or HUD are game input. Keep native text selection
+   available in search, number fields, and the copyable pairing link. */
+body, #sheet {
+  -webkit-user-select: none;
+  user-select: none;
+}
 body {
   margin: 0;
   background: radial-gradient(ellipse at 50% 40%, #292d40, var(--ink) 78%);
+}
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+#board, .survey-map {
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 button {
   font: inherit;

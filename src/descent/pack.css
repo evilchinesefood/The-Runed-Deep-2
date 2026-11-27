@@ -1,0 +1,23 @@
+.pack-sections button { min-height: 44px; font-weight: 700; }
+.pack-loadout { gap: 12px; padding: 4px 10px; }
+.pack-loadout figure canvas { width: 64px; height: 64px; }
+.pack-loadout figcaption:empty { display: none; }
+.pack-loadout .worn-item { min-height: 44px; color: var(--ice); }
+.pack-item-face {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.pack-item-icon {
+  display: block; width: 44px; height: 44px;
+  border: 1px solid var(--edge); border-radius: 4px;
+  background: var(--ink); image-rendering: pixelated;
+}
+.pack-item-copy { display: grid; gap: 2px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.pack-item-copy > small:first-of-type { order: -1; }
+.pack-item-copy > small { color: var(--muted); font-size: 13px; }
+.pack-item-copy > strong { font-size: 17px; color: var(--paper); }
+.pack-item-copy .pack-item-note { margin: 0; }
+.pack-inspect-face { margin: 0 0 10px; }

@@ -305,6 +305,22 @@ export function drawWornWeapon(ctx, kind, swing, options, flash) {
   return true;
 }
 
+// Accessories are only a few pixels across on the hero. Frame their original
+// sprite at inventory scale so the silhouette stays readable on a phone.
+export function drawAccessoryIcon(ctx, kind) {
+  const art = accessories[kind];
+  if (!art) return false;
+  const width = Math.max(...art.rows.map(row => row.length));
+  const height = art.rows.length;
+  const scale = Math.max(1, Math.floor(26 / Math.max(width, height)));
+  ctx.save();
+  ctx.translate(Math.floor((32 - width * scale) / 2), Math.floor((32 - height * scale) / 2));
+  ctx.scale(scale, scale);
+  paintRows(ctx, art.rows, art.palette, 0, 0);
+  ctx.restore();
+  return true;
+}
+
 export function drawGearDrop(ctx, kind, hop) {
   if (kind === "bow") { drawBow(ctx, 14, 17 - hop, 0, false); return; }
   const accessory = accessories[kind];
