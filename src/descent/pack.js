@@ -1,10 +1,11 @@
 import { watchedEffects } from "./gear-watch.js";
 import { weaponDamage } from "./blacksmith.js";
 import { equipmentComparison, equipmentSlot, equippedItem, protection, SLOT_LABELS } from "./gear.js";
-import { ABILITIES, SETS } from "./loot-rules.js";
+import { ABILITIES, SETS, statUnit } from "./loot-rules.js";
 
 export const statNames = {
   damage: "Damage", armor: "Total armor", range: "Attack range", crit: "Critical chance",
+  fireResist:"Fire resistance", coldResist:"Cold resistance",
   riposting:"Riposte bonus", kindling:"Burn tick bonus", echoing:"Echo interval", reaping:"Weapon bonus per kill",
   thorns: "Thorns", leech: "Life on hit", block: "Block chance", heal: "Healing bonus",
   life: "Bonus Life", mana: "Bonus Mana", fortune: "Bonus scrap per kill",
@@ -36,7 +37,7 @@ export function compareGear(state, item, position, comparison = equipmentCompari
       continue;
     }
     if (after[key] !== before[key] || key === (weapon ? "damage" : "armor"))
-      change(label, before[key], after[key], ["crit", "block"].includes(key) ? "%" : "");
+      change(label, before[key], after[key], statUnit(key));
   }
   const base = weapon ? "base" : "armor";
   if (old && old[base] !== item[base] && (old.bonus || old.armorBonus || old.enchantment || item.bonus || item.armorBonus || item.enchantment))

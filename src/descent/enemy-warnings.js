@@ -1,3 +1,4 @@
+import { enemyDefinition } from "./enemy-catalog.js";
 import {isChainAttack, isCantorAttack, isCairnAttack, isFloodAttack} from "./enemy-attacks.js";
 
 // One warning per threatened tile, even when several attacks overlap.
@@ -34,8 +35,9 @@ export function warningText(enemies, hero) {
   const incoming = ready.find(e => e.intent.tiles.some(t => t.x === hero.x && t.y === hero.y));
   const first = incoming ?? ready[0];
   const cue = {"chain-rake":"Step toward Sigrun, past the chain", "shearfall":"Step sideways out of the jaws", "frost-chord":"Step up, down, left or right", "storm-verse":"Step diagonally between the bolts", "burial-ring":"Step inside or outside the ring", "grave-cross":"Step diagonally off the cross", "flood-lane":"Step sideways off the arrows", "twin-flood":"Step clear of both flood lanes", "bell-toll":"Step off the ringing band", "clapper-swing":"Step outside the hammer arc"}[first.intent.attack];
+  const element = enemyDefinition(first)?.elements?.[first.intent.attack];
   return {
-    title: first.name + " · " + first.intent.label,
+    title: first.name + " · " + first.intent.label + (element ? " · " + element : ""),
     hint: (incoming ? (cue ?? "Move off the marked tiles") : "Keep clear of marked tiles") +
       (ready.length > 1 ? " · " + ready.length + " attacks" : ""),
   };

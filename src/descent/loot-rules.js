@@ -12,6 +12,7 @@ export const ATTRIBUTES = {
 export const STAT_LABELS = {
   might: "Might", finesse: "Finesse", vitality: "Vitality", spirit: "Spirit",
   damage: "damage", armor: "armor", crit: "crit chance", block: "block chance",
+  fireResist:"fire resistance", coldResist:"cold resistance",
   riposting:"next-hit damage after block", kindling:"burn damage per tick", echoing:"casts per echo", reaping:"next-hit damage per kill",
   thorns: "retaliation damage", leech: "Life on hit", fortune: "scrap per kill",
   life: "maximum Life", mana: "maximum mana", heal: "healing",
@@ -50,6 +51,10 @@ export const AFFIXES = {
   inspired: { name: "Inspired", stat: "spirit", weight: 7 },
   keen: { name: "Keen", stat: "crit", weight: 4, step: 3 },
   armored: { name: "Hardened", stat: "armor", weight: 4 },
+  fireward: {name:"Fireward", stat:"fireResist", weight:3, slots:["cloak","ring","neck","torso"], range:[10,25],
+    description:"Reduces fire damage after armor. Equipped rolls add together up to 75%."},
+  coldward: {name:"Coldward", stat:"coldResist", weight:3, slots:["cloak","ring","neck","torso"], range:[10,25],
+    description:"Reduces cold damage after armor. Equipped rolls add together up to 75%."},
   barbed: { name: "Barbed", stat: "thorns", weight: 3, slots: ["torso","offhand","head","hands","cloak"] },
   parrying: { name: "Parrying", stat: "block", weight: 3, step: 4, slots: ["weapon","offhand","hands","ring"] },
   sanguine: { name: "Vampiric", stat: "leech", weight: 2, slots: ["weapon","neck","ring","hands"] },
@@ -175,10 +180,10 @@ export function affixRollText(item, affix) {
   const range = affixRollRange(item, affix);
   if (def.range && range) {
     const value = def.lowerIsBetter ? "Every " + affix.value + " damaging casts" : formatModifier(def.stat, affix.value);
-    return value + " · " + range.min + "–" + range.max + (def.lowerIsBetter ? ", best " + range.min : "");
+    return value + " · " + range.min + "–" + range.max + statUnit(def.stat) + (def.lowerIsBetter ? ", best " + range.min : "");
   }
   if (!range) return formatModifier(def.stat, affix.value);
-  const unit = ["crit", "block"].includes(def.stat) ? "%" : "";
+  const unit = statUnit(def.stat);
   return "+" + affix.value + unit + " of " + range.max + unit + " " + STAT_LABELS[def.stat];
 }
 
@@ -199,8 +204,10 @@ export function rollAffix(item, depth, random, excluded = [], preferences = {}) 
   return null;
 }
 
+export const statUnit = stat => ["crit", "block", "fireResist", "coldResist"].includes(stat) ? "%" : "";
+
 export function formatModifier(stat, value) {
-  const unit = stat === "crit" || stat === "block" ? "%" : "";
+  const unit = statUnit(stat);
   return (value >= 0 ? "+" : "−") + Math.abs(value) + unit + " " + STAT_LABELS[stat];
 }
 

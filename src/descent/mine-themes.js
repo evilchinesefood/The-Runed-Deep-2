@@ -65,7 +65,8 @@ export const MINE_THEMES = {
     skin: "cloister",
     enemyRoster: "cloister",
     loot: {
-      hint: "Shatter and storm runes, rings and torcs",
+      hint: "Coldward gear, shatter and storm runes, rings and torcs",
+      affixes: {coldward:5},
       slots: { ring: 3, neck: 3 },
       uniques: { hailstone: 3, stormglass: 3 },
       runeChance: 22,
@@ -81,8 +82,8 @@ export const MINE_THEMES = {
     title: "The Glassworks", region: "Below the mines",
     minFloors: 3, maxFloors: 5, skin: "glassworks", enemyRoster: "glassworks",
     loot: {
-      hint: "Kiln hammers, Ignite and Detonate",
-      slots: {weapon:3, hands:3}, families: {"kiln-breaker":6, "grip-gloves":3},
+      hint: "Fireward gear, kiln hammers, Ignite and Detonate",
+      affixes: {fireward:5}, slots: {weapon:3, hands:3}, families: {"kiln-breaker":6, "grip-gloves":3},
       uniques: {glassblower:5, "furnace-heart":5},
       runeChance: 18, runes: {tinder:6, blast:6},
     },
@@ -90,9 +91,35 @@ export const MINE_THEMES = {
     setPieces:["pot-furnace","casting-bed"], props:["glass-batch","blowpipes"],
     trap:"flash-vent", trapName:"Flash vent",
   },
+  stormroot: {
+    title: "Stormroot Hollows", region: "Beneath the mountain",
+    minFloors: 3, maxFloors: 5, skin: "stormroot", enemyRoster: "stormroot",
+    loot: {
+      hint: "Briar shields, Barbed armor and Iron Runes",
+      slots: {offhand:4, cloak:2}, families: {"briar-buckler":6,"iron-buckler":3},
+      uniques: {thornwake:5,aegis:4}, affixes: {barbed:5,riposting:3},
+      runeChance: 20, runes: {iron:5},
+    },
+    layout: {network:"stormroot", caverns:4, flooded:true, rail:false},
+    setPieces:["amber-heart","root-bridge"], props:["shelf-caps","sap-spile"],
+    trap:"root-snare", trapName:"Root snare",
+  },
+  observatory: {
+    title: "Skallheim Observatory", region: "Beneath the mountain",
+    minFloors: 3, maxFloors: 5, skin: "observatory", enemyRoster: "observatory",
+    loot: {
+      hint: "Spirit torcs, Echoing cloaks and Storm Runes",
+      slots: {neck:4,cloak:3}, families: {"amber-torque":5,"shaft-cloak":4},
+      uniques: {spring:5,stormglass:4}, affixes: {inspired:4,echoing:6},
+      runeChance: 20, runes: {storm:5,conduit:3},
+    },
+    layout: {network:"observatory", caverns:1, flooded:false, rail:false},
+    setPieces:["armillary","star-lens"], props:["ephemeris","sight-vane"],
+    trap:"dial-blades", trapName:"Dial blades",
+  },
 };
 
-export const MINE_SEQUENCE = ["winch", "cut", "barrow", "cloister", "glassworks"];
+export const MINE_SEQUENCE = ["winch", "cut", "barrow", "cloister", "glassworks", "stormroot", "observatory"];
 
 export function getMineTheme(id) {
   const theme = MINE_THEMES[id];

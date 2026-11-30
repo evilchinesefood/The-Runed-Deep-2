@@ -32,5 +32,7 @@ test("hunt sources distinguish a guardian's direct roll from ordinary weights", 
   assert.ok(vampiric.notes.some(line=>line.includes("weapon, neck, ring, hands")));
   assert.ok(vampiric.notes.some(line=>line.includes("6× selection weight")));
   assert.deepEqual(vampiric.hunts.map(h=>h.id),["barrow"]);
-  assert.deepEqual(lootSources("Affixes","echoing").hunts,[]);
+  assert.deepEqual(lootSources("Affixes","echoing").hunts.map(h=>h.id),["observatory"]);
+  assert.deepEqual(lootSources("Affixes","fireward").hunts.map(h=>h.id),["glassworks"]);
+  assert.deepEqual(lootSources("Affixes","coldward").hunts.map(h=>h.id),["cloister"]);
 });

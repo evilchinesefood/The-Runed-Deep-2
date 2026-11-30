@@ -48,7 +48,7 @@ import {
   dropFigure,
   ensureEarlyGear,
 } from "./gear.js";
-import { ABILITIES, AFFIXES, ATTRIBUTES, SETS, SOCKET_RUNES, itemDetails, affixRollText, perfectAffixes } from "./loot-rules.js";
+import { ABILITIES, AFFIXES, ATTRIBUTES, SETS, SOCKET_RUNES, itemDetails, affixRollText, perfectAffixes, statUnit } from "./loot-rules.js";
 import { abilityName, compareGear, nextLoot, packItems, recentGearIds, statNames, wornPosition } from "./pack.js";
 import { openCompendium } from "./compendium-ui.js";
 import { openItemEntry } from "./item-entry.js";
@@ -417,10 +417,11 @@ function compareItem(item, position, selectPosition) {
   const full = Object.entries(statNames).map(([key,label]) => {
     const row = rows.find(([name])=>name === label);
     if (row) return row;
-    const unit = ["crit","block"].includes(key) ? "%" : "";
+    const unit = statUnit(key);
     return [label, String(comparison.before[key]) + unit + " · unchanged"];
   });
-  for (const key of ["damage","armor"]) {
+  for (const key of ["damage","armor","fireResist","coldResist"]) {
+    if ((key === "fireResist" || key === "coldResist") && comparison.before[key] === comparison.after[key]) continue;
     const [label,value] = full.find(([name])=>name === statNames[key]);
     const delta = comparison.after[key] - comparison.before[key];
     stat(label,value).dataset.change = delta > 0 ? "gain" : delta < 0 ? "loss" : "same";
@@ -538,7 +539,7 @@ function characterSheet(back, backLabel = "Back to pack") {
     const other = [];
     for (const [key,label] of Object.entries(statNames)) {
       if (Object.hasOwn(ATTRIBUTES,key)) continue;
-      const row = [label,stats[key] + (["crit","block"].includes(key) ? "%" : "")];
+      const row = [label,stats[key] + (statUnit(key))];
       if (stats[key] || key === "armor" || key === "damage") stat(...row);
       else other.push(row);
     }

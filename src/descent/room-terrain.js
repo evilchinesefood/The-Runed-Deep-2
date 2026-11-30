@@ -24,11 +24,6 @@ function surface(w, h) {
   return canvas;
 }
 
-export function roomArtReady(style) {
-  const id = getMineTheme(style).skin;
-  return Boolean(art.get(id) && atlases.get(mineSkins[id].atlas.href));
-}
-
 export function roomArtRevision(style) {
   if (!style || typeof Image === "undefined") return revision;
   const id = getMineTheme(style).skin;

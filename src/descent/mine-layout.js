@@ -12,6 +12,8 @@ const adjacent = [
 const key = (x, y) => x + "," + y;
 
 const plans = {
+  stormroot: ["Taproot forks", "Sapwater bend", "Interwoven boughs"],
+  observatory: ["Meridian hall", "Twin apertures", "Zodiac court"],
   glassworks: ["Furnace line", "Quenching bays", "Casting galleries"],
   branch: ["Haul road", "Shaft junction", "Open excavation"],
   processional: ["Processional way", "Crossing hall", "Burial circuit"],
@@ -38,6 +40,25 @@ function workingGraph(random, network, planIndex, compact) {
     extend(0,1,0);
     const [dx,dy] = [[1,0],[0,1],[0,-1]][variant];
     extend(1,dx,dy);
+  } else if (network === "stormroot") {
+    // Two crooked roots fork away from the trunk; later plans reconnect one
+    // or both tips to a flooded chamber behind the fork.
+    const trunk = add(0, 0), fork = extend(trunk, 1, 0);
+    const north = extend(fork, 0, -1), south = extend(fork, 0, 1);
+    const crown = extend(fork, 1, 0);
+    const upper = extend(north, 1, 0), lower = extend(south, 1, 0);
+    if (variant !== 0) crosscuts.push([upper, crown]);
+    if (variant === 2) crosscuts.push([lower, crown]);
+    else extend(lower, 0, 1);
+  } else if (network === "observatory") {
+    // An axial nave climbs to the viewing hall. The side instruments have
+    // separate galleries; the zodiac plan joins both back to the meridian.
+    const gate = add(1, 2), hub = extend(gate, 0, -1), summit = extend(hub, 0, -1);
+    const west = extend(hub, -1, 0), east = extend(hub, 1, 0);
+    const leftEye = extend(west, 0, -1), rightEye = extend(east, 0, -1);
+    if (variant === 0) extend(summit, 0, -1);
+    if (variant >= 1) crosscuts.push([leftEye, summit]);
+    if (variant === 2) crosscuts.push([rightEye, summit]);
   } else if (network === "glassworks") {
     // Parallel hot and cold aisles join at one, two or three crossings.
     for (let x = 0; x < 3; x++) add(x, 0, x ? x - 1 : undefined);
@@ -493,7 +514,7 @@ export function mineLayout(random, style = MINE_SEQUENCE[0], planIndex, compact 
   );
   const rooms = cells.map(({ col, row }, i) => {
     const shape =
-      network === "processional" && i === 0
+      (network === "processional" && i === 0) || (network === "observatory" && i === 2)
         ? "hall"
         : i === 0 || i === 2 || (i > 2 && random(5) < caverns)
           ? "cavern"

@@ -20,7 +20,7 @@ saltCrypt: {
 },
 ```
 
-Choose `branch` for intersecting mine workings, `processional` for burial halls, `cloister` for a circuit around a sealed court, or `glassworks` for two furnace aisles linked by one to three crossings. Each network defines three plans. The campaign chooses a starting plan and cycles through them across consecutive floors. `caverns` runs from 0 to 5 and controls how often flexible rooms become caverns. `flooded` adds water and bridges. `rail` lays track through passages. Each new expedition rolls the section length within its inclusive range and saves its theme order. Keep published IDs available for returning players.
+Choose `branch` for intersecting mine workings, `processional` for burial halls, `cloister` for a circuit around a sealed court, `stormroot` for branching root channels, `observatory` for connected observation galleries, or `glassworks` for two furnace aisles linked by one to three crossings. Each network defines three plans. The campaign chooses a starting plan and cycles through them across consecutive floors. `caverns` runs from 0 to 5 and controls how often flexible rooms become caverns. `flooded` adds water and bridges. `rail` lays track through passages. Each new expedition rolls the section length within its inclusive range and saves its theme order. Keep published IDs available for returning players.
 
 ### Set loot preferences
 
@@ -52,6 +52,12 @@ To reuse a skin, pick set-piece, prop and trap IDs that skin provides. To paint 
 | Wall prop | Compose one 32 × 32 cluster inside a single rock tile facing dry floor. Leave the passages and doorway clear. |
 | Trap | Draw an armed frame with a recognizable outline and a subdued spent frame. Use the trap ID and the same ID plus `:spent`. Both are 32 × 32 pixels. The player can walk around a marked trap or step directly onto it. |
 | Cache | Use `cache` and `cache:open` for the two 32 × 32 frames. The generator places it at the end of an optional shaft. Each shaft rolls gold, a tool rack, salvage or a guarded strongbox. A skin can override a discovery using its kind and the same kind plus `:open`. |
+
+## Saved descents and elemental attacks
+
+Append new sections to the end of the published sequence. On load, a campaign with the previous sequence gains the missing sections, including when its mine is suspended behind a Rift or Endless Descent. Existing floor lengths, enemies, loot, and visited maps stay in place.
+
+In the enemy catalog, a roster entry can tag specific attacks by supplying a fourth value, such as `{bombardier:"fire"}` or `{chanter:"cold"}`. The attack key must match the actual attack, or use `melee` for contact damage. The combat warning, resistance calculation, turn journal, and hunt preview use those tags. Weight `fireward` or `coldward` in the theme’s loot profile to favor matching protection.
 
 ## 3. Check a few seeds
 

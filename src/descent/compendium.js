@@ -1,4 +1,4 @@
-import { ABILITIES, AFFIXES, ATTRIBUTES, RUNES, SETS, SOCKET_RUNES, STAT_LABELS, UNIQUES, powerText } from "./loot-rules.js";
+import { ABILITIES, AFFIXES, ATTRIBUTES, RUNES, SETS, SOCKET_RUNES, STAT_LABELS, UNIQUES, powerText, statUnit } from "./loot-rules.js";
 import { GEAR_CATALOG } from "./gear-families.js";
 import { SLOT_LABELS } from "./gear.js";
 import { SPELLS } from "./spells.js";
@@ -10,6 +10,8 @@ import { RIFTS } from "./rift.js";
 const slotName = id => id === "ring" ? "Ring" : SLOT_LABELS[id];
 const statNames = {...STAT_LABELS, thorns:"Thorns"};
 const statHelp = {
+  fireResist: "Reduces fire damage from enemies and traps after armor, up to 75%.",
+  coldResist: "Reduces cold damage from enemies and traps after armor, up to 75%.",
   crit: "Chance for your primary weapon strike to deal double damage.",
   armor: "Reduces incoming enemy damage. A hit that gets through deals at least 1 damage.",
   thorns: "Returns damage to an attacker when you survive an unblocked hit. Barbed Guard also returns it on a block.",
@@ -34,7 +36,7 @@ export function compendiumSections(state) {
       summary: def.description ?? ("Grants " + STAT_LABELS[def.stat] + ". " + (ATTRIBUTES[def.stat]?.description ?? statHelp[def.stat] ?? "")),
       facts: [
         ["Slots", def.slots?.map(slotName).join(", ") ?? "Any gear"],
-        ...(def.range ? [["Roll", def.range[0] + "–" + def.range[1] + " · ♛ " + (def.lowerIsBetter ? def.range[0] : def.range[1]) + " is best"]] : []),
+        ...(def.range ? [["Roll", def.range[0] + "–" + def.range[1] + statUnit(def.stat) + " · ♛ " + (def.lowerIsBetter ? def.range[0] : def.range[1]) + statUnit(def.stat) + " is best"]] : []),
       ],
       watch:"affix:" + id,
     })),

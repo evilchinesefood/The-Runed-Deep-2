@@ -6,7 +6,8 @@ import { ENDLESS_FLOORS } from "./endless.js";
 import { GEAR_CATALOG } from "./gear-families.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import { TOWN_MAP, enterFromTown, enterFinale, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
-import { comparisonLabels, equipmentComparison, equipmentSlot, protection, SLOT_LABELS } from "./gear.js";
+import { ENEMY_ROSTERS } from "./enemy-catalog.js";
+import { buildStats, comparisonLabels, equipmentComparison, equipmentSlot, protection, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, GUARDIAN_SIGNATURES, SOCKET_RUNES, SETS, UNIQUES, affixRollText, perfectAffixes } from "./loot-rules.js";
 import { wornPosition } from "./pack.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
@@ -86,6 +87,11 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
     const theme = getMineTheme(id);
     show("Fresh descent", theme.title, () => {
       para(theme.loot?.hint ?? "All eligible gear can drop here.");
+      const elements = new Set(Object.values(ENEMY_ROSTERS[theme.enemyRoster] ?? {})
+        .flatMap(foe => Object.values(foe.elements ?? {})));
+      const stats = buildStats(state);
+      if (elements.has("fire")) stat("Fire attacks", stats.fireResist + "% resistance equipped");
+      if (elements.has("cold")) stat("Cold attacks", stats.coldResist + "% resistance equipped");
       para("Starting here replaces your current mine, portal and ground loot. Your gear, gold and deepest floor carry over.");
       add("h3", "Run modifier");
       const row = add("div", "", "mine-modifiers");

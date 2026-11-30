@@ -14,7 +14,7 @@ At the Resting Stag, open **Shared chest**. Deposit an item from your pack, swit
 
 ## Fighting in the mines
 
-Each of the five sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
+Each of the seven sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
 
 | Incoming attack | How to read it |
 | --- | --- |
@@ -26,6 +26,13 @@ Each of the five sections has ten non-boss inhabitants. The first floor introduc
 | Rune Cross | The caster marks four lines extending from itself. Step into a gap between the arms of the cross. |
 
 After the Cloister, the Glassworks adds three to five floors of volcanic glass, furnaces and cooling channels. A Tinder Rune or Glassblower’s Grips can ignite foes. Strike a burning enemy in melee with a Kiln Breaker to detonate it. Other burning foes caught within two tiles explode in turn. Eligible loot can roll throughout the mine, and the Glassworks favors the combination.
+
+**Elemental defenses.** Fireward and Coldward can roll on body armor, cloaks, rings, and neck gear. Each rolls 10–25% protection against its element. Matching pieces stack up to 75%. Resistance applies after armor and leaves at least 1 damage on a landed hit. In the Glassworks, Fireward helps against Flash Vents and the Firepot Hurler. In the Frostbound Cloister, Coldward helps against Ice Thorns and the Glass Slinger. The fresh-hunt screen shows your equipped resistance, attack warnings name the element, and Recent turns reports the damage your resistance prevented.
+
+After the Glassworks, two sections each span three to five generated floors:
+
+- **Stormroot Hollows.** Amber sap marks the ancient roots above flooded cuts. Look for root snares on the approach to caches. Briar shields, Barbed gear, and Iron Runes are favored here. Fireward helps against the Pinepitch Hurler.
+- **Skallheim Observatory.** Brass instruments and star lenses line the galleries. Watch for dial blades and the Rime Lens Adept’s cold attack. Hunt here for Spirit torcs, Echoing cloaks, and Storm or Conduit Runes.
 
 A guard's chest contains double cache gold and a top-base item with at least two affixes, always rare or better. See the [strongbox reward rules](loot-progression.md). Visit the Resting Stag to preview and retrain your attributes. The first change is free, then each visit costs four gold per hero level when you confirm a change.
 

@@ -39,7 +39,7 @@ The original game's catalog has 31 spells. The table above and Heal Minor Wounds
 | Original spell omitted | Reason |
 | --- | --- |
 | Neutralize Poison | The current mines have no poison status to cure. |
-| Resist Cold, Resist Fire, Resist Lightning | Current enemy attacks deal untyped damage. |
+| Resist Cold, Resist Fire, Resist Lightning | Fireward and Coldward equipment provide persistent fire and cold defense. Lightning resistance has no gear or spell path. |
 | Return | Portal already provides the town round trip and the return tile. |
 | Remove Curse | The Enchanter cleanses equipment. |
 | Warcry | Its floor-wide alert depended on enemy pursuit outside the hero’s sight. |

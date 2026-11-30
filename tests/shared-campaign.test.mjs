@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { sharedCampaign } from "../scripts/shared-campaign.mjs";
-import { createGame } from "../src/descent/game.js";
+import { createGame, useCurrentStairs } from "../src/descent/game.js";
 
 async function host(t) {
   const dir = await mkdtemp(path.join(tmpdir(), "runed-deep-campaign-"));
@@ -92,9 +92,15 @@ test("a paired save carries two fully explored heroes and their common chest in 
   const {campaign} = await host(t);
   function explored(seed) {
     const state = createGame(seed);
-    state.descent.lengths = [5,5,5,5,5];
-    state.mine.survey = Object.fromEntries(state.mine.map.entries());
-    for (let floor=2; floor<=25; floor++) state.descent.visited[floor] = structuredClone(state.mine);
+    state.area = "mine";
+    state.descent.lengths.fill(5);
+    const lastFloor = 5 * state.descent.styles.length;
+    while (true) {
+      state.mine.survey = Object.fromEntries(state.mine.map.entries());
+      if (state.floor === lastFloor) break;
+      Object.assign(state.hero, state.mine.exit);
+      assert.ok(useCurrentStairs(state).ok);
+    }
     return state;
   }
   const active = explored(22);

@@ -121,6 +121,8 @@ export function buildStats(state) {
   stats.mana += stats.spirit;
   stats.heal += stats.spirit;
   stats.block = Math.min(75, stats.block);
+  stats.fireResist = Math.min(75, stats.fireResist);
+  stats.coldResist = Math.min(75, stats.coldResist);
   stats.abilities = [...abilities];
   return stats;
 }

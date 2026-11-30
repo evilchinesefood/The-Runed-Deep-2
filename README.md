@@ -1,6 +1,6 @@
 # The Runed Deep 2
 
-A phone-first, turn-based dungeon crawler. Step out of the Resting Stag into five regions of generated mines. Keep the gear you find when you die, work it at the blacksmith, and come back strong enough to overpower the floor.
+A phone-first, turn-based dungeon crawler. Step out of the Resting Stag into seven regions of generated mines. Keep your gear when you die. Back in town, temper a weapon, reroll an affix, or fit a rune before your next descent.
 
 **[Play The Runed Deep 2](https://dev.jdayers.com/rd2/)** in a desktop or phone browser. Tap a tile to walk or an enemy to attack. An unpaired browser saves on that device. If you have a private campaign link, open it once on each device to share progress.
 
@@ -25,6 +25,7 @@ For a shared campaign on your home Wi-Fi, open the [Mac launcher](Play%20The%20R
 | --- | --- |
 | Turns, combat, stairs and portals | [Game simulation](src/descent/game.js) |
 | Rooms, routes, traps and landmarks | [Floor generator](src/descent/mine-layout.js) · [Adding a theme](docs/adding-a-mine-theme.md) |
+| Town buildings, services and shop stock | [Town layout](src/descent/town-layout.js) · [Service directory](src/descent/town-services.js) · [Outfitter](src/descent/outfitter.js) |
 | Loot, worn artwork and smithing | [Loot and blacksmith guide](docs/loot-progression.md) · [Gear families](src/descent/gear-families.js) |
 | Character creation, spells and talents | [Hero progression](docs/hero-progression.md) |
 | Phone controls and canvas rendering | [Game entry point](src/descent/play.js) · [Terrain](src/descent/terrain.js) · [Figures](src/descent/figures.js) |

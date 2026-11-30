@@ -7,6 +7,8 @@ const palettes = {
   cut:    {d:"#30464a", s:"#46676a", m:"#719393", l:"#a6bdb0", f:"#81a997", h:"#bfd4ad", a:"#8c6342", b:"#edba74", g:"#aff2d3"},
   barrow: {d:"#443949", s:"#615464", m:"#94828c", l:"#c1aaa5", f:"#ac9b7a", h:"#e9d5ae", a:"#8e4654", b:"#e59d8c", g:"#ffdbac"},
   glassworks:{d:"#312e3c",s:"#4f4656",m:"#817080",l:"#b7a7ae",f:"#ad7552",h:"#edc594",a:"#a44535",b:"#f88b3e",g:"#ffe18a"},
+  stormroot: {d:"#392f2c", s:"#684b39", m:"#a1754c", l:"#d7b47a", f:"#657653", h:"#cbd59a", a:"#366966", b:"#e5a449", g:"#ffdf87"},
+  observatory: {d:"#282c43", s:"#40506e", m:"#7484a3", l:"#bdc8d7", f:"#a17b56", h:"#ecd095", a:"#685177", b:"#ceac6d", g:"#afecfa"},
   cloister:{d:"#344350", s:"#546878", m:"#819bad", l:"#bdd7de", f:"#a9bcca", h:"#dfebdf", a:"#655e91", b:"#b8b7ef", g:"#c4fffb"},
 };
 const outline = "#202029";
@@ -163,6 +165,19 @@ function costume(c, theme, x, y, p, flash) {
     box(c,x+2,y+1,7,2,ink(p.g));
     box(c,x+4,y+1,1,2,ink(p.d));
     stroke(c,x+9,y+3,x+12,y+8,ink(p.m),2);
+  } else if (theme === "stormroot") {
+    // Splintered bark mask, with sprouting twigs above its left temple.
+    shape(c, [[x-2,y+3],[x,y-2],[x+4,y],[x+7,y-2],[x+12,y+2],[x+9,y+9],[x+5,y+5],[x+1,y+6]], ink(p.s));
+    stroke(c,x+2,y+1,x-2,y-4,ink(p.l),2);
+    stroke(c,x-1,y-3,x+1,y-6,ink(p.h));
+    stroke(c,x+2,y+3,x+6,y+4,ink(p.g));
+  } else if (theme === "observatory") {
+    // A brass meridian arc and a pale lens set into the visor.
+    handle(c,x-2,y+2,x+2,y-3,p.b,flash);
+    handle(c,x+2,y-3,x+9,y-2,p.b,flash);
+    shape(c, [[x-2,y+3],[x+11,y],[x+13,y+3],[x+8,y+7],[x+1,y+6]],ink(p.d));
+    box(c,x+7,y+1,4,4,ink(p.b));
+    box(c,x+8,y+2,2,2,ink(p.g));
   } else if (theme === "barrow") {
     handle(c, x+1,y+4,x-2,y-2, p.h, flash);
     handle(c, x+9,y+3,x+12,y-1, p.h, flash);
@@ -188,6 +203,17 @@ function beastFigure(c, enemy, p, wind, swing, flash) {
       box(c,22,15,5,4,ink(p.l)); box(c,25,13,3,2,ink(p.h)); box(c,22,13,2,2,ink(p.h));
     } else if (theme === "glassworks") {
       for (const x of [7,12,17]) shape(c,[[x,18],[x+4,10],[x+4,17]],ink(p.l));
+    } else if (theme === "stormroot") {
+      shape(c,[[5,17],[7,11],[12,9],[17,12],[19,17],[14,21],[8,20]],ink(p.d));
+      shape(c,[[6,16],[8,12],[12,10],[16,13],[17,17],[13,19],[8,18]],ink(p.b));
+      stroke(c,8,14,12,11,ink(p.g),2);
+    } else if (theme === "observatory") {
+      box(c,6,12,12,7,ink(p.d));
+      box(c,8,11,8,9,ink(p.b));
+      box(c,9,13,6,5,ink(p.s));
+      stroke(c,11,16,14,13,ink(p.g));
+      handle(c,20,18,26,13,p.b,flash);
+      box(c,25,11,3,3,ink(p.h));
     } else if (theme === "cloister") {
       shape(c,[[10,16],[13,9],[15,17]],ink(p.g));
       shape(c,[[6,18],[6,13],[10,16]],ink(p.l));
@@ -203,13 +229,34 @@ function beastFigure(c, enemy, p, wind, swing, flash) {
     if (theme === "cut") shape(c,[[8,16],[10,12],[12,15],[14,11],[16,15]],ink(p.m));
     if (theme === "barrow") for (const dx of [8,11,14]) stroke(c,dx,19,dx+1,23,ink(p.h));
     if (theme === "glassworks") shape(c,[[7,17],[8,12],[11,16],[14,11],[16,16]],ink(p.b));
+    if (theme === "stormroot") {
+      shape(c,[[8,23],[2,22],[0,17],[1,12],[4,14],[4,18],[9,20]],ink(p.s));
+      stroke(c,1,13,3,16,ink(p.h),2);
+    }
+    if (theme === "observatory") {
+      shape(c,[[17,17],[14,9],[15,7],[18,8],[21,17]],ink(p.s));
+      shape(c,[[19,17],[20,7],[23,5],[24,8],[22,17]],ink(p.h));
+      stroke(c,21,14,22,8,ink(p.m));
+    }
     if (theme === "cloister") stroke(c,8,17,15,15,ink(p.g),2);
     return;
   }
   const dip = wind ? 2 : swing;
   printBody(c,tusker,3,12 + dip,p,flash);
   handle(c,22,20+dip,27,17+dip,p.h,flash);
-  if (theme === "cloister" || theme === "barrow") {
+  if (theme === "stormroot") {
+    handle(c,22,16+dip,17,7+dip,p.l,flash);
+    handle(c,17,7+dip,11,4+dip,p.l,flash);
+    stroke(c,18,9+dip,21,5+dip,ink(p.h),2);
+    stroke(c,15,6+dip,15,2+dip,ink(p.h),2);
+  } else if (theme === "observatory") {
+    const ring = [[18,17],[14,12],[16,8],[21,7],[25,10],[24,14],[20,15]];
+    for (let i=1;i<ring.length;i++) {
+      const [x,y] = ring[i-1], [endX,endY] = ring[i];
+      handle(c,x,y+dip,endX,endY+dip,p.b,flash);
+    }
+    box(c,19,10+dip,2,3,ink(p.g));
+  } else if (theme === "cloister" || theme === "barrow") {
     handle(c,22,17+dip,19,11+dip,p.l,flash);
     handle(c,19,11+dip,13,9+dip,p.h,flash);
     if (theme === "cloister") stroke(c,16,10+dip,16,7+dip,ink(p.g),2);
@@ -442,7 +489,16 @@ export function drawEnemyFigure(c, enemy, intent, swingPhase, flash) {
   }
   printBody(c,body,x,y,p,flash);
   if (role !== "chanter") costume(c,theme,body === heavy ? 9 : 8,y,p,flash);
-  else if (theme === "barrow" || theme === "cloister") {
+  else if (theme === "stormroot") {
+    handle(c,9,13,6,8,p.m,flash);
+    stroke(c,6,9,3,7,flash || p.l,2);
+    stroke(c,7,8,8,5,flash || p.h,2);
+    box(c,10,17,4,4,flash || p.b);
+  } else if (theme === "observatory") {
+    box(c,9,10,8,4,flash || p.b);
+    box(c,11,9,5,6,flash || p.g);
+    box(c,13,11,3,3,flash || p.s);
+  } else if (theme === "barrow" || theme === "cloister") {
     stroke(c,10,16,15,19,flash || p.b);
     stroke(c,15,19,17,15,flash || p.g);
   }

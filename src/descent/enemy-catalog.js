@@ -38,25 +38,49 @@ const entries = {
     keeper: ["Oathvault Keeper", 28, 7],
   },
   glassworks: {
-    rat: ["Cinder Newt", 10, 4],
+    rat: ["Cinder Newt", 10, 4, {melee:"fire"}],
     raider: ["Furnace Tender", 16, 4],
     slinger: ["Cullet Slinger", 11, 5],
     skitter: ["Splinter Beetle", 8, 6],
     brute: ["Crucible Hauler", 23, 5],
     lancer: ["Blowpipe Lancer", 15, 6],
     charger: ["Obsidian Ram", 17, 6],
-    bombardier: ["Firepot Hurler", 12, 6],
-    chanter: ["Annealing Cantor", 13, 7],
+    bombardier: ["Firepot Hurler", 12, 6, {bombardier:"fire"}],
+    chanter: ["Annealing Cantor", 13, 7, {chanter:"fire"}],
     keeper: ["Kiln Keeper", 28, 9],
+  },
+  stormroot: {
+    rat: ["Pine Marten", 10, 4],
+    raider: ["Thorncutter", 16, 5],
+    skitter: ["Amber Tick", 8, 6],
+    brute: ["Burlback Troll", 25, 6],
+    slinger: ["Burr Slinger", 11, 5],
+    lancer: ["Briar Pike", 15, 6],
+    bombardier: ["Pinepitch Hurler", 13, 6, {bombardier:"fire"}],
+    charger: ["Stormroot Hart", 18, 7],
+    chanter: ["Sap Seer", 14, 7],
+    keeper: ["Heartwood Keeper", 29, 9],
+  },
+  observatory: {
+    rat: ["Moon Hare", 10, 5],
+    raider: ["Star Dial Warden", 17, 5],
+    skitter: ["Escapement Crab", 9, 6],
+    brute: ["Counterweight Golem", 26, 6],
+    slinger: ["Starshot Slinger", 12, 5],
+    lancer: ["Meridian Lancer", 16, 6],
+    bombardier: ["Meteor Hurler", 13, 7],
+    charger: ["Orrery Ram", 19, 7],
+    chanter: ["Rime Lens Adept", 14, 7, {chanter:"cold"}],
+    keeper: ["Ephemeris Keeper", 30, 9],
   },
   cloister: {
     rat: ["Rime Rat", 8, 3],
     raider: ["Vesper Warden", 14, 3],
     skitter: ["Iceback Spider", 6, 5],
     brute: ["Icebound Porter", 20, 4],
-    slinger: ["Glass Slinger", 9, 4],
-    lancer: ["Icicle Sentinel", 13, 5],
-    bombardier: ["Frost Censer", 10, 5],
+    slinger: ["Glass Slinger", 9, 4, {slinger:"cold"}],
+    lancer: ["Icicle Sentinel", 13, 5, {lancer:"cold"}],
+    bombardier: ["Frost Censer", 10, 5, {bombardier:"cold"}],
     charger: ["Hoarfrost Ibex", 15, 5],
     chanter: ["Choir Shade", 11, 6],
     keeper: ["Reliquary Keeper", 25, 8],
@@ -68,9 +92,9 @@ export const ENEMY_ROSTERS = {};
 export const ENEMIES = {};
 for (const [theme, roster] of Object.entries(entries)) {
   ENEMY_ROSTERS[theme] = {};
-  for (const [role, [name, hp, damage]] of Object.entries(roster)) {
+  for (const [role, [name, hp, damage, elements]] of Object.entries(roster)) {
     const id = (theme === "winch" && cinderIds[role]) || theme + "-" + role;
-    const definition = {id, name, role, silhouette:role, theme, hp, damage};
+    const definition = {id, name, role, silhouette:role, theme, hp, damage, elements};
     ENEMIES[id] = definition;
     ENEMY_ROSTERS[theme][role] = definition;
   }
@@ -93,7 +117,7 @@ const cairnKing = {
 
 const rimeCantor = {
   id:"rime-cantor", name:"Rime Cantor", role:"rime-cantor", silhouette:"chanter",
-  theme:"cloister", hp:90, damage:9,
+  theme:"cloister", hp:90, damage:9, elements:{"frost-chord":"cold"},
 };
 
 const chaincutter = {
@@ -123,6 +147,8 @@ const favored = {
   cut: ["skitter", "lancer", "bombardier", "charger"],
   barrow: ["brute", "raider", "charger", "chanter"],
   glassworks: ["brute","lancer","bombardier","raider"],
+  stormroot: ["skitter", "charger", "bombardier", "brute"],
+  observatory: ["slinger", "lancer", "chanter", "raider"],
   cloister: ["slinger", "lancer", "chanter", "skitter"],
 };
 

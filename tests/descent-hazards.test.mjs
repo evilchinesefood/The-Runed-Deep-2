@@ -127,12 +127,12 @@ test("approaching an enemy beside a stair keeps the hero on this floor", () => {
   assert.ok(path.every(({ x, y }) => state.mine.map[y][x] !== ">"));
 });
 
-test("a four-section mine behind a suspended Rift gains the Glassworks exactly once", () => {
+test("a four-section mine behind a suspended Rift gains the remaining themes exactly once", () => {
   const s = createGame(409);
   const original = s.descent;
-  original.styles.pop();
-  original.lengths.pop();
-  original.planOffsets.pop();
+  original.styles.length = 4;
+  original.lengths.length = 4;
+  original.planOffsets.length = 4;
   original.visited[2] = structuredClone(s.mine);
   const visited = structuredClone(original.visited);
   const oldLengths = [...original.lengths], rng = s.rng;
@@ -146,4 +146,27 @@ test("a four-section mine behind a suspended Rift gains the Glassworks exactly o
   assert.deepEqual(original.visited,visited);
   assert.equal(s.rng,rng);
   assert.equal(upgradeMineLayout(s),false);
+});
+
+test("a five-section campaign extends beyond Glassworks without rerolling its final floor", () => {
+  const state = createGame(485);
+  state.descent.styles.length = state.descent.lengths.length = state.descent.planOffsets.length = 5;
+  state.area = "mine";
+  const oldEnd = mineProgress(state).totalFloors;
+  while (state.floor < oldEnd) {
+    Object.assign(state.hero,state.mine.exit);
+    useCurrentStairs(state);
+  }
+  const original = structuredClone(state.mine);
+  const originalRng = state.rng;
+  assert.ok(upgradeMineLayout(state));
+  assert.deepEqual(state.mine, original);
+  assert.equal(state.rng, originalRng);
+  assert.equal(upgradeMineLayout(state), false);
+  Object.assign(state.hero,state.mine.exit);
+  useCurrentStairs(state);
+  assert.equal(state.mine.style,"stormroot");
+  Object.assign(state.hero,state.mine.entry);
+  useCurrentStairs(state);
+  assert.deepEqual(state.mine,original);
 });

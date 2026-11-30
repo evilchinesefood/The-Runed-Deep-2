@@ -154,16 +154,19 @@ export function upgradeMineLayout(state) {
     }
     // Only extend a published campaign prefix. Keep its explored floor data,
     // section lengths, random state, and custom theme orders unchanged.
-    for (const id of ["cloister", "glassworks"]) {
-      const index = MINE_SEQUENCE.indexOf(id);
-      if (descent.styles.length !== index || descent.lengths.length !== index ||
-          !descent.styles.every((style, i) => style === MINE_SEQUENCE[i])) continue;
-      const {minFloors, maxFloors} = getMineTheme(id);
-      descent.styles.push(id);
-      const seed = state.rng >>> 0;
-      const sectionRoll = id === "cloister" ? seed : Math.floor(seed / 3);
-      descent.lengths.push(minFloors + sectionRoll % (maxFloors - minFloors + 1));
-      changed = true;
+    const count = descent.styles.length;
+    if (count >= legacyMineStyles.length && count === descent.lengths.length &&
+        descent.styles.every((id, index) => id === MINE_SEQUENCE[index])) {
+      for (let index = count; index < MINE_SEQUENCE.length; index++) {
+        const id = MINE_SEQUENCE[index];
+        const {minFloors, maxFloors} = getMineTheme(id);
+        // Use successive seed digits for appended lengths. This retains the
+        // Cloister and Glassworks lengths assigned by earlier migrations.
+        const sectionRoll = Math.floor((state.rng >>> 0) / 3 ** (index - legacyMineStyles.length));
+        descent.styles.push(id);
+        descent.lengths.push(minFloors + sectionRoll % (maxFloors - minFloors + 1));
+        changed = true;
+      }
     }
     // Keep a previously explored floor exactly where the player left it.
     for (const mine of [campaign.mine, ...Object.values(descent.visited)]) {
@@ -469,7 +472,17 @@ function retaliate(state, attacker, stats, events) {
   pierceThorns(state, attacker, stats.thorns, events, stats);
 }
 
-function enemyHit(state, e, base, stats, events) {
+// Armor and Shield apply first. Wards round to the nearest point and preserve
+// the one-damage minimum for an unblocked hit, including an elemental trap.
+function resistedHit(baseDamage, stats, element) {
+  const unresisted = Math.max(1, baseDamage);
+  if (!element) return {amount:unresisted};
+  const percent = stats[element + "Resist"] ?? 0;
+  const prevented = Math.min(unresisted - 1, Math.round(unresisted * percent / 100));
+  return {amount:unresisted - prevented, element, prevented};
+}
+
+function enemyHit(state, e, base, stats, events, element) {
   if (stats.block > 0 && roll(state, 100) < stats.block) {
     events.push({ type: "block", target: "hero", ...point(state.hero) });
     if (stats.riposting) state.hero.riposteCharge = stats.riposting;
@@ -481,12 +494,12 @@ function enemyHit(state, e, base, stats, events) {
     return "";
   }
   const modifierDamage = activeMineModifier(state) === "blood" ? 3 : e.mineElite ? 2 : 0;
-  const amount = Math.max(1, base + modifierDamage + Math.floor((effectiveMineFloor(state) - 1) / 2) +
+  const hit = resistedHit(base + modifierDamage + Math.floor((effectiveMineFloor(state) - 1) / 2) +
     (state.rift ? RIFT_TIERS[activeRiftTier(state) - 1].damageBonus : state.descent.difficulty === "hard" ? 2 : 0) - stats.armor -
-    (spellActive(state, "shield") ? SPELLS.shield.power : 0));
-  state.hero.hp = Math.max(0, state.hero.hp - amount);
+    (spellActive(state, "shield") ? SPELLS.shield.power : 0), stats, element);
+  state.hero.hp = Math.max(0, state.hero.hp - hit.amount);
   events.push({
-    type: "hit", target: "hero", amount, ...point(state.hero),
+    type: "hit", target: "hero", ...hit, ...point(state.hero),
     fromX: e.x, fromY: e.y, kind: e.kind, name: e.name,
   });
   if (state.hero.hp === 0) return returnAfterDeath(state, events);
@@ -579,7 +592,7 @@ function enemyTurn(state, events) {
         e.nextBellAttack = intent.attack === "bell-toll" ? "clapper-swing" : "bell-toll";
       }
       const damage = definition.damage + (intent.attack === "clapper-swing" ? 3 : 0);
-      const death = hit && enemyHit(state, e, damage, stats, events);
+      const death = hit && enemyHit(state, e, damage, stats, events, definition.elements?.[intent.attack]);
       if (death) return death;
       continue;
     }
@@ -592,7 +605,7 @@ function enemyTurn(state, events) {
     }
     if (canStep(e, state.hero)) {
       if (["chaincutter","cairn-king","rime-cantor"].includes(definition.role)) continue; // Leave a trapped hero time to reposition.
-      const death = enemyHit(state, e, definition.damage, stats, events);
+      const death = enemyHit(state, e, definition.damage, stats, events, definition.elements?.melee);
       if (death) return death;
     } else {
       const next = route(map, e, state.hero, occupied, true)[0];
@@ -890,13 +903,12 @@ function resolveMineTile(state, x, y, approach, events) {
       return "You float over the " + trapName(state).toLowerCase() + ".";
     }
     trap.spent = true;
-    const amount = Math.max(
-      1,
-      4 + Math.floor((effectiveMineFloor(state) - 1) / 2) - buildStats(state).armor,
-    );
-    state.hero.hp = Math.max(0, state.hero.hp - amount);
-    events.push({ type: "trap", kind: trap.kind, target: "hero", amount, x, y });
-    return trapName(state) + " triggered. Lost " + amount + " health.";
+    const stats = buildStats(state);
+    const element = {"ice-thorns":"cold", "flash-vent":"fire"}[trap.kind];
+    const hit = resistedHit(4 + Math.floor((effectiveMineFloor(state) - 1) / 2) - stats.armor, stats, element);
+    state.hero.hp = Math.max(0, state.hero.hp - hit.amount);
+    events.push({ type: "trap", kind: trap.kind, target: "hero", ...hit, x, y });
+    return trapName(state) + " triggered. Lost " + hit.amount + " health.";
   }
   const cache = state.mine.caches?.find((c) => !c.claimed && c.x === x && c.y === y);
   if (cache) {
