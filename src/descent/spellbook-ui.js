@@ -13,14 +13,30 @@ export function openSpellbook(state, { show, add, choice, cast }) {
   const { spirit } = buildStats(state);
   const known = knownSpellIds(state).map(id => SPELLS[id]);
   show("Magic · " + state.hero.mp + " / " + state.hero.maxMp + " mana", "Spellbook", () => {
+    const bySchool = new Map();
+    let filter;
+    if (known.length > 6) {
+      const label = add("label", "Spell school", "creation-picker");
+      filter = document.createElement("select");
+      filter.add(new Option("All schools (" + known.length + ")", ""));
+      label.append(filter);
+      filter.onchange = () => {
+        for (const [category, nodes] of bySchool) {
+          for (const node of nodes) node.hidden = Boolean(filter.value && filter.value !== category);
+        }
+      };
+    }
     for (const [category, label] of Object.entries(groups)) {
       const entries = known.filter(spell => spell.category === category);
       if (!entries.length) continue;
-      add("h3", label, "pack-group");
+      const nodes = [add("h3", label, "pack-group")];
+      bySchool.set(category, nodes);
+      if (filter) filter.add(new Option(label + " (" + entries.length + ")", category));
       for (const spell of entries) {
         const reason = spellUnavailable(state, spell.id);
         const button = choice("", () => cast(spell), false, Boolean(reason));
         button.classList.add("spell-choice", "spell-card");
+        nodes.push(button);
         const title = document.createElement("strong");
         title.textContent = spell.name;
         const cost = document.createElement("span");
@@ -29,7 +45,9 @@ export function openSpellbook(state, { show, add, choice, cast }) {
         detail.textContent = spell.category === "attack"
           ? spell.description.replace(spell.power + " + Spirit damage", spellDamage(spell, spirit) + " damage")
           : spell.description;
-        button.append(title, cost, detail);
+        const ink = inks[spell.element ?? spell.category];
+        button.style.setProperty("--spell-ink", ink);
+        button.append(spellGlyph(spell, ink), title, cost, detail);
         const turns = (state.hero.spellEffects?.[spell.id] ?? 0) - state.turn;
         if (turns > 0 || reason) {
           const status = document.createElement("small");
@@ -46,6 +64,31 @@ const inks = {
   cold: "#99e9ff", arcane: "#d6b1ff", fire: "#ff9b4c", lightning: "#ffe889",
   healing: "#a8efa5", defense: "#9ccbff", control: "#dca9ea", divination: "#fff3c1", movement: "#88ded4",
 };
+
+// One readable shape per spell school; bolts and bursts have distinct silhouettes.
+const glyphs = {
+  bolt: ["......XX",".....X#X",".....XX.","...XXX..","..X#X...","..XX....",".X......","X......."],
+  burst: ["...X..X.",".X..X...","...XX..X","..X##X..","X.X##X..","...XX..X",".X...X..","....X..."],
+  healing: ["........","...XX...","...X#...",".XXXXXX.",".XXXXX#.","...XX...","...XX...","........"],
+  defense: [".XXXXXX.",".X#...X.",".X...XX.",".X...XX.","..X.XX..","..XXX...","...X....","........"],
+  control: [".XXXXXX.","..X..X..","...XX...","...##...","...XX...","..X..X..",".XX##XX.","........"],
+  movement: ["......XX","....XXX#","...XXX..","..XXXX..",".XXX.X..","XXX.X...",".X......","........"],
+  divination: ["........","...XX...","..XXXX..",".X.XX#X.","X..##..X",".X.XX.X.","..XXXX..","........"],
+};
+function spellGlyph(spell, ink) {
+  const node = document.createElement("canvas");
+  node.className = "spell-glyph";
+  node.setAttribute("aria-hidden", "true");
+  node.width = node.height = 12;
+  const ctx = node.getContext("2d");
+  const kind = spell.category === "attack" ? (spell.burst ? "burst" : "bolt") : spell.category;
+  glyphs[kind].forEach((row, y) => [...row].forEach((pixel, x) => {
+    if (pixel === ".") return;
+    ctx.fillStyle = pixel === "#" ? "#fff4d9" : ink;
+    ctx.fillRect(x + 2, y + 2, 1, 1);
+  }));
+  return node;
+}
 
 export function drawSpellEffects(ctx, frames, time) {
   for (const event of frames) {

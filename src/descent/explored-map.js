@@ -52,7 +52,10 @@ export function retraceRoute(state, x, y) {
   return route;
 }
 
-const inks = { "#": "#474b41", ".": "#928b72", r: "#a09378", "=": "#b29c76", w: "#48696e", ":": "#f4dfab", "+": "#a97744", "/": "#aa9979", "<": "#bedad3", ">": "#f4bf72" };
+const inks = {
+  "#": "#353c49", ".": "#78756f", r: "#817b70", "=": "#887b68", w: "#38515e",
+  ":": "#847e71", "+": "#7e7364", "/": "#7e7364", "<": "#78858a", ">": "#918476",
+};
 
 export function drawExploredMap(canvas, mine, position) {
   const cells = [];
@@ -73,18 +76,48 @@ export function drawExploredMap(canvas, mine, position) {
   const h = canvas.height = rows * size + margin * 2;
   const ox = margin - left * size, oy = margin - top * size;
   const c = canvas.getContext("2d");
-  c.fillStyle = "#141d1b";
+  c.fillStyle = "#171b24";
   c.fillRect(0, 0, w, h);
   for (const {x, y, tile} of cells) {
+    const px = ox + x * size, py = oy + y * size;
     c.fillStyle = inks[tile];
-    c.fillRect(Math.floor(ox+x*size), Math.floor(oy+y*size), size - 1, size - 1);
+    c.fillRect(px, py, size, size);
+    if (".:r=".includes(tile)) {
+      // Small register marks show tappable tile spacing without gridding over rooms.
+      c.fillStyle = "#686763";
+      c.fillRect(px, py, 3, 1);
+      c.fillRect(px, py, 1, 3);
+    }
+    if (tile === ":") {
+      // Keep a worn trail distinct from the wider area the hero has merely seen.
+      c.fillStyle = "#e8cf9c";
+      c.fillRect(px + 9, py + 10, 6, 4);
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        if (mine.survey[y+dy]?.[x+dx] === ":")
+          c.fillRect(px + (dx > 0 ? 12 : dx < 0 ? 0 : 10), py + (dy > 0 ? 12 : dy < 0 ? 0 : 10),
+            dx ? 12 : 4, dy ? 12 : 4);
+      }
+    } else if (tile === "+" || tile === "/") {
+      c.fillStyle = "#e7c695";
+      c.fillRect(px + 3, py + 5, 3, 14);
+      c.fillRect(px + 18, py + 5, 3, 14);
+      if (tile === "+") c.fillRect(px + 6, py + 10, 12, 4);
+    } else if (tile === "w") {
+      c.fillStyle = "#648793";
+      c.fillRect(px + 4, py + 8, 7, 1);
+      c.fillRect(px + 13, py + 13, 6, 1);
+    } else if (tile === "#") {
+      c.fillStyle = "#52606c";
+      if (mine.survey[y+1]?.[x] && ".:r=/+<>".includes(mine.survey[y+1][x]))
+        c.fillRect(px, py + size - 2, size, 2);
+    }
   }
   // Keep known stairs legible even after a whole floor has been surveyed.
   for (const {x, y, tile} of cells.filter(p => p.tile === "<" || p.tile === ">")) {
     const cx = ox+(x+.5)*size, cy = oy+(y+.5)*size;
     const d = tile === "<" ? -1 : 1, r = Math.max(8, size*.44);
     c.beginPath(); c.moveTo(cx,cy+d*r); c.lineTo(cx+r,cy-d*r); c.lineTo(cx-r,cy-d*r); c.closePath();
-    c.fillStyle=inks[tile]; c.fill(); c.strokeStyle="#232c29"; c.lineWidth=2; c.stroke();
+    c.fillStyle=tile === "<" ? "#bde1e7" : "#ffcf83"; c.fill(); c.strokeStyle="#232c29"; c.lineWidth=2; c.stroke();
   }
   for (const find of rememberedFinds(mine)) {
     const cx = ox+(find.x+.5)*size, cy = oy+(find.y+.5)*size, r = Math.max(7,size*.34);
@@ -93,7 +126,7 @@ export function drawExploredMap(canvas, mine, position) {
   }
   for (const signal of signals) {
     const cx = ox + (signal.x + .5) * size, cy = oy + (signal.y + .5) * size;
-    const glyph = {foe:["!", "#ff8e87"], trap:["×", "#ffd281"], cache:["◆", "#f4ad76"]}[signal.kind];
+    const glyph = {foe:["!", "#ff8e87"], trap:["×", "#ffd281"], cache:["▣", "#f4ad76"]}[signal.kind];
     c.font = "bold 18px sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";

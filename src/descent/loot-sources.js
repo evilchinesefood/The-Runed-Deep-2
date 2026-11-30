@@ -34,7 +34,7 @@ export function lootSources(category, id) {
     favors("uniques",id);
     favors("families", item.family);
   } else if (category === "Runes") {
-    notes.push("Find it fitted to gear or craft it at the blacksmith. Fuse two matching loose runes for rank II.");
+    notes.push("Find it fitted to gear or craft it at the Rune Forge. Fuse two matching loose runes for rank II.");
     favors("runes", id);
   } else if (category === "Sets") {
     for (const [family,piece] of Object.entries(SETS[id].pieces)) {

@@ -6,7 +6,7 @@ import { ABILITIES, AFFIXES, SETS, SOCKET_RUNES, UNIQUES, affixRollText, powerTe
 import { shape, stroke } from "./pixels.js";
 import { itemStat } from "./pack.js";
 
-function itemIcon(item) {
+export function itemIcon(item) {
   const canvas = document.createElement("canvas");
   canvas.className = "pack-item-icon";
   canvas.width = canvas.height = 32;
@@ -33,7 +33,7 @@ function itemIcon(item) {
   return canvas;
 }
 
-function powerSummary(item) {
+function powerSummary(item, affixFallback) {
   const unique = UNIQUES[item.unique], family = GEAR_CATALOG[item.style];
   const power = unique?.ability ?? family?.ability;
   const effects = new Set([item.effect, ABILITIES[power]?.name, SOCKET_RUNES[item.rune]?.name, SETS[item.set]?.name]);
@@ -41,14 +41,14 @@ function powerSummary(item) {
   if (innate?.stats) effects.add(powerText({stats: innate.stats}));
   if (item.cursed) effects.add("Cursed");
   const terms = [...effects].filter(Boolean);
-  if (!terms.length) {
+  if (!terms.length && affixFallback) {
     const affix = item.affixes?.find(roll => AFFIXES[roll.id]);
     if (affix) terms.push(affixRollText(item, affix));
   }
   return terms.slice(0, 3).join(" · ");
 }
 
-export function itemFace(container, item, heading, context) {
+export function itemFace(container, item, heading, context, allRolls = false) {
   container.classList.add("pack-item-face");
   container.dataset.rarity = item.rarity ?? "common";
   container.append(itemIcon(item));
@@ -62,6 +62,15 @@ export function itemFace(container, item, heading, context) {
   const quality = item.rarity ?? "common";
   if (heading) line("strong", heading);
   line("small", [context, quality[0].toUpperCase() + quality.slice(1), item.level ? "Lv " + item.level : ""].filter(Boolean).join(" · "));
-  line("span", [itemStat(item), powerSummary(item)].filter(Boolean).join(" · "));
+  line("span", [itemStat(item), powerSummary(item, !allRolls)].filter(Boolean).join(" · "));
+  if (allRolls) {
+    const rolls = (item.affixes ?? []).filter(roll => AFFIXES[roll.id]);
+    if (rolls.length) line("small", rolls.map(roll => affixRollText(item, roll)).join(" · "));
+  }
   container.append(copy);
+}
+
+// Show the rolled values when choosing between copies of the same base.
+export function gearPickerFace(container, item, context) {
+  itemFace(container, item, item.name, context, true);
 }

@@ -111,53 +111,12 @@ button:disabled {
   touch-action: none;
   cursor: crosshair;
 }
-.placard,
-.compass {
-  position: absolute;
-  pointer-events: none;
-  text-shadow:
-    0 2px 2px #06070c,
-    1px 0 1px #06070c;
-}
-.placard {
-  top: 12px;
-  left: 12px;
-  padding: 7px 13px 8px;
-  border-left: 2px solid #baa269;
-  background: linear-gradient(90deg, #101420ee, #191f31c9 75%, transparent);
-}
-.placard small,
 .sheet-top small {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--amber);
-}
-.placard h2 {
-  font:
-    600 clamp(17px, 4.5vw, 23px) Cinzel,
-    Georgia,
-    serif;
-  margin: 1px 0;
-  color: #fff0cd;
-}
-.compass {
-  right: 14px;
-  top: 14px;
-  color: var(--gold-ink);
-  font: 600 11px Cinzel;
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-}
-.compass i {
-  width: 0;
-  height: 0;
-  border-left: 4px solid transparent;
-  border-right: 4px solid transparent;
-  border-bottom: 17px solid var(--amber);
-  filter: drop-shadow(1px 1px 1px black);
 }
 .console {
   border-top: 2px ridge var(--edge-strong);
@@ -317,10 +276,6 @@ dialog p {
     padding-bottom: max(22px, env(safe-area-inset-bottom));
     border-radius: 10px 10px 0 0;
   }
-  .placard {
-    top: 8px;
-    left: 8px;
-  }
 }
 @media (min-width: 700px) {
   .console {
@@ -342,10 +297,6 @@ dialog p {
   }
   .vitals {
     max-width: 430px;
-  }
-  .placard {
-    top: 18px;
-    left: 18px;
   }
 }
 @media (max-height: 480px) {
@@ -733,3 +684,27 @@ button.message::after { content: "›"; margin-left: 5px; color: var(--dim); }
   text-underline-offset:3px; cursor:pointer;
 }
 .stat:has(.item-term) { line-height:1.45; }
+
+/* Keep the location in the toolbar so room landmarks and incoming attacks have the field. */
+.mast { padding: max(3px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 3px max(8px, env(safe-area-inset-left)); }
+.location { flex: 1; min-width: 0; text-align: center; padding: 2px 0; }
+.location small { display: block; font-size: 11px; color: var(--amber); letter-spacing: .055em; line-height: 1.15; }
+.location h2 { margin: 1px 0 0; color: var(--gold-ink); font: 600 clamp(13px, 3.8vw, 20px)/1.12 Cinzel, Georgia, serif; text-wrap: balance; }
+#map-toggle, #menu { margin-left: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#map-toggle[hidden] { display: none; }
+#menu canvas, #map-toggle canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+#threat { pointer-events: none; position: absolute; top: 6px; left: 8px; margin: 0; max-width: min(345px, calc(100% - 16px)); padding: 6px 10px; border-radius: 2px; box-shadow: 0 2px 6px #110a0e88; }
+.meter { padding-bottom: 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.meter i { height: 5px; border-radius: 2px; box-shadow: inset 0 0 0 1px #ffffff16; }
+.hp > b { color: #ffced3; }
+.mp > b { color: #c8dfff; }
+.actions button { box-shadow: inset 0 1px #ffffff13, 0 2px 0 #0c0d15; }
+@media (max-width:580px) {
+  #map-toggle, #menu { padding: 0; }
+  #map-toggle span, #menu span { display: none; }
+  .actions button { flex-direction: row; gap: 7px; font-size: 15px; }
+  .actions canvas { width: 26px; height: 26px; }
+}
+
+.action-label { display: grid; justify-items: start; align-content: center; line-height: 1.12; }
+.action-label small { font-size: 11px; font-weight: 500; margin-top: 2px; }

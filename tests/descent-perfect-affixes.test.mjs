@@ -1,3 +1,4 @@
+import { townDoors } from "../src/descent/town-layout.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { rollAffix, perfectAffixes, affixRollText, affixRollRange, itemDetails } from "../src/descent/loot-rules.js";
@@ -31,7 +32,7 @@ test("historic floors reconstruct legacy rolls while missing or impossible prove
 
 test("paying for an affix replacement preserves its ceiling through save, accept and temper", () => {
   const s = createGame(293);
-  Object.assign(s.hero,FORGE_TILE);
+  Object.assign(s.hero,townDoors.A);
   s.gold = 100;
   s.weapon.level = 8;
   s.weapon.affixes = [{id:"mighty",value:8,critical:true}];
@@ -41,6 +42,7 @@ test("paying for an affix replacement preserves its ceiling through save, accept
   assert.ok(replacement.rollRange.max >= replacement.value);
   assert.ok(workGear(saved,"weapon","accept-affix").ok);
   assert.deepEqual(saved.weapon.affixes[0],replacement);
+  Object.assign(saved.hero,FORGE_TILE);
   assert.ok(workGear(saved,"weapon","temper").ok);
   assert.deepEqual(saved.weapon.affixes[0].rollRange,replacement.rollRange);
 });

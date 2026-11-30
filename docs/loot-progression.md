@@ -32,7 +32,7 @@ A higher-base weapon that currently deals less damage (or ties) shows how many t
 
 After an outing involving combat, expand the combat figures in the haul to see damage by source, thorns kills, and your longest detonation chain. Damage totals count only Life actually removed.
 
-At the blacksmith, **Workbench** works on a carried item while your equipped gear keeps its stats. Inspect a find on the ground, in your pack, or in the haul to set it aside. Each hero can reserve one item, which is protected from salvage. The comparison shows the result of equipping it after each improvement.
+At the Blacksmith, Enchanter, or Rune Forge, **Workbench** works on a carried item while your equipped gear keeps its stats. Inspect a find on the ground, in your pack, or in the haul to set it aside. Each hero can reserve one item, which is protected from salvage. The comparison shows the result of equipping it after each improvement.
 
 In the Compendium, **Where can I find this?** lists eligible gear, favored themes, and guardian rewards. In town, preview a destination, choose an unlocked tier, and walk to the entrance when ready. Entering the Rift saves the selected tier.
 
@@ -81,17 +81,17 @@ Each of the four Rift guardians has a one-in-four direct roll for its own signat
 | Barrow Breach | Cairnkeeper’s Mantle | Kills restore up to eight Life. |
 | Frostbound Cloister | Cantor’s Chime | Direct damaging spells freeze enemies they hit. |
 
-## Take an item to the blacksmith
+## Improve an item in town
 
-- **Temper** adds 25% of base weapon damage, rounded up, with a minimum of two. Other equipment gains one armor. The first temper costs six gold and each purchase raises the next price by four.
-- **Enchant** rolls two numeric bonuses. **Reroll an affix** targets one chosen line. For either service, see the paid offer and keep the existing roll or accept a replacement. Offers stay with that item across saves.
-- **Rune pouch** crafts a rune for 12 gold and two scrap. Fit one rune per item, remove it, or swap it freely before sealing. Storm arcs to a second visible enemy within three tiles for half damage. Rime grants Frostbind, Blood gives +2 Life on hit, Iron gives +8 percentage points of block, and Ember gives +2 Might. Shard grants Shatter, and Conduit grants Hoarfrost Conduit. Runes work alongside intrinsic imprints, unique powers, and set bonuses. Multiple sources of the same triggered ability grant it once.
-- **Cleanse** removes a cursed item's attribute penalty for 18 gold. Its blood pact keeps granting +2 Life on hit. **Seal** previews the final damage or armor bump and permanently locks the rolls, curse state and socket.
+- At the **Blacksmith**, **Temper** adds 25% of base weapon damage, rounded up, with a minimum of two. Other equipment gains one armor. The first temper costs six gold and each purchase raises the next price by four.
+- At the **Enchanter**, **Enchant** rolls two numeric bonuses. **Reroll an affix** targets one chosen line. For either service, see the paid offer and keep the existing roll or accept a replacement. Offers stay with that item across saves.
+- The **Rune Forge** crafts a rune for 12 gold and two scrap. Fit one rune per item, remove it, or swap it freely before sealing. Storm arcs to a second visible enemy within three tiles for half damage. Rime grants Frostbind, Blood gives +2 Life on hit, Iron gives +8 percentage points of block, and Ember gives +2 Might. Shard grants Shatter, and Conduit grants Hoarfrost Conduit. Runes work alongside intrinsic imprints, unique powers, and set bonuses. Multiple sources of the same triggered ability grant it once.
+- The Enchanter’s **Cleanse** removes a cursed item's attribute penalty for 18 gold. Its blood pact keeps granting +2 Life on hit. The Blacksmith’s **Seal** previews the final damage or armor bump and permanently locks the rolls, curse state and socket.
 - In town, salvage an unstarred, unsealed item from the pack for two scrap and recover its fitted rune. Ordinary scrap can be sold in bulk or reserved for crafting.
 
 ### Fuse two matching runes
 
-At the blacksmith, recover a rune from unsealed gear or craft a copy in the rune pouch. Tap the rank II preview to compare the effects. Fusing spends exactly two matching loose rank I runes and puts one rank II rune in the pouch. Fitting and removing it work like any other rune.
+At the Rune Forge, recover a rune from unsealed gear or craft a copy in the rune pouch. Tap the rank II preview to compare the effects. Fusing spends exactly two matching loose rank I runes and puts one rank II rune in the pouch. Fitting and removing it work like any other rune.
 
 | Rune | Rank II effect |
 | --- | --- |

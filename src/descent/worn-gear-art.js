@@ -210,6 +210,28 @@ for (const style of Object.values(accessories)) {
   style.palette = {o:accessoryOutline,a,b,c,d};
 }
 
+// Socket stones use the same palette on the blade, bow and starting tools.
+const socketColors = {
+  tinder: "#ff963f", blast: "#ffbf5a", ember: "#eb825b",
+  rime: "#8edff5", shard: "#b6c2ff", conduit: "#b5a3ff", storm: "#61e4e4",
+  gore: "#f17a8a", iron: "#c4d7d1",
+};
+
+export function drawWeaponSocket(ctx, x, y, rune) {
+  if (!rune) return;
+  const [id, rank] = rune.split("-");
+  const color = socketColors[id];
+  if (!color) return;
+  ctx.fillStyle = "#30303a";
+  ctx.fillRect(x - 2, y - 2, 5, 5);
+  ctx.fillStyle = color;
+  ctx.fillRect(x - 1, y - 2, 3, 5);
+  ctx.fillRect(x - 2, y - 1, 5, 3);
+  ctx.fillStyle = "#f2f5e5";
+  ctx.fillRect(x - 1, y - 1, 2, 1);
+  if (rank === "2") ctx.fillRect(x + 1, y + 1, 1, 1);
+}
+
 function drawBow(ctx, x, y, draw, storm, flash) {
   const line = (x1,y1,x2,y2,color,width=1) =>
     stroke(ctx,x+x1,y+y1,x+x2,y+y2,flash || color,width);
@@ -296,12 +318,14 @@ function drawWeapon(ctx, style, x, y, angle, options, flash) {
 export function drawWornWeapon(ctx, kind, swing, options, flash) {
   if (kind === "bow") {
     drawBow(ctx, 21, 17, swing === null ? 0 : Math.sin(Math.PI * swing), options.storm, flash);
+    if (!flash) drawWeaponSocket(ctx, 24, 12, options.weaponRune);
     return true;
   }
   const style = weapons[kind];
   if (!style) return false;
   const angle = swing === null ? 0.31 : -0.7 + 2.85 * Math.sin(Math.PI * swing);
   drawWeapon(ctx, style, 20, 20, angle, options, flash);
+  if (!flash) drawWeaponSocket(ctx, 20 + Math.round(7 * Math.sin(angle)), 20 - Math.round(7 * Math.cos(angle)), options.weaponRune);
   return true;
 }
 
@@ -325,7 +349,13 @@ export function drawGearDrop(ctx, kind, hop) {
   if (kind === "bow") { drawBow(ctx, 14, 17 - hop, 0, false); return; }
   const accessory = accessories[kind];
   if (accessory) {
-    paintRows(ctx, accessory.rows, accessory.palette, Math.floor((32 - accessory.rows[0].length) / 2), 23 - accessory.rows.length - hop);
+    const width = Math.max(...accessory.rows.map(row => row.length));
+    const scale = kind === "necklace" || kind === "ring" ? 2 : 1;
+    ctx.save();
+    ctx.translate(Math.floor((32 - width * scale) / 2), 25 - accessory.rows.length * scale - hop);
+    ctx.scale(scale, scale);
+    paintRows(ctx, accessory.rows, accessory.palette, 0, 0);
+    ctx.restore();
     return;
   }
   const coat = armor[kind];

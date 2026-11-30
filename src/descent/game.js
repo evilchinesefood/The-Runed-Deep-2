@@ -1,3 +1,4 @@
+import { outfitterRack, refreshOutfitter } from "./outfitter.js";
 import { salvagePackedItem } from "./marked-salvage.js";
 import { countHaulHit } from "./haul-combat.js";
 import { effectiveMineFloor, endlessDescent, endlessProgress, ENDLESS_FLOORS } from "./endless.js";
@@ -7,7 +8,9 @@ import { planEnemyAttack, recoversAfter } from "./enemy-attacks.js";
 import { ENEMY_ROSTERS, enemyDefinition, floorEnemies } from "./enemy-catalog.js";
 import { SPELLS, spellDamage } from "./spells.js";
 import { scryFloor } from "./mine-survey.js";
-import { FORGE_TILE, smithPreview, weaponDamage, workGear } from "./blacksmith.js";
+import { TOWN_MAP, townDoors } from "./town-layout.js";
+export { TOWN_MAP } from "./town-layout.js";
+import { smithPreview, weaponDamage, workGear } from "./blacksmith.js";
 import { perfectAffixes } from "./loot-rules.js";
 import { roll } from "./random.js";
 import { knownSpellIds } from "./spell-learning.js";
@@ -56,36 +59,6 @@ const result = (ok, message, events = [], stop = true, interaction) => ({
   ...(interaction ? { interaction } : {}),
 });
 
-function townMap() {
-  const grid = Array.from({ length: 14 }, (_, y) =>
-    Array.from({ length: 21 }, (_, x) => {
-      if (x === 0 || x === 20 || y === 0 || y === 13) return "#";
-      if (y >= 10 && x <= 3 + (y % 2)) return "w";
-      if (x + y < 5 || x - y > 14 || x + y > 29) return "#";
-      if (x === 10 || (y === 8 && x >= 4 && x <= 15) || (y === 7 && x === 4))
-        return ":";
-      return ".";
-    }),
-  );
-  for (const [x, y, t] of [
-    [4, 7, "I"],
-    [FORGE_TILE.x, FORGE_TILE.y, "F"],
-    [10, 4, "E"],
-  ]) {
-    for (let row = y - 3; row < y; row++)
-      for (let col = x - 2; col <= x + 2; col++) grid[row][col] = "B";
-    grid[y][x] = t;
-  }
-  for (const [x, y] of [
-    [8, 5],
-    [12, 5],
-    [3, 8],
-    [17, 8],
-  ])
-    grid[y][x] = "L";
-  return grid.map((row) => row.join(""));
-}
-export const TOWN_MAP = townMap();
 export const mapOf = (state) =>
   state.area === "town" ? TOWN_MAP : state.mine.map;
 export const damage = weaponDamage;
@@ -276,6 +249,7 @@ export function createGame(seed = Date.now()) {
   state.descent = newDescent(state);
   state.mine = makeMine(state);
   ensureEarlyGear(state);
+  outfitterRack(state);
   return state;
 }
 
@@ -349,7 +323,8 @@ function route(map, from, target, occupied, adjacent, forHero = false) {
   for (let i = 0; i < nodes.length; i++) {
     const p = nodes[i];
     const reached = !adjacent && p.x === target.x && p.y === target.y;
-    if (forHero && i > 0 && !reached && "EIF<>".includes(at(map, p.x, p.y))) continue;
+    const tile = at(map, p.x, p.y);
+    if (forHero && i > 0 && !reached && (map === TOWN_MAP ? townDoors[tile] : "<>".includes(tile))) continue;
     if (reached || (adjacent && clearStep(map, p, target.x, target.y))) {
       const path = [];
       for (let j = i; j > 0; j = nodes[j].parent) path.push(point(nodes[j]));
@@ -424,6 +399,7 @@ function bankOrdinary(state, amount) {
   outing(state).ordinary += amount;
 }
 function returnAfterDeath(state, events) {
+  refreshOutfitter(state);
   delete state.hero.riposteCharge;
   delete state.hero.thornCharge;
   delete state.hero.reapingStreak;
@@ -1002,6 +978,7 @@ export function step(state, x, y) {
         true,
         "forge",
       );
+    if (tile === "A" || tile === "R" || tile === "O") return result(true, "", events, true, tile);
     if (tile === "I") {
       hero.hp = hero.maxHp;
       hero.mp = hero.maxMp;
@@ -1065,6 +1042,7 @@ function awardKill(state, enemy, stats, events) {
   if (stats.reaping) state.hero.reapingStreak = Math.min(5,(state.hero.reapingStreak ?? 0)+1);
   else delete state.hero.reapingStreak;
   state.mine.enemies = state.mine.enemies.filter(e => e !== enemy);
+  if (!state.rift && !state.mine.enemies.length) refreshOutfitter(state, true);
   events.push({type: "kill", target: enemy.id, ...point(enemy), kind: enemy.kind});
   const chest = state.mine.caches?.find(c => c.kind === "strongbox" && !c.claimed && c.guardId === enemy.id);
   if (chest) {

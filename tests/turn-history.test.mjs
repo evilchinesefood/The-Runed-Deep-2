@@ -30,3 +30,20 @@ test("each boss names its own reward in the turn log, including older Keeper rew
     assert.equal(state.turnHistory[0].text, boss + " reward: Iron Bow.");
   }
 });
+
+test("quiet corridor steps share a journal entry and preserve the discovery before them", () => {
+  const state = {turn:1};
+  recordTurn(state,0,{ok:true,message:"Tripwire ahead."});
+  const move = {ok:true,events:[{type:"move",target:"hero"}]};
+  for (let i=0; i<16; i++) {
+    state.turn++;
+    recordTurn(state,state.turn-1,move);
+  }
+  assert.deepEqual(state.turnHistory, [
+    {turn:1,text:"Tripwire ahead."},
+    {turn:17,firstTurn:2,text:"Walked 16 steps."},
+  ]);
+  state.turn++;
+  recordTurn(state,17,{...move,message:"Giant Rat in sight."});
+  assert.equal(state.turnHistory.at(-1).text,"Giant Rat in sight.");
+});

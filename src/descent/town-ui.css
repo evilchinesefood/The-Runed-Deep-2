@@ -24,3 +24,6 @@
 .town-depth-selector.single-depth input { border: none; background: transparent; width: 3ch; color: var(--amber); }
 .town-depth-jump[hidden] { display: none; }
 .town-rifts .choice { border-color: var(--amethyst-edge); background: linear-gradient(145deg, #3c304a, #292331); }
+
+#sheet .stat[hidden] { display: none; }
+.codex-search-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }

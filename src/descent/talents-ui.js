@@ -22,6 +22,11 @@ export function talentSheet(state, ui, back) {
   const spirit = state.hero.attributes?.spirit ?? 0;
   const known = knownSpellIds(state);
   const reopen = () => talentSheet(state, ui, back);
+  function learn(id) {
+    const picked = ui.apply(chooseTalent(state, id, level));
+    if (picked.ok && !availableTalents(state)) back();
+    else reopen();
+  }
   const ids = Object.keys(TALENT_TREES);
   const groups = [
     ["Spell paths", ids.filter(id => Object.hasOwn(SPELL_PATHS, id))],
@@ -40,11 +45,7 @@ export function talentSheet(state, ui, back) {
       for (const id of unfinished) {
         const rank = talentRank(state, id) + 1;
         const tree = TALENT_TREES[id];
-        const button = ui.choice("", () => {
-          const picked = ui.apply(chooseTalent(state, id, level));
-          if (picked.ok && !availableTalents(state)) back();
-          else reopen();
-        });
+        const button = ui.choice("", () => learn(id));
         button.classList.add("talent-pick");
         const title = document.createElement("strong");
         title.textContent = tree.name + " · " + rank + "/" + tree.ranks.length;
@@ -86,6 +87,8 @@ export function talentSheet(state, ui, back) {
           const rank = talentRank(state, id);
           const entry = ui.choice(tree.name + " · " + rank + "/" + tree.ranks.length, () => {
             ui.show("Talent tree · Base Spirit " + spirit, tree.name, () => {
+              if (bank && talentOffer(state).includes(id))
+                ui.choice("Spend 1 talent pick · Learn rank " + (rank + 1), () => learn(id), true);
               tree.ranks.forEach((power, i) => {
                 const needed = baseSpiritNeeded(id, i + 1);
                 ui.add("h3", (i < rank ? "✓ " : "") + "Rank " + (i + 1) +

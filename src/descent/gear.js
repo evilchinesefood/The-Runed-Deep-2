@@ -189,6 +189,7 @@ export function heroAppearance(state) {
     gearStyles: Object.keys(SLOT_LABELS)
       .filter(slot => slot !== "weapon" && slot !== "torso" && state[slot])
       .map(slot => dropFigure(state[slot])),
+    weaponRune: state.weapon.rune,
     weaponStyle: GEAR_CATALOG[state.weapon.style]?.visual,
     torsoStyle: GEAR_CATALOG[state.torso?.style]?.visual,
     knife: (state.weapon.originalLook ?? state.weapon.id) === "starting-knife",

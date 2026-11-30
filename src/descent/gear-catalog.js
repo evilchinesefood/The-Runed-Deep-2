@@ -94,6 +94,9 @@ export function rollStrongboxGear(state, id, random) {
 const veteranBonus = kills => Math.min(2, Math.floor(kills / 15));
 const weaponBase = (depth, quality, veteran) => 3 + 2 * depth + quality + veteran;
 
+export const topWeaponBase = depth => weaponBase(depth, 3, 0);
+export const mineGearLevel = (floor, difficulty) => floor + (difficulty === "hard" ? 4 : 0);
+
 export function riftWeaponRange(state, tier) {
   const depth = RIFT_TIERS[tier - 1].itemLevel;
   // Three kills to the Keeper. Its guaranteed top-quality roll uses the
@@ -106,7 +109,7 @@ function rollFamily(state, id, style, random, {milestone, signature, guaranteedR
   const family = GEAR_CATALOG[style];
   const slot = family.slot;
   const item = { id, name: family.name, style, slot };
-  const lootDepth = state.rift ? activeRiftItemLevel(state) : effectiveMineFloor(state) + (state.descent?.difficulty === "hard" ? 4 : 0);
+  const lootDepth = state.rift ? activeRiftItemLevel(state) : mineGearLevel(effectiveMineFloor(state), state.descent?.difficulty);
   // A milestone earns top quality even on a replayed floor. Depth remains
   // the main source of better bases as the hero outgrows the early mines.
   const veteran = milestone ? veteranBonus(state.kills ?? 0) : 0;

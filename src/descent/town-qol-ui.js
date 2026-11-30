@@ -6,11 +6,11 @@ import { ENDLESS_FLOORS } from "./endless.js";
 import { GEAR_CATALOG } from "./gear-families.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import { TOWN_MAP, enterFromTown, enterFinale, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
-import { comparisonLabels, dropFigure, equipmentComparison, equipmentSlot, protection, SLOT_LABELS } from "./gear.js";
+import { comparisonLabels, equipmentComparison, equipmentSlot, protection, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, GUARDIAN_SIGNATURES, SOCKET_RUNES, SETS, UNIQUES, affixRollText, perfectAffixes } from "./loot-rules.js";
 import { wornPosition } from "./pack.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
-import { drawFigure } from "./figures.js";
+import { itemIcon } from "./pack-item-ui.js";
 import { RIFTS, RIFT_TIERS, SEAL_RIFTS, activeRiftId, campaignComplete, campaignSeals, riftDefinition, riftAccess } from "./rift.js";
 import { riftWeaponRange } from "./gear-catalog.js";
 
@@ -33,10 +33,7 @@ function haulItemRow(button, item, difference, kind, equipped, watches) {
   const weapon = equipmentSlot(item) === "weapon";
   const value = weapon ? damage(item) : protection(item);
   const base = weapon ? item.base : item.armor ?? 0;
-  const icon = document.createElement("canvas");
-  icon.width = icon.height = 32;
-  icon.setAttribute("aria-hidden", "true");
-  drawFigure(icon.getContext("2d"), dropFigure(item), 0, 0, 200);
+  const icon = itemIcon(item);
 
   const name = document.createElement("strong");
   name.textContent = item.name;
@@ -99,12 +96,13 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
         button.textContent = rule.name;
         button.setAttribute("aria-pressed", String(key === modifier));
         button.onclick = () => {
-          fresh(id, key, back);
-          document.querySelector(".mine-modifiers [aria-pressed=true]").focus({preventScroll:true});
+          modifier = key;
+          for (const option of row.children) option.setAttribute("aria-pressed", String(option === button));
+          description.textContent = rule.description;
         };
         row.append(button);
       }
-      para(MINE_MODIFIERS[modifier].description);
+      const description = add("p", MINE_MODIFIERS[modifier].description);
       if (!atEntrance()) {
         choice("Walk to mine entrance", () => walkToEntrance(() => fresh(id, modifier, back)), true);
         choice("Back", back);
@@ -143,14 +141,13 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
           details.append(line);
         }
       }
-      choice("Back", entrance);
+      choice("Back to mine entrance", entrance);
     });
   }
   function startRift(id, back = entrance) {
     const destination = RIFTS[id];
     const {unlocked, selected} = riftAccess(state, id);
     function preview(tier) {
-      const range = riftWeaponRange(state, tier);
       show("Mine entrance", destination.title, () => {
         para("Two elites drop extra gear. " + destination.bossName + " guards a rare or better item.");
         stat("Favored loot", getMineTheme(id).loot.hint);
@@ -174,28 +171,38 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
           button.setAttribute("aria-label", button.textContent + (locked ? ", locked" : ""));
           button.setAttribute("aria-pressed", String(tier === entry.tier));
           button.onclick = () => {
-            preview(entry.tier);
-            document.querySelector(".rift-tiers [aria-pressed=true]").focus({preventScroll:true});
+            tier = entry.tier;
+            for (const option of row.children) option.setAttribute("aria-pressed", String(option === button));
+            updateTier();
           };
           row.append(button);
         }
-        stat("Weapon base damage", range.min + "–" + range.max);
-        if (tier < RIFT_TIERS.length) {
-          const next = riftWeaponRange(state, tier + 1);
-          stat("Tier " + (tier + 1) + " weapon preview", next.min + "–" + next.max);
-        }
+        const damage = stat("Weapon base damage", "");
+        const challenge = stat("Enemies vs Tier 1", "");
+        const nextReward = stat("Next tier", "");
         if (unlocked < RIFT_TIERS.length) {
           para("Defeat the " + destination.bossLabel + " on Tier " + unlocked + " to unlock Tier " + (unlocked + 1) + ".");
         }
-        if (!atEntrance()) {
-          choice("Walk to mine entrance", () => walkToEntrance(() => preview(tier)), true);
-          choice("Back", back);
-          return;
-        }
-        choice("Enter Tier " + tier, () => {
+        const here = atEntrance();
+        const enter = choice("", () => {
+          if (!here) return walkToEntrance(() => preview(tier));
           close();
           apply(enterRift(state, tier, id));
         }, true);
+        function updateTier() {
+          const range = riftWeaponRange(state, tier);
+          damage.lastElementChild.textContent = range.min + "–" + range.max;
+          const rule = RIFT_TIERS[tier - 1];
+          challenge.lastElementChild.textContent = rule.healthMultiplier + "× Life · +" + rule.damageBonus + " hit damage";
+          nextReward.hidden = tier === RIFT_TIERS.length;
+          if (!nextReward.hidden) {
+            const next = riftWeaponRange(state, tier + 1);
+            nextReward.firstChild.textContent = "Tier " + (tier + 1) + " weapon preview";
+            nextReward.lastElementChild.textContent = next.min + "–" + next.max;
+          }
+          enter.textContent = here ? "Enter Tier " + tier : "Walk to mine entrance";
+        }
+        updateTier();
         choice("Back", back);
       });
     }
@@ -220,7 +227,7 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
         if (!campaignComplete(state)) para("Beyond the door, Sigrun cuts the giant’s last chain. She would wake it to break the mountain and bury the gods’ prison.");
         choice(campaignComplete(state) ? "Challenge Sigrun again" : "Face Sigrun Chaincutter", () => { close(); apply(enterFinale(state)); }, true);
       }
-      choice("Back", entrance);
+      choice("Back to mine entrance", entrance);
     });
   }
   function entrance() {
@@ -231,7 +238,7 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
       const resume = choice("Continue · Floor " + state.floor, () => descend("continue"), true);
       caption(resume,[theme.title,difficulty,rule === "none" ? "" : MINE_MODIFIERS[rule].name].filter(Boolean).join(" · "));
       choice("Start a fresh descent", hunts);
-      if (campaignComplete(state)) choice("Endless Descent",() => openEndless(state,{show,add,para,stat,choice,apply,close}));
+      if (campaignComplete(state)) choice("Endless Descent",() => openEndless(state,{show,add,para,stat,choice,apply,close,back:entrance}));
       const available = Object.keys(RIFTS).filter(id => riftAvailable(state,id));
       if (available.length) {
         add("h3","Rifts","town-section");
@@ -259,7 +266,7 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
       choice("The Last Binding · " + (campaignComplete(state) ? "Completed" : campaignSeals(state).length + "/4 seals"), binding);
     }, "E");
   }
-  function recap(savedOrder) {
+  function recap(back = null, savedOrder, selectedId) {
     const haul = state.lastHaul;
     if (!haul) return;
     const destination = riftDefinition(haul.riftId ?? "winch");
@@ -305,7 +312,7 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
       }
       if (haul.ordinary) stat("Sellable scrap", haul.ordinary);
       if (haul.gold) stat("Gold collected", haul.gold);
-      if (haul.recovered.length) stat("Recovered on death", haul.recovered.length);
+      if (haul.recovered?.length) stat("Recovered on death", haul.recovered.length);
       if ((haul.rift || endless) && state.area === "town" && state.returnTile)
         choice("Return to mine · Floor " + state.floor, () => { close(); apply(portal(state)); },true);
       const inventory = [...Object.keys(SLOT_LABELS).map(slot => state[slot]), ...state.pack];
@@ -324,8 +331,8 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
         rows.sort((a,b) => rank.get(a.item.id) - rank.get(b.item.id));
       }
       const order = rows.map(row => row.item.id);
-      const backToHaul = () => recap(order);
       function review(index) {
+        const backToHaul = () => recap(back, order, order[index]);
         const item = rows[index]?.item;
         if (!item) return backToHaul();
         inspectStored(item,undefined,{label:"Back to haul",open:backToHaul,
@@ -337,8 +344,15 @@ export function createTownUI({ state, show, add, stat, para, choice, detailRows,
         const button = choice(item.name, () => review(i));
         haulItemRow(button, item, difference, kind, equipped, watches);
         if (more) more.append(button);
+        if (item.id === selectedId) {
+          if (more) more.open = true;
+          // show() resets the scroll position after building the sheet.
+          requestAnimationFrame(() => { if (button.isConnected) button.focus(); });
+        }
       }
-      choice(state.area === "town" ? "Back to town" : "Resume", close);
+      if (!rows.length && !haul.gold && !haul.ordinary && !haul.rift && !endless)
+        para(haul.itemIds.length ? "The gear from this haul is no longer in your pack or loadout." : "No gear, scrap or gold collected on this outing.");
+      choice(back?.label ?? (state.area === "town" ? "Back to town" : "Resume"), back?.open ?? close);
     });
   }
   function previewHunt(hunt, back) {

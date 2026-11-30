@@ -1,3 +1,5 @@
+import { gearPickerFace } from "./pack-item-ui.js";
+import { townServices } from "./town-services.js";
 import { salvageSheet } from "./salvage-ui.js";
 import { previewSalvage } from "./marked-salvage.js";
 import { workbenchItem, setWorkbench } from "./workbench.js";
@@ -13,8 +15,10 @@ function affixText(item, affix) {
     (isPerfectAffix(item,affix) ? " · ♛ Perfect roll" : "");
 }
 
-export function showWorkshop(state, ui, initialSlot = workbenchItem(state) ? "bench" : "weapon") {
+export function showWorkshop(state, ui, service = "F", initialSlot = workbenchItem(state) ? "bench" : "weapon") {
   const {show, add, choice, stat, para, apply} = ui;
+
+  const shopName = townServices[service].name;
 
   function open(slot, note = "") {
     const item = smithItem(state,slot), p = smithPreview(state, slot);
@@ -22,91 +26,85 @@ export function showWorkshop(state, ui, initialSlot = workbenchItem(state) ? "be
     const canSocket = !p.locked && !p.enchant.offers && !p.reforge.offer;
     const affordable = cost => state.gold >= cost.gold && state.ordinary >= (cost.parts ?? 0);
 
-    function work(action, value, back = open) {
+    function work(action, value) {
       const result = apply(workGear(state, slot, action, value));
-      back(slot, result.message);
+      open(slot, result.message);
     }
-    function pouch(_, message) {
-      show("Blacksmith · Rune pouch", item.name, () => {
-        stat("Socket", SOCKET_RUNES[item.rune]?.name ?? "Empty");
-        stat("Supplies", state.gold + " gold · " + state.ordinary + " scrap");
-        if (message) add("p", message, "sheet-note");
-        if (canSocket && item.rune) choice("Remove " + SOCKET_RUNES[item.rune].name, () => work("socket", null, pouch));
-        for (const [id, def] of Object.entries(SOCKET_RUNES)) {
-          const count = state.runes?.[id] ?? 0;
-          if (!count) continue;
-          if (canSocket && item.rune !== id)
-            choice("Fit " + def.name + " (" + count + ") · " + def.description, () => work("socket", id, pouch));
-          else stat(def.name + " in pouch", count);
-        }
-        const ingredients = Object.entries(RUNES).filter(([id]) => state.runes?.[id] > 0);
-        for (const [id, rune] of ingredients) {
-          const count = state.runes[id], upgraded = SOCKET_RUNES[id + "-2"];
-          choice("Preview " + upgraded.name + " · " + count + "/2 loose", () => {
-            show("Blacksmith · Rune fusion", upgraded.name, () => {
-              stat("Cost", "2 × " + rune.name + " I");
-              stat("In your pouch", count);
-              add("h3", "Rank I", "pack-group");
-              para(rune.description);
-              add("h3", "Rank II", "pack-group");
-              para(upgraded.description);
-              choice("Fuse 2 into " + upgraded.name, () => work("fuse", id, pouch), true, count < 2);
-              choice("Back to rune pouch", () => pouch());
-            });
-          });
-        }
-        if (!ingredients.length) para("Fuse two matching rank I runes into rank II here. Craft a rune or recover one from unsealed gear.");
-        choice("Craft a rune · " + p.rune.gold + " gold + " + p.rune.parts + " scrap", () => {
-          show("Rune pouch · Recipes", "Craft a rune", () => {
-            for (const [id, def] of Object.entries(RUNES)) {
-              choice(def.name + " · " + def.description, () => work("craft", id, pouch), false, !affordable(p.rune));
-            }
-            choice("Back to rune pouch", () => pouch());
+    function pouch() {
+      stat("Socket", SOCKET_RUNES[item.rune]?.name ?? "Empty");
+      stat("Supplies", state.gold + " gold · " + state.ordinary + " scrap");
+      if (canSocket && item.rune) choice("Remove " + SOCKET_RUNES[item.rune].name, () => work("socket", null));
+      for (const [id, def] of Object.entries(SOCKET_RUNES)) {
+        const count = state.runes?.[id] ?? 0;
+        if (!count) continue;
+        if (canSocket && item.rune !== id)
+          choice("Fit " + def.name + " (" + count + ") · " + def.description, () => work("socket", id));
+        else stat(def.name + " in pouch", count);
+      }
+      const ingredients = Object.entries(RUNES).filter(([id]) => state.runes?.[id] > 0);
+      for (const [id, rune] of ingredients) {
+        const count = state.runes[id], upgraded = SOCKET_RUNES[id + "-2"];
+        choice("Preview " + upgraded.name + " · " + count + "/2 loose", () => {
+          show("Rune Forge · Fusion", upgraded.name, () => {
+            stat("Cost", "2 × " + rune.name + " I");
+            stat("In your pouch", count);
+            add("h3", "Rank I", "pack-group");
+            para(rune.description);
+            add("h3", "Rank II", "pack-group");
+            para(upgraded.description);
+            choice("Fuse 2 into " + upgraded.name, () => work("fuse", id), true, count < 2);
+            choice("Back to rune pouch", () => open(slot));
           });
         });
-        const fitted = [...state.pack, ...Object.keys(SLOT_LABELS).map(key => state[key])]
-          .filter(gear => gear && gear !== item && gear.rune && !gear.locked);
-        if (fitted.length) choice("Recover a fitted rune", () => {
-          show("Rune pouch", "Recover a rune", () => {
-            for (const gear of fitted)
-              choice(gear.name + " · " + SOCKET_RUNES[gear.rune].name, () => work("recover-rune", gear.id, pouch));
-            choice("Back to rune pouch", () => pouch());
-          });
+      }
+      if (!ingredients.length) para("Fuse two matching rank I runes into rank II here. Craft a rune or recover one from unsealed gear.");
+      choice("Craft a rune · " + p.rune.gold + " gold + " + p.rune.parts + " scrap", () => {
+        show("Rune pouch · Recipes", "Craft a rune", () => {
+          for (const [id, def] of Object.entries(RUNES)) {
+            choice(def.name + " · " + def.description, () => work("craft", id), false, !affordable(p.rune));
+          }
+          choice("Back to rune pouch", () => open(slot));
         });
-        choice("Back to workshop", () => open(slot));
+      });
+      const fitted = [...state.pack, ...Object.keys(SLOT_LABELS).map(key => state[key])]
+        .filter(gear => gear && gear !== item && gear.rune && !gear.locked);
+      if (fitted.length) choice("Recover a fitted rune", () => {
+        show("Rune pouch", "Recover a rune", () => {
+          for (const gear of fitted)
+            choice(gear.name + " · " + SOCKET_RUNES[gear.rune].name, () => work("recover-rune", gear.id));
+          choice("Back to rune pouch", () => open(slot));
+        });
       });
     }
     function tune() {
-      show("Blacksmith · Enchant & finish", item.name, () => {
-        stat("Supplies", state.gold + " gold · " + state.ordinary + " scrap");
-        choice("Reroll enchantment (+" + p.enchant.current + ") · " + p.enchant.gold + " gold",
-          () => work("enchant"), false, !affordable(p.enchant));
-        if (item.affixes?.length) choice("Reroll an affix · " + p.reforge.gold + " gold", () => {
-          show("Blacksmith · Choose an affix", item.name, () => {
-            item.affixes.forEach((affix, i) => choice("Reroll " + affixText(item, affix) + " · " + p.reforge.gold + " gold",
-              () => work("reforge", i)));
-            choice("Back to workshop", () => open(slot));
-          });
-        }, false, !affordable(p.reforge));
-        if (p.cleanse.available)
-          choice("Cleanse · Remove " + formatModifier(item.curse.stat, item.curse.value) + " · " + p.cleanse.gold + " gold",
-            () => work("cleanse"), false, !affordable(p.cleanse));
-        if (p.rune.available) choice("Imprint Chain Lightning · " + p.rune.gold + " gold + " + p.rune.parts + " scrap",
-          () => work("rune"), false, !affordable(p.rune));
-        choice("Preview final seal · " + p.seal.gold + " gold", () => {
-          show("Blacksmith · Final seal", item.name, () => {
-            stat(p.stat === "armor" ? "Armor" : "Damage", p.value + " → " + p.seal.after);
-            stat("Socket", SOCKET_RUNES[item.rune]?.name ?? "Empty");
-            if (item.cursed) stat("Curse", "Will remain bound");
-            para("Sealing permanently locks the gear, its rolls, and its socket.");
-            choice("Seal permanently · " + p.seal.gold + " gold", () => work("seal"), true, !affordable(p.seal));
-            choice("Back to workshop", () => open(slot));
-          });
+      choice("Reroll enchantment (+" + p.enchant.current + ") · " + p.enchant.gold + " gold",
+        () => work("enchant"), false, !affordable(p.enchant));
+      if (item.affixes?.length) choice("Reroll an affix · " + p.reforge.gold + " gold", () => {
+        show("Enchanter · Choose an affix", item.name, () => {
+          item.affixes.forEach((affix, i) => choice("Reroll " + affixText(item, affix) + " · " + p.reforge.gold + " gold",
+            () => work("reforge", i)));
+          choice("Back to " + shopName, () => open(slot));
         });
-        choice("Back to workshop", () => open(slot));
+      }, false, !affordable(p.reforge));
+      if (p.cleanse.available)
+        choice("Cleanse · Remove " + formatModifier(item.curse.stat, item.curse.value) + " · " + p.cleanse.gold + " gold",
+          () => work("cleanse"), false, !affordable(p.cleanse));
+      if (p.rune.available) choice("Imprint Chain Lightning · " + p.rune.gold + " gold + " + p.rune.parts + " scrap",
+        () => work("rune"), false, !affordable(p.rune));
+    }
+    function seal() {
+      choice("Preview final seal · " + p.seal.gold + " gold", () => {
+        show("Blacksmith · Final seal", item.name, () => {
+          stat(p.stat === "armor" ? "Armor" : "Damage", p.value + " → " + p.seal.after);
+          stat("Socket", SOCKET_RUNES[item.rune]?.name ?? "Empty");
+          if (item.cursed) stat("Curse", "Will remain bound");
+          para("Sealing permanently locks the gear, its rolls, and its socket.");
+          choice("Seal permanently · " + p.seal.gold + " gold", () => work("seal"), true, !affordable(p.seal));
+          choice("Back to " + shopName, () => open(slot));
+        });
       });
     }
-    show("Town · Workshop", "The Blacksmith", () => {
+    show("Town · Workshop", shopName, () => {
       const select = add("select", "", "choice");
       select.setAttribute("aria-label", "Gear to work on");
       const bench = workbenchItem(state);
@@ -117,7 +115,7 @@ export function showWorkshop(state, ui, initialSlot = workbenchItem(state) ? "be
       select.value = slot;
       select.onchange = () => open(select.value);
       stat("Current " + p.stat, p.value);
-      stat("Workshop supplies", state.gold + " gold · " + state.ordinary + " scrap");
+      if (service !== "R") stat("Supplies", state.gold + " gold · " + state.ordinary + " scrap");
       if (slot === "bench") {
         const position = equipPlan(state,item).slot;
         const plan = equipPlan(state,item,position);
@@ -147,7 +145,7 @@ export function showWorkshop(state, ui, initialSlot = workbenchItem(state) ? "be
                 for (const [name,value] of compareGear(state,item,target,diff)) stat(name,value);
                 choice("Equip on " + SLOT_LABELS[target],() => equip(target));
               }
-              choice("Back to workshop",() => open("bench"));
+              choice("Back to " + shopName,() => open("bench"));
             });
           });
           else choice("Equip " + item.name,() => equip(position));
@@ -156,6 +154,8 @@ export function showWorkshop(state, ui, initialSlot = workbenchItem(state) ? "be
       if (note) add("p", note, "sheet-note");
       if (p.locked) {
         para("Sealed at the forge. Its final bonus is permanent.");
+      } else if (service !== "A" && (p.enchant.offers || p.reforge.offer)) {
+        para("Choose which roll to keep at the Enchanter before changing this item.");
       } else if (p.enchant.offers) {
         para("Choose an enchantment for " + item.name + ".");
         for (const value of p.enchant.offers)
@@ -165,34 +165,39 @@ export function showWorkshop(state, ui, initialSlot = workbenchItem(state) ? "be
         const {index, replacement} = p.reforge.offer;
         choice("Replace with " + affixText(item, replacement), () => work("accept-affix"));
         choice("Keep " + affixText(item, item.affixes[index]), () => work("keep-affix"));
-      } else {
+      } else if (service === "A") {
+        tune();
+      } else if (service === "F") {
         choice("Temper · " + p.value + " → " + p.temper.after + " " + p.stat + " · " + p.temper.gold + " gold",
           () => work("temper"), true, !affordable(p.temper));
-        choice("Enchant & finish", tune);
+        seal();
 
       }
-      choice("Rune pouch · " + (SOCKET_RUNES[item.rune]?.name ?? "Empty socket"), () => pouch());
-      if (state.pack.length) choice("Salvage marked gear · " + previewSalvage(state).items.length,
+      if (service === "R") pouch();
+      if (service === "F" && state.pack.length) choice("Salvage marked gear · " + previewSalvage(state).items.length,
         () => salvageSheet(state,ui,note => open(slot,note)));
       if (state.pack.length) choice(bench ? "Change workbench item" : "Choose a workbench item",() => {
-        show("Blacksmith","Workbench item",() => {
-          for (const candidate of state.pack) choice(candidate.name,() => {
-            apply(setWorkbench(state,candidate.id));
-            open("bench");
-          });
+        show(shopName,"Workbench item",() => {
+          for (const candidate of state.pack) {
+            const button = choice("", () => {
+              apply(setWorkbench(state,candidate.id));
+              open("bench");
+            });
+            gearPickerFace(button, candidate, bench?.id === candidate.id ? "On workbench" : "");
+          }
           if (bench) choice("Clear workbench",() => { apply(setWorkbench(state,null)); open("weapon"); });
-          choice("Back to workshop",() => open(slot));
+          choice("Back to " + shopName,() => open(slot));
         });
       });
       function sell(reserve) {
         const result = apply(sellOrdinary(state, reserve));
         open(slot, result.message);
       }
-      if (!p.locked && state.ordinary > p.rune.parts)
+      if (service === "F" && state.ordinary > p.rune.parts)
         choice("Sell surplus · keep " + p.rune.parts + " scrap for a rune", () => sell(p.rune.parts));
-      if (state.ordinary)
+      if (service === "F" && state.ordinary)
         choice("Sell " + state.ordinary + " scrap · gain " + state.ordinary * 6 + " gold", () => sell(0));
-    }, "F");
+    }, service);
   }
   open(initialSlot);
 }

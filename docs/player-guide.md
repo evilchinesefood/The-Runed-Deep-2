@@ -62,6 +62,20 @@ Clear Tier 1 in Cinder Winch, Drowned Cut, Barrow Breach, and Frostbound Cloiste
 
 After defeating Sigrun, visit the mine entrance and choose **Endless Descent**. Each depth has three short generated floors. Defeat the Depth Warden on the last floor and take the stairs to unlock one higher depth. Choose when to enter it or replay an unlocked depth. The mine portal holds your place while you hunt. Depth 1 awards level 18–20 gear. Each depth above it adds four item levels and increases enemy Life and damage.
 
+## Town shops
+
+Tap a shop to walk to its counter. The **?** beside its name explains its services.
+
+| Counter | What to do there |
+| --- | --- |
+| Resting Stag | Recover Life and Mana, retrain attributes, switch heroes, or use the shared chest. |
+| Blacksmith | Temper equipment, handle salvage, or apply the permanent final seal. |
+| Enchanter | Reroll enchantments and affixes, cleanse curses, or imprint an effect. |
+| Rune Forge | Craft, fit, recover, and fuse runes. |
+| Outfitter | Tap a rack item to compare its exact roll against worn gear before buying. Or pay less for one mystery weapon, armor piece, or accessory. Purchases go into your pack. |
+
+Each hero earns stronger stock by clearing harder mine floors. The rack refreshes on floor clears and death. Portaling to town keeps the same items, prices, and remaining mystery purchase.
+
 ## Between runs
 
 Open **Menu → Compendium** to search affixes, spells, powers, runes, uniques, sets, talents, and stats. Watch an effect from its entry or from a piece of gear. Matching finds appear first in the pack and haul. Inspect a stronger weapon base to see what it would cost to overtake your current damage, and review marked salvage at the blacksmith. [Loot guide](loot-progression.md)
@@ -70,6 +84,6 @@ The mine entrance offers **Continue** or a fresh hunt on Normal or Hard. Pick an
 
 For a fresh descent, choose one optional modifier before selecting Normal or Hard. **Elite Hunt** marks one foe per floor with a gold crown. It has double Life, hits for two additional damage before armor, and drops an extra item. **Blood Price** adds three damage to incoming enemy hits and gives Vampiric affixes and Blood Runes four times their usual selection weight on eligible gear. **None** uses the section’s ordinary rules. The choice stays with the mine through town visits, floor changes, death and reload. Rifts and the final chamber use their own rules.
 
-At the blacksmith, open **Rune pouch** to fuse two matching loose runes into one Rank II rune. See the [rune effects and fusion rules](loot-progression.md).
+At the **Rune Forge**, select a rank II preview to fuse two matching loose runes into one Rank II rune. See the [rune effects and fusion rules](loot-progression.md).
 
 Review the latest haul from the pack. Use **Carried** for items in your bag and **Equipped** for what your hero is wearing. Both views show item icons, rarity, and damage or armor. Tap a piece for its roll and effects, or open **Character stats** for your combined totals. Tap a quiet corridor to follow its bends to the next junction or obstacle. On the explored map, drag to pan and tap explored ground to walk there. Once you discover the downstairs, **↓ Stairs** retraces an explored route to the landing. Travel pauses for enemies and newly visible doors, stairs, loot, traps, or caches. Tap the stairs themselves when you want to change floors. Tap the latest message for recent turns. On a paired campaign, let **Saving…** finish before switching devices. **Menu** shows the campaign save location and pairing options.

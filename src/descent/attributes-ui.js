@@ -51,10 +51,10 @@ function attributeRows(ui, draft, update) {
   };
 }
 
-export function createHeroSheet(state, ui, finished) {
+export function createHeroSheet(state, ui, finished, { slot = state.lodge?.active, back, beginLabel = "Begin adventure" } = {}) {
   const draft = startingAttributes();
-  ui.show(state.lodge ? "Hero " + state.lodge.active : "New campaign", "Create your hero", () => {
-    ui.add("p", "Choose a build or assign the points yourself.", "build-intro");
+  ui.show(slot ? "Hero " + slot : "New campaign", "Create your hero", () => {
+    ui.add("p", "Choose a preset, or use − and + to move points between attributes.", "build-intro");
     const presets = ui.add("div", "", "creation-presets");
     for (const preset of Object.values(HERO_PRESETS)) {
       const button = document.createElement("button");
@@ -90,9 +90,10 @@ export function createHeroSheet(state, ui, finished) {
     const spell = picker("Starting spell", STARTER_SPELLS.map(s => [s.id, s.name]), "cold-bolt");
     const spellPreview = ui.add("small", "", "creation-preview");
     loadout.append(kit.parentElement, spell.parentElement, kitPreview, spellPreview);
-    const begin = ui.choice("Begin adventure", () => {
+    const begin = ui.choice(beginLabel, () => {
       if (ui.apply(confirmCreation(state, draft, {kit: kit.value, starterSpell: spell.value})).ok) finished();
     }, true);
+    if (back) ui.choice("Back to heroes", back);
     function update() {
       const remaining = STARTING_BUDGET - Object.values(draft).reduce((a,b) => a+b,0);
       const projected = {...state, ...startingEquipment(kit.value)};
@@ -156,6 +157,7 @@ export function retrainSheet(state, ui, back) {
   function edit() {
     ui.show("The Resting Stag", "Retrain attributes", () => {
       ui.stat("Retraining fee", price);
+      if (state.gold < quote.gold) ui.para("You need " + (quote.gold - state.gold) + " more gold to confirm changes.");
       if (!quote.budget) {
         ui.para("Spend your first attribute point in the pack to begin training.");
         ui.choice("Back to the Stag", back);

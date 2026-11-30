@@ -1,10 +1,18 @@
+import { townDoors } from "./town-layout.js";
+import { townServices } from "./town-services.js";
 import { workbenchItem } from "./workbench.js";
 import { buildStats, equipmentSlot, projectEquipment, protection, SLOT_LABELS, weaponDamage } from "./gear.js";
 import { rollAffix, RUNES, SOCKET_RUNES } from "./loot-rules.js";
 import { syncVitals } from "./hero-vitals.js";
 import { roll } from "./random.js";
 
-export const FORGE_TILE = { x: 15, y: 8 };
+export const FORGE_TILE = townDoors.F;
+const workshopCounters = {
+  temper: "F", seal: "F",
+  enchant: "A", choose: "A", keep: "A", reforge: "A", "accept-affix": "A",
+  "keep-affix": "A", cleanse: "A", rune: "A",
+  craft: "R", fuse: "R", socket: "R", "recover-rune": "R",
+};
 export { weaponDamage };
 const runeCost = { gold: 12, parts: 2 };
 const fail = (message) => ({ ok: false, message, events: [], stop: true });
@@ -75,8 +83,10 @@ function socketRune(state, item, rune) {
 }
 
 function workshopAction(state, slot, action, choice) {
-  if (state.area !== "town" || state.hero.x !== FORGE_TILE.x || state.hero.y !== FORGE_TILE.y)
-    return fail("Visit the blacksmith in town.");
+  if (!Object.hasOwn(workshopCounters, action)) return fail("Select a workshop service.");
+  const counter = workshopCounters[action], tile = townDoors[counter];
+  if (state.area !== "town" || state.hero.x !== tile.x || state.hero.y !== tile.y)
+    return fail("Visit the " + townServices[counter].name + " in town.");
   const p = smithPreview(state, slot);
   if (!p) return fail("Select equipped gear.");
   if (action === "recover-rune") {
@@ -124,8 +134,6 @@ function workshopAction(state, slot, action, choice) {
   if (item.enchantOffers || item.affixOffer)
     return fail("Accept or keep the pending workshop roll first.");
   if (action === "socket") return socketRune(state, item, choice);
-  if (!["temper", "enchant", "reforge", "cleanse", "rune", "seal"].includes(action))
-    return fail("Select a workshop service.");
   if (action === "reforge" && (!Number.isInteger(choice) || !item.affixes?.[choice]))
     return fail("Select an affix on this item.");
   if (action === "cleanse" && !p.cleanse.available) return fail("This item has no curse.");

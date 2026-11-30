@@ -1,5 +1,6 @@
 // Draw at one game pixel per canvas unit. The camera owns the final scaling.
 import { box, shape, stroke, noise, glow } from "./pixels.js";
+import { townDoors } from "./town-layout.js";
 import { drawLandmark, lamp } from "./landmarks.js";
 import { drawMineDetails, paintMine, roomArtRevision } from "./room-terrain.js";
 
@@ -7,52 +8,65 @@ const SIZE = 32;
 let townScenery, mineScenery;
 
 function grass(c, x, y, tx, ty) {
-  const damp = Math.sin(tx * 0.85 + ty * 0.7) + Math.cos(ty * 0.56 - tx * 0.3);
-  box(c, x, y, SIZE, SIZE, "#465943");
-  for (let j = 0; j < 32; j += 4)
-    for (let i = 0; i < 32; i += 4) {
-      const n = noise(x + i, y + j, 14);
-      const wave =
-        Math.sin((x + i) * 0.043 + (y + j) * 0.06) + Math.cos((y + j) * 0.09);
-      if (n > 0.25)
-        box(
-          c,
-          x + i,
-          y + j,
-          Math.min(4, 1 + Math.floor(n * 5)),
-          2,
-          wave + damp * 0.3 > 0.2 ? "#506349" : "#40543f",
-        );
+  box(c, x, y, SIZE, SIZE, "#3b5049");
+  // Broad patches follow world coordinates so turf continues across tile seams.
+  for (let dy = 0; dy < SIZE; dy += 4) {
+    for (let dx = 0; dx < SIZE; dx += 4) {
+      const wave = Math.cos((x + dx) / 32) + Math.sin((y + dy) / 27 + (x + dx) / 63);
+      const tone = wave + noise(x + dx, y + dy, 14) * .4;
+      if (tone > .4 || tone < -.45)
+        box(c, x + dx, y + dy, 4, 4, tone > .4 ? "#40554b" : "#394c46");
     }
-  for (let k = 0; k < 8; k++) {
-    const a = 2 + Math.floor(noise(tx, ty, k * 23) * 27),
-      b = 3 + Math.floor(noise(ty, tx, k * 19) * 26);
-    const tint = noise(tx, ty, k) > 0.4 ? "#728052" : "#586f4d";
-    box(c, x + a, y + b, 3, 1, tint);
-    box(c, x + a + 1, y + b - 2, 1, 2, tint);
-    if (k === 4 && noise(tx, ty, 130) > 0.87) {
-      box(c, x + a + 2, y + b - 3, 2, 1, "#d3be8a");
-      box(c, x + a - 1, y + b - 1, 1, 1, "#b3ac79");
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = x + 2 + Math.floor(noise(tx, ty, k * 23) * 27);
+    const b = y + 3 + Math.floor(noise(ty, tx, k * 19) * 26);
+    box(c, a, b, 3, 1, "#30433d");
+    box(c, a + 1, b - 2, 1, 2, k === 1 ? "#758063" : "#596c55");
+    if (k === 1 && noise(tx, ty, 130) > .78) {
+      box(c, a + 1, b - 3, 2, 1, "#b6a378");
+      box(c, a + 4, b - 1, 1, 1, "#9b946d");
     }
   }
 }
 
-function cobbles(c, x, y, tx, ty) {
-  box(c, x, y, 32, 32, "#716b59");
-  const colors = ["#8c826b", "#837967", "#938870", "#807a65", "#89816d"];
-  for (let row = 0; row < 4; row++)
-    for (let i = -1; i < 5; i++) {
-      const start = i * 9 + (row % 2) * 4;
-      const a = Math.max(0, start),
-        b = Math.min(32, start + 8);
-      if (b - a < 1) continue;
-      const n = noise(tx * 8 + i, ty * 4 + row);
-      const h = 5 + Math.floor(n * 2),
-        at = y + row * 8;
-      box(c, x + a, at, b - a, h, colors[Math.floor(n * colors.length)]);
-      if (b - a > 3) box(c, x + a + 1, at, b - a - 2, 1, "#a0967d");
-      if (n > 0.73 && b - a > 4) box(c, x + b - 4, at + h - 1, 3, 1, "#736d5e");
+function cobbles(c, x, y, tx, ty, at) {
+  grass(c, x, y, tx, ty);
+  const paved = (dx, dy) => at(tx + dx, ty + dy) === ":" || Boolean(townDoors[at(tx + dx, ty + dy)]);
+  // Clip the verge in short pixel steps, keeping shared paved edges seamless.
+  c.save();
+  c.beginPath();
+  const north = paved(0,-1), south = paved(0,1), west = paved(-1,0), east = paved(1,0);
+  for (let dy = 0; dy < SIZE; dy += 2) {
+    const left = west ? 0 : 2 + Math.floor(noise(tx, y + dy, 8) * 3);
+    const right = east ? SIZE : SIZE - 2 - Math.floor(noise(tx, y + dy, 4) * 3);
+    if ((!north && dy < 4) || (!south && dy >= SIZE - 4)) {
+      for (let dx = left; dx < right; dx += 2) {
+        const inset = noise(x + dx, ty, north ? 11 : 9) * 4;
+        if ((north || dy >= inset) && (south || SIZE - dy - 1 >= inset))
+          c.rect(x + dx, y + dy, Math.min(2,right-dx), 2);
+      }
+    } else c.rect(x + left, y + dy, right - left, 2);
+  }
+  c.clip();
+  box(c, x, y, SIZE, SIZE, "#534f48");
+  const colors = ["#7f7869", "#776e64", "#847d6e", "#736f65", "#827865"];
+  for (let row = 0; row < 4; row++) {
+    const line = ty * 4 + row;
+    for (let i = -1; i < 4; i++) {
+      const column = tx * 3 + i;
+      const start = Math.floor(column * SIZE / 3) + (line % 2) * 5;
+      const n = noise(column, line, 50);
+      const top = y + row * 8 + 1;
+      const width = Math.floor((column + 1) * SIZE / 3) - Math.floor(column * SIZE / 3) - 1;
+      const face = colors[Math.floor(n * colors.length)];
+      box(c, start + 1, top, width - 2, 6, face);
+      box(c, start, top + 1, width, 4, face);
+      box(c, start + 2, top, Math.round(width * .45), 1, "#a09880");
+      if (n > .65) box(c, start + width - 4, top + 4, 3, 1, "#635f55");
     }
+  }
+  c.restore();
 }
 
 function pine(c, x, y, tx, ty) {
@@ -318,12 +332,16 @@ function paintTown(c, map) {
       const tile = map[ty][tx],
         x = tx * SIZE,
         y = ty * SIZE;
-      if (tile === ":") cobbles(c, x, y, tx, ty);
+      if (tile === ":" || townDoors[tile]) cobbles(c, x, y, tx, ty, at);
       else if (tile === "w") water(c, x, y, tx, ty, at);
       else grass(c, x, y, tx, ty);
       if (tile === "#") props.push(() => pine(c, x, y, tx, ty));
-      if ("IFE".includes(tile)) {
-        props.push(() => drawLandmark(c, tile, x + 16, y + 12));
+      if (townDoors[tile]) {
+        props.push(() => {
+          // A shared cast shadow anchors each frontage above its doorstep.
+          shape(c, [[x-42,y-12],[x+58,y-12],[x+77,y+6],[x-28,y+6]], "#1a252953");
+          drawLandmark(c, tile, x + 16, y + 12);
+        });
         if (tile === "F") lights.push([x - 7, y - 4, 22]);
         if (tile === "E")
           lights.push([x - 19, y - 10, 17], [x + 50, y - 10, 17]);
@@ -382,6 +400,7 @@ export function drawTerrain(ctx, map, area, time = 0, mine, surveyedOnly = false
   }
   ctx.drawImage(art.canvas, 0, 0);
   if (area === "mine") drawMineDetails(ctx, map, art, time, mine, surveyedOnly);
+  const lampColor = art.skin?.lightRgb ?? "255,188,75";
   for (const [x, y, r] of art.lights) {
     const cycle =
       Math.sin(time * 0.004 + x * 0.37) + Math.sin(time * 0.007 + y);
@@ -390,7 +409,7 @@ export function drawTerrain(ctx, map, area, time = 0, mine, surveyedOnly = false
       x,
       y,
       Math.floor(r * 0.48 + cycle),
-      `rgba(255,188,75,${0.09 + cycle * 0.02})`,
+      `rgba(${lampColor},${0.09 + cycle * 0.02})`,
     );
   }
 }

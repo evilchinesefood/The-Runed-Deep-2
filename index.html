@@ -17,9 +17,10 @@
   <body>
     <main class="shell">
       <header class="mast">
-        <button id="portal"><canvas aria-hidden="true"></canvas><span id="portal-label">Portal</span></button>
-        <button id="map-toggle" hidden aria-label="Open explored floor map">Map</button>
-        <button id="menu" title="Game menu" aria-label="Game menu">Menu</button>
+        <button id="portal"><canvas aria-hidden="true"></canvas><span class="action-label"><span id="portal-label">Portal</span><small id="portal-reason" hidden></small></span></button>
+        <div class="location"><small id="region"></small><h2 id="place"></h2></div>
+        <button id="map-toggle" hidden aria-label="Open explored floor map" title="Explored map"><canvas aria-hidden="true"></canvas><span>Map</span></button>
+        <button id="menu" title="Game menu" aria-label="Game menu"><canvas aria-hidden="true"></canvas><span>Menu</span></button>
       </header>
       <section class="world" aria-label="Dungeon view">
         <canvas
@@ -27,13 +28,8 @@
           tabindex="0"
           aria-label="Playable map. Tap a tile to walk or an enemy to attack. Arrow keys also move."
         ></canvas>
-        <div class="placard">
-          <small id="region"></small>
-          <h2 id="place"></h2>
-          <div id="threat" role="status" hidden>
-            <b id="threat-title"></b>
-            <span id="threat-hint"></span>
-          </div>
+        <div id="threat" role="status" hidden>
+          <b id="threat-title"></b><span id="threat-hint"></span>
         </div>
         <button id="cancel-aim" hidden></button>
       </section>
@@ -50,7 +46,7 @@
         <nav class="actions">
           <button id="pack"><canvas></canvas>Pack<sup id="pack-points" hidden></sup></button
           ><button id="spells"><canvas></canvas>Spells</button
-          ><button id="heal"><canvas></canvas>Heal</button>
+          ><button id="heal"><canvas aria-hidden="true"></canvas><span class="action-label">Heal<small id="heal-reason" hidden></small></span></button>
         </nav>
       </section>
     </main>

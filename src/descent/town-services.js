@@ -11,12 +11,34 @@ export const townServices = {
   F: {
     name: "Blacksmith",
     options: [
-      ["Temper", "Select an equipped item and spend gold to raise its damage or armor. The workshop shows the exact increase."],
-      ["Enchant and reforge", "Reroll the enchantment or a chosen affix. Compare the new roll and keep whichever you prefer."],
-      ["Rune pouch", "Craft runes with gold and scrap, fit them to gear, or recover them from unsealed gear. Fuse two matching loose rank I runes into one rank II rune."],
-      ["Cleanse and imprint", "Eligible items can have a curse removed or gain Chain Lightning. Check Enchant & finish for the options on your item."],
-      ["Final seal", "Preview one last stat increase. Confirming permanently locks the item and its socket."],
-      ["Sell scrap", "Trade ordinary gear for gold. Sell surplus to keep enough scrap for crafting a rune."],
+      ["Temper", "Spend gold to improve damage or armor. Select equipped gear or a carried workbench item to see the gain."],
+      ["Final seal", "Preview the final stat increase. Sealing permanently locks the gear, its rolls, and its socket."],
+      ["Salvage and sell", "Break down marked gear for scrap. Sell ordinary scrap for gold, or keep two pieces to craft a rune."],
+    ],
+  },
+  A: {
+    name: "Enchanter",
+    options: [
+      ["Reroll an enchantment", "Pay for two new bonuses. Choose one or keep your current bonus."],
+      ["Reroll an affix", "Pick one affix to reroll. You can inspect the replacement and keep the original."],
+      ["Cleanse", "Lift a cursed item's penalty and keep its blood pact."],
+      ["Imprint", "Give a weapon with an empty intrinsic effect Chain Lightning. Its socket stays free."],
+    ],
+  },
+  R: {
+    name: "Rune Forge",
+    options: [
+      ["Craft", "Spend 12 gold and two scrap for a loose rank I rune."],
+      ["Fit and recover", "Fit a loose rune to the selected item or return a fitted rune to your pouch. Sealing locks its socket."],
+      ["Fuse", "Choose a rank II preview, then fuse two matching loose rank I runes into the stronger rune."],
+    ],
+  },
+  O: {
+    name: "Outfitter",
+    options: [
+      ["Gear rack", "Tap a piece to compare it with your gear before buying. Purchased items go into your pack."],
+      ["Mystery roll", "Choose a weapon, armor, or accessory for a cheaper mystery item. One mystery purchase per rack."],
+      ["Restock", "Clearing a mine floor or dying refreshes this hero’s rack. Portal trips preserve its stock. Quality follows the hardest floor and difficulty this hero has cleared."],
     ],
   },
   E: {

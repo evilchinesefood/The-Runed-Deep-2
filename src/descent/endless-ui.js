@@ -1,7 +1,7 @@
 import { endlessItemLevel, endlessProgress, ENDLESS_FLOORS } from "./endless.js";
 import { enterEndless, leaveEndless } from "./game.js";
 
-export function openEndless(state, {show,add,para,stat,choice,apply,close}, depth = endlessProgress(state).selected) {
+export function openEndless(state, {show,add,para,stat,choice,apply,close,back}, depth = endlessProgress(state).selected) {
   const {unlocked} = endlessProgress(state);
   show("Mine entrance","Endless Descent",() => {
     para("Defeat the Depth Warden on floor " + ENDLESS_FLOORS + " and take the stairs to unlock the next depth.");
@@ -57,6 +57,7 @@ export function openEndless(state, {show,add,para,stat,choice,apply,close}, dept
     const highest = unlocked >= 3 ? choice("Select depth " + unlocked,() => { input.value = unlocked; refresh(); }) : null;
     highest?.classList.add("town-depth-jump");
     refresh();
+    choice("Back to mine entrance",back);
   });
 }
 

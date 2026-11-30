@@ -23,10 +23,29 @@ export function openCompendium(state, {show, add, apply, back, previewHunt}) {
       const query = input.value.trim().toLocaleLowerCase();
       results.replaceChildren();
       input.placeholder = section ? "Search " + section.toLowerCase() : "Search names and effects";
-      if (section) {
-        const previous = node("button", "‹ All categories", "codex-back");
-        previous.onclick = () => { section = ""; input.value = ""; render(); };
-        results.append(previous);
+      if (query || section) {
+        const nav = node("div", "", "codex-search-nav");
+        if (section) {
+          const previous = node("button", query ? "Search all categories" : "‹ All categories", "codex-back");
+          previous.onclick = () => {
+            const from = section;
+            section = "";
+            render();
+            const target = query ? results.querySelector(".codex-back") : results.querySelector('[data-section="' + from + '"]');
+            target?.focus({preventScroll:true});
+          };
+          nav.append(previous);
+        }
+        if (query) {
+          const clear = node("button", "Clear search", "codex-back");
+          clear.onclick = () => {
+            input.value = "";
+            render();
+            results.querySelector("button")?.focus({preventScroll:true});
+          };
+          nav.append(clear);
+        }
+        results.append(nav);
       }
       if (!query && !section) {
         const grid = node("div", "", "codex-sections");
@@ -96,7 +115,7 @@ export function openCompendium(state, {show, add, apply, back, previewHunt}) {
         }
         count += matches.length;
       }
-      if (!count) results.append(node("p", "No matches. Try another name or effect."));
+      if (!count) results.append(node("p", section ? "No matches in " + section + "." : "No matching names or effects."));
     }
     input.oninput = render;
     render();

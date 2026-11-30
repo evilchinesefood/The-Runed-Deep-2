@@ -1,12 +1,14 @@
+import { gearPickerFace } from "./pack-item-ui.js";
 import { SOCKET_RUNES } from "./loot-rules.js";
 import { markSalvage, previewSalvage, salvageEligible, salvageMarked } from "./marked-salvage.js";
 
-export function salvageSheet(state,{show,choice,apply,stat,para},back) {
+export function salvageSheet(state,ui,back) {
+  const {show,choice,apply,stat,para,add} = ui;
   show("Blacksmith","Salvage marked gear",() => {
     const preview = previewSalvage(state);
     if (preview.items.length) {
-      for (const item of preview.items)
-        stat(item.name,item.rune ? "Recover " + (SOCKET_RUNES[item.rune]?.name ?? item.rune) : "2 scrap");
+      for (const item of state.pack.filter(gear => gear.salvageMarked && salvageEligible(state,gear)))
+        gearPickerFace(add("div", "", "pack-inspect-face"), item);
       stat("Total scrap","+" + preview.scrap);
       for (const [rune,count] of Object.entries(preview.runes))
         stat("Return to pouch",count + " × " + (SOCKET_RUNES[rune]?.name ?? rune));
@@ -20,7 +22,7 @@ export function salvageSheet(state,{show,choice,apply,stat,para},back) {
   });
   function edit() {
     show("Blacksmith","Choose gear to salvage",() => {
-      const review = choice("Review marked gear",() => salvageSheet(state,{show,choice,apply,stat,para},back),true);
+      const review = choice("Review marked gear",() => salvageSheet(state,ui,back),true);
       function count() { review.textContent = "Review marked gear · " + previewSalvage(state).items.length; }
       for (const item of state.pack.filter(item => salvageEligible(state,item))) {
         const button = choice("",() => {
@@ -28,8 +30,10 @@ export function salvageSheet(state,{show,choice,apply,stat,para},back) {
           refresh();
           count();
         });
+        gearPickerFace(button, item);
+        const label = button.querySelector("strong");
         function refresh() {
-          button.textContent = (item.salvageMarked ? "✓ " : "") + item.name;
+          label.textContent = (item.salvageMarked ? "✓ " : "") + item.name;
           button.setAttribute("aria-pressed",String(Boolean(item.salvageMarked)));
         }
         refresh();

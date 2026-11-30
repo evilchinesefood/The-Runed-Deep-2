@@ -53,6 +53,16 @@ export function recordTurn(state, previousTurn, result) {
     text = Array.from(counts, ([line, count]) => count === 1 ? line : line.slice(0, -1) + " ×" + count + ".").join(" ");
   }
   state.turnHistory ??= [];
-  state.turnHistory.push({ turn: state.turn, text: text || result.message || "Moved." });
+  const events = result.events ?? [];
+  const quietStep = !result.message && events.length === 1 &&
+    events[0].type === "move" && events[0].target === "hero";
+  const last = state.turnHistory.at(-1);
+  if (quietStep && last?.firstTurn != null && last.turn === previousTurn) {
+    last.turn = state.turn;
+    last.text = "Walked " + (last.turn - last.firstTurn + 1) + " steps.";
+    return;
+  }
+  state.turnHistory.push({ turn: state.turn, text: text || result.message || "Moved.",
+    ...(quietStep ? {firstTurn:state.turn} : {}) });
   state.turnHistory = state.turnHistory.slice(-10);
 }

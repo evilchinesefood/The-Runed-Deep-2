@@ -25,3 +25,23 @@
 #service-help:not([hidden]) + #dismiss { margin-left: 0; }
 .service-name { font-size: 17px; color: #f2c892; margin: 0 0 4px; }
 .service-description { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid #444353; }
+.town-pin .landmark[data-tile="A"] span { color: #f3d5ff; border-color: #ad87bc; background: #312439f5; }
+.town-pin .landmark[data-tile="R"] span { color: #b9f5ed; border-color: #7daaa7; background: #20343bf5; }
+.town-pin .landmark[data-tile="O"] span { color: #ffe0a8; border-color: #c3976a; background: #3b2e25f5; }
+
+/* A single hanging sign ties the name and service help to the same frontage.
+   Both controls keep their independent 44px touch targets. */
+.town-pin { isolation: isolate; }
+.town-pin::before {
+  content: ""; position: absolute; inset: 8px 1px; z-index: -1;
+  border: 1px solid #a08b69; border-radius: 3px;
+  background: linear-gradient(#37323a, #24232a); box-shadow: 0 2px 3px #0a09128c;
+}
+.town-pin .landmark[data-tile] span { display: block; background: transparent; border: 0; box-shadow: none; padding: 3px 7px 3px 9px; }
+.town-pin .landmark { font-weight: 700; font-size: 13px; }
+.landmark-help { font-size: 14px; }
+.landmark-help::before {
+  inset: 13px 0 13px 0; border: 0; border-left: 1px solid #9c8c725e;
+  background: transparent; box-shadow: none; border-radius: 0;
+}
+.town-pin.offscreen::before { border-color: #756f64; background: #1c202bea; }

@@ -49,7 +49,7 @@ export function compendiumSections(state) {
     Powers: entries(ABILITIES, (id, def) => ({summary:def.description, facts:[], watch:id})),
     Runes: entries(RUNES, (id, def) => ({
       summary:def.description,
-      facts:[["Rank II", SOCKET_RUNES[id + "-2"].description], ["Fusion", "Two matching loose rank I runes at the blacksmith"]],
+      facts:[["Rank II", SOCKET_RUNES[id + "-2"].description], ["Fusion", "Two matching loose rank I runes at the Rune Forge"]],
     })),
     Uniques: entries(UNIQUES, (id, def) => {
       const family = GEAR_CATALOG[def.family];

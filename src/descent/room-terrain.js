@@ -38,7 +38,7 @@ export function roomArtRevision(style) {
   art.set(id, null);
   img.onload = () => {
     art.set(id, {
-      floor: swatch(img, source.floor, true),
+      floor: swatch(img, source.floor, source.tiledFloor ? "tile" : "patch"),
       rock: swatch(img, source.rock),
       vein: swatch(img, source.vein),
       water: source.water ? swatch(img, source.water) : null,
@@ -127,7 +127,7 @@ function edgeField(map, wet) {
   return { n, d };
 }
 
-function swatch(image, [x, y, w, h], quietFloor = false) {
+function swatch(image, [x, y, w, h], sampling) {
   const cv = surface(w, h),
     c = cv.getContext("2d");
   c.drawImage(image, x, y, w, h, 0, 0, w, h);
@@ -146,7 +146,10 @@ function swatch(image, [x, y, w, h], quietFloor = false) {
         Math.floor(
           j + 5 * Math.sin(i * 0.051) + 3 * Math.cos((j - i) * 0.037),
         ) + 32;
-      if (quietFloor) {
+      if (sampling === "tile") {
+        // Authored paving sheets preserve their mortar lines through each cell.
+        table[j * 256 + i] = pixels[(j % h) * w + i % w];
+      } else if (sampling === "patch") {
         const a = Math.floor(noise(i >> 5, j >> 5, 39) * (w - 33)) + (i & 31);
         const b = Math.floor(noise(i >> 5, j >> 5, 19) * (h - 33)) + (j & 31);
         table[j * 256 + i] = pixels[b * w + a];
@@ -282,7 +285,7 @@ function bridgeDeck(c, x, y, at, tx, ty, skin) {
   c.restore();
 }
 
-function door(c, x, y, acrossY, open, timber) {
+function door(c, x, y, acrossY, open, skin) {
   c.save();
   c.translate(x + 16, y + 16);
   if (acrossY) c.rotate(Math.PI / 2);
@@ -303,13 +306,37 @@ function door(c, x, y, acrossY, open, timber) {
         [-6, -13],
         [-12, -3],
       ],
-      timber,
+      skin.door,
     );
-    stroke(c, -11, 1, -5, -11, "#c09a68", 2);
+    stroke(c, -11, 1, -5, -11, skin.nosing, 2);
+  } else if (skin.gate === "stone") {
+    // Paired tomb slabs have a vertical joint and a recessed diamond seal.
+    box(c, -12, -12, 25, 17, "#333a38");
+    for (const left of [-11, 1]) {
+      box(c, left, -11, 10, 14, skin.door);
+      box(c, left, -11, 10, 2, skin.nosing);
+      box(c, left + 1, -8, 2, 9, "#798575");
+      box(c, left + 4, 1, 5, 1, "#49584d");
+    }
+    shape(c, [[0,-9],[5,-4],[0,1],[-5,-4]], "#394741");
+    stroke(c, -2,-4,0,-6, "#abc9a9");
+    stroke(c, 0,-6,2,-4, "#abc9a9");
+  } else if (skin.gate === "grille") {
+    // Gaps in the gate show the threshold between its bars.
+    for (let i = -10; i <= 10; i += 5) {
+      box(c, i, -11, 3, 15, "#31323a");
+      box(c, i + 1, -10, 1, 14, skin.nosing);
+    }
+    for (const row of [-11, 0]) {
+      box(c, -12, row, 25, 3, skin.door);
+      box(c, -12, row, 25, 1, skin.nosing);
+    }
+    box(c, -2, -5, 5, 5, "#986e47");
+    box(c, -1, -4, 3, 2, "#edc686");
   } else {
     box(c, -12, -11, 25, 15, "#3c302c");
     for (let i = -11; i < 13; i += 4) {
-      box(c, i, -10, 3, 14, timber);
+      box(c, i, -10, 3, 14, skin.door);
       box(c, i, -9, 1, 12, "#bc966a");
     }
     box(c, -12, -9, 25, 2, "#55585a");
@@ -329,60 +356,31 @@ function door(c, x, y, acrossY, open, timber) {
 function stairs(c, x, y, down, light) {
   c.save();
   c.translate(x, y);
-  // The two cut stone cheeks frame a true dark shaft. The lit near lip is
-  // deliberately broader than the brass door latch at the same zoom.
-  shape(
-    c,
-    [
-      [1, 25],
-      [3, 7],
-      [7, 3],
-      [25, 3],
-      [29, 6],
-      [31, 25],
-      [27, 29],
-      [4, 29],
-    ],
-    "#222628",
-  );
-  shape(
-    c,
-    [
-      [2, 24],
-      [4, 8],
-      [8, 5],
-      [24, 5],
-      [27, 7],
-      [29, 23],
-      [26, 26],
-      [5, 27],
-    ],
-    "#343b3a",
-  );
-  for (let step = 0; step < 5; step++) {
-    const depth = down ? 4 - step : step;
-    const left = 5 + depth,
-      width = 22 - depth * 2,
-      row = 5 + step * 4;
-    box(
-      c,
-      left,
-      row,
-      width,
-      4,
-      ["#817f70", "#74766b", "#60685f", "#4e5751", "#313b38"][depth],
-    );
-    box(c, left, row, width, 1, depth < 2 ? light : "#818777");
-    box(c, left + 3 + (step % 3), row, 1, 2, depth < 2 ? "#7a7868" : "#505952");
-    if (depth > 1) box(c, left + 1, row + 3, width - 2, 1, "#39423f");
-  }
-  for (const x of [2, 25]) {
-    const top = x === 2 ? 6 : 24;
-    stroke(c, x, 24, top, 6, "#484b43", 3);
-    stroke(c, x, 22, top, 6, "#a1987c");
-    box(c, x, 21, 5, 5, "#494b43");
-    box(c, x, 20, 5, 2, light);
-    box(c, x + 1, 23, 2, 1, "#707267");
+  // Downstairs taper into a recessed well. Upstairs rise above the landing,
+  // with the highest cut stones casting a shadow beneath their front edges.
+  if (down) {
+    shape(c, [[1,24],[4,5],[8,2],[26,2],[30,5],[28,26],[5,29]], "#202427");
+    shape(c, [[4,22],[6,7],[9,4],[25,4],[27,6],[26,23],[6,26]], "#10171b");
+    for (let i = 0; i < 4; i++) {
+      const left = 8 - i;
+      const row = 9 + i * 4;
+      box(c, left, row, 20 - left + i, 3, ["#333a3c","#495251","#68716a",light][i]);
+      box(c, left, row + 3, 20 - left + i, 1, "#222a2b");
+    }
+    stroke(c, 3, 23, 6, 5, "#737970", 2);
+    stroke(c, 6, 4, 24, 4, "#8c9184");
+    stroke(c, 24, 24, 27, 6, "#63685e", 2);
+  } else {
+    // Offset each step one pixel toward the viewer to expose a side face.
+    shape(c, [[2,25],[6,21],[27,17],[31,20],[27,28],[8,30]], "#252b2b");
+    for (let i = 0; i < 4; i++) {
+      const x = 9 - i * 2, y = 4 + i * 5;
+      const w = 17 + i;
+      shape(c, [[x,y],[x+w,y],[x+w-3,y+3],[x-3,y+3]], i === 0 ? light : "#9d9f91");
+      box(c, x - 3, y + 3, w, 3, "#5d665f");
+      box(c, x + 3 + (i * 3) % 7, y + 3, 1, 3, "#49514e");
+      shape(c, [[x+w-3,y+3],[x+w,y],[x+w,y+5],[x+w-3,y+7]], "#434b48");
+    }
   }
   // Direction is etched in a brass or verdigris plate on the landing.
   shape(
@@ -405,6 +403,19 @@ function stairs(c, x, y, down, light) {
     box(c, 28 - i, row, 1, 2, ink);
   }
   c.restore();
+}
+
+function mineLamp(c, x, y, skin) {
+  if (!skin.sconce) return lamp(c, x, y);
+  const { metal, glass, core } = skin.sconce;
+  // A wall shoe and diagonal stay support a small faceted light.
+  box(c, x - 3, y - 9, 6, 12, "#292d32");
+  box(c, x - 2, y - 7, 2, 9, metal);
+  stroke(c, x - 1, y, x + 3, y - 7, metal, 2);
+  shape(c, [[x-4,y-17],[x,y-22],[x+5,y-17],[x+5,y-11],[x,y-7],[x-4,y-11]], "#292d32");
+  shape(c, [[x-3,y-16],[x,y-20],[x+4,y-16],[x+3,y-11],[x,y-9],[x-3,y-12]], glass);
+  box(c, x - 1, y - 16, 2, 6, core);
+  box(c, x - 4, y - 12, 9, 1, metal);
 }
 
 function wallMounts(mine) {
@@ -500,18 +511,31 @@ export function paintMine(c, map, mine, lights, tracks) {
     const kind = skin.sprites[feature.kind]
       ? feature.kind
       : theme.setPieces[i % theme.setPieces.length];
+    const source = skin.featureLights?.[kind] ?? [4,42,65];
+    // Light from a raised fixture spreads across its landing. Ground the
+    // machinery in that pool before painting the upright sprite.
+    c.save();
+    c.translate(px + source[0], py + 60);
+    c.scale(1, 0.46);
+    glow(c, 0, 0, source[2] * 0.74, `rgba(${skin.lightRgb ?? "245,167,73"},.21)`);
+    c.restore();
+    c.save();
+    c.translate(px + 49, py + 57);
+    c.scale(1, 0.16);
+    const shadow = c.createRadialGradient(0, 0, 0, 0, 0, 43);
+    shadow.addColorStop(0, "rgba(10,14,18,.64)");
+    shadow.addColorStop(1, "rgba(10,14,18,0)");
+    c.fillStyle = shadow;
+    c.fillRect(-43,-43,86,86);
+    c.restore();
     if (feature.kind === "giant-shackle") drawGiantShackle(c, px, py);
     else if (feature.kind === "storm-organ") drawStormOrgan(c, px, py);
     else if (feature.kind === "burial-throne") drawBurialThrone(c, px, py);
     else if (feature.kind === "sluice-gate") drawSluiceGate(c, px, py);
     else if (feature.kind === "foundry-bell") drawFoundryBell(c, px, py);
     else drawSprite(c, skin, kind, px, py);
-    const source = skin.featureLights?.[kind];
-    if (source) lights.push([px + source[0], py + source[1], source[2]]);
-    else {
-      lamp(c, px + 4, py + 55);
-      lights.push([px + 4, py + 42, 65]);
-    }
+    if (!skin.featureLights?.[kind]) mineLamp(c, px + 4, py + 55, skin);
+    lights.push([px + source[0], py + source[1], source[2]]);
   }
   for (const prop of mine.props ?? []) {
     drawSprite(c, skin, prop.kind, prop.x * TILE, prop.y * TILE);
@@ -552,10 +576,10 @@ export function paintMine(c, map, mine, lights, tracks) {
         lights.some(([lx, ly]) => Math.hypot(lx - px - 16, ly - py - 13) < 106)
       )
         continue;
-      lamp(c, px + 16, py + 24);
+      mineLamp(c, px + 16, py + 24, skin);
       lights.push([px + 16, py + 11, nearGate ? 52 : 43]);
     }
-  for (const [x, y, r] of lights) glow(c, x, y, r, "rgba(245,167,73,.33)");
+  for (const [x, y, r] of lights) glow(c, x, y, r, `rgba(${skin.lightRgb ?? "245,167,73"},.29)`);
   return { pools, doors, skin };
 }
 
@@ -579,7 +603,7 @@ export function drawMineDetails(c, map, scenery, time, mine, surveyedOnly = fals
       d.y * TILE,
       d.acrossY,
       map[d.y][d.x] === "/",
-      skin.door,
+      skin,
     );
   for (const trap of mine.traps ?? []) {
     if (surveyedOnly && !trap.seen && !trap.spent) continue;

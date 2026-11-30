@@ -1,0 +1,101 @@
+/* The same hardware surrounds each sheet; a shop borrows the sign colour and
+   painted storefront from its door in town. */
+#sheet {
+  --sheet-accent: #e6b872;
+  --sheet-tint: #373037;
+  border-color: #73655c;
+}
+#sheet[data-service="A"] { --sheet-accent: #d9a3ed; --sheet-tint: #3e3048; }
+#sheet[data-service="R"] { --sheet-accent: #8ad4e1; --sheet-tint: #233943; }
+#sheet[data-service="F"] { --sheet-accent: #ffb481; --sheet-tint: #46312d; }
+#sheet[data-service="I"] { --sheet-accent: #e7c799; --sheet-tint: #3a332c; }
+#sheet[data-service="O"] { --sheet-accent: #e9c394; --sheet-tint: #3a3134; }
+#sheet .sheet-top {
+  gap: 7px;
+  background: linear-gradient(110deg, var(--sheet-tint), #22232f 82%);
+  border-top: 2px solid var(--sheet-accent);
+  border-bottom-color: #514957;
+}
+#sheet .sheet-heading { flex: 1; }
+#sheet-tag { color: var(--sheet-accent); }
+#sheet .sheet-storefront {
+  width: 60px;
+  height: 46px;
+  object-fit: contain;
+  flex: none;
+  image-rendering: pixelated;
+}
+#sheet .sheet-top button { margin: 0; }
+#sheet .stat { border-color: #3c414f; padding-block: 4px; }
+#sheet .stat strong { text-align: right; font-variant-numeric: tabular-nums; }
+#sheet .stat[data-change="gain"] strong { color: #a3e0fa; }
+#sheet .stat[data-change="loss"] strong { color: #ffaba5; }
+#sheet .stat[data-change="same"] strong { color: var(--dim); }
+#sheet .worn-preview { gap: 7px; }
+#sheet .worn-preview figure, #sheet .loadout {
+  background: radial-gradient(ellipse at 50% 80%, #333040, #181d29 80%);
+  border-color: #4e4e5e;
+  border-radius: 4px;
+}
+#sheet .worn-preview figure:last-child { border-color: #85745d; }
+#sheet .worn-preview canvas { width: 80px; height: 80px; }
+#sheet .worn-preview figure { padding: 5px 0; }
+#sheet .worn-preview figure:last-child figcaption { color: var(--gold-ink); }
+#sheet select.choice {
+  width: 100%;
+  font: inherit;
+  color: var(--paper);
+  margin-bottom: 8px;
+}
+#sheet .choice.primary {
+  background: linear-gradient(175deg, #3e5d88, #2b4165);
+  border-color: #829ec2;
+  box-shadow: inset 0 1px #b8ccea26;
+}
+#sheet .choice.primary:active { background: #233651; }
+#sheet .pack-tabs button, #sheet .smith-tabs button { min-height: 44px; }
+#sheet .pack-tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; }
+#sheet .pack-tabs button[aria-pressed="true"] { color: var(--ice); border-bottom-color: var(--ice); background: #242c3c; }
+#sheet .codex-sections .choice small { color: var(--dim); font-variant-numeric: tabular-nums; }
+#sheet .pack-item-face, #sheet .haul-item { --item-tint: #51596a; }
+#sheet [data-rarity="enchanted"] { --item-tint: #89bada; }
+#sheet [data-rarity="rare"] { --item-tint: #e6bd71; }
+#sheet [data-rarity="unique"] { --item-tint: #e99869; }
+#sheet [data-rarity="set"] { --item-tint: #c098d8; }
+#sheet .pack-item-icon {
+  border-color: color-mix(in srgb, var(--item-tint), #2a2d35 58%);
+  background: radial-gradient(ellipse at 50% 68%, color-mix(in srgb, var(--item-tint) 23%, #11141c), #10121a 85%);
+}
+#sheet .choice.pack-item-face {
+  border-left: 3px solid var(--item-tint);
+  padding: 8px 11px;
+  background: linear-gradient(105deg, #292d39, #222734);
+}
+#sheet .pack-item-copy > strong { line-height: 1.15; }
+#sheet .pack-item-copy > small:first-of-type { order: 0; }
+#sheet .rack-offer { grid-template-columns: 44px minmax(0, 1fr) auto; }
+#sheet .rack-price {
+  align-self: start;
+  color: var(--gold-ink);
+  padding: 2px 5px;
+  border: 1px solid #655744;
+  background: #342d29;
+  border-radius: 3px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  #sheet .sheet-top { padding-inline: 10px; }
+  #sheet .sheet-storefront { width: 42px; }
+  #sheet .rack-offer { gap: 6px; padding-inline: 7px; }
+}
+
+.menu-destinations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.menu-destinations .choice { margin: 0; min-height: 44px; }
+.menu-destinations .choice:last-child:nth-child(odd) { grid-column: 1 / -1; }

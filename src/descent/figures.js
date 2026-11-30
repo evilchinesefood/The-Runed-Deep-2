@@ -1,7 +1,7 @@
 import { enemyDefinition } from "./enemy-catalog.js";
 import { drawEnemyFigure, raiderArmament } from "./enemy-art.js";
 import { drawWornAccessories } from "./worn-gear-art.js";
-import { hasGearArt, drawWornArmor, drawWornWeapon, drawGearDrop } from "./worn-gear-art.js";
+import { hasGearArt, drawWornArmor, drawWornWeapon, drawWeaponSocket, drawGearDrop } from "./worn-gear-art.js";
 // Pixel rows run left to right. Each color block is one screen-independent world pixel.
 function sprite(rows, ink) {
   const spans = [];
@@ -357,6 +357,7 @@ function handWeapon(ctx, t, options, flash) {
   const angle = t === null ? -1.14 : -1.95 + 3 * Math.sin(Math.PI * t);
   if (copperKit) {
     copperPick(ctx, angle, flash, forged);
+    if (!flash) drawWeaponSocket(ctx, 20 + Math.round(8 * Math.cos(angle)), 19 + Math.round(8 * Math.sin(angle)), options.weaponRune);
     return;
   }
   const x = Math.round(22 + Math.cos(angle) * 8),
@@ -367,6 +368,7 @@ function handWeapon(ctx, t, options, flash) {
     line(ctx, "#505e62", 20, 18, x, y - 1, 2);
     line(ctx, forged ? "#f6d393" : "#d1d4bf", 21, 17, x + 1, y - 2);
     line(ctx, "#b99465", 19, 16, 22, 19);
+    if (!flash) drawWeaponSocket(ctx, 21, 17, options.weaponRune);
     return;
   }
   ctx.fillStyle = "#354857";
@@ -378,6 +380,7 @@ function handWeapon(ctx, t, options, flash) {
   ctx.fillRect(x + 4, y - 3, 1, 4);
   ctx.fillRect(x + 3, y + 1, 1, 2);
   if (forged) spark(ctx, x + 3, y - 2, "#ffdf8c", 1);
+  if (!flash) drawWeaponSocket(ctx, x + 1, y - 1, options.weaponRune);
   if (t !== null && t > 0.22 && t < 0.68) {
     const ax = Math.round(22 + Math.cos(angle - 0.55) * 10),
       ay = Math.round(18 + Math.sin(angle - 0.55) * 10);

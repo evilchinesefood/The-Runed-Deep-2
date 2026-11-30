@@ -163,12 +163,47 @@ export function drawWarningTiles(ctx, tiles) {
   ctx.restore();
 }
 
-export function drawWindupBadge(ctx, x, y) {
-  ctx.fillStyle = "#261e24";
-  ctx.fillRect(x + 22, y + 2, 9, 12);
-  ctx.fillStyle = "#fff0ad";
-  ctx.fillRect(x + 25, y + 3, 3, 6);
-  ctx.fillRect(x + 25, y + 10, 3, 2);
+// Keep the upper right clear for the attack cue, even on a slowed elite.
+export function drawEnemyBadges(ctx, tileX, tileY, enemy, turn) {
+  const x = Math.round(tileX * 32), y = Math.round(tileY * 32);
+  if (enemy.mineElite) {
+    ctx.fillStyle = "#241724";
+    ctx.fillRect(x, y + 1, 10, 8);
+    ctx.fillStyle = "#ffd58b";
+    ctx.fillRect(x + 2, y + 5, 6, 2);
+    for (const dx of [1, 4, 7]) ctx.fillRect(x + dx, y + 3, 2, 3);
+  }
+  if (enemy.intent) {
+    ctx.fillStyle = "#301d22";
+    ctx.fillRect(x + 22, y + 1, 10, 12);
+    ctx.fillStyle = "#ffd28b";
+    ctx.fillRect(x + 24, y + 1, 6, 1);
+    ctx.fillRect(x + 26, y + 3, 2, 5);
+    ctx.fillRect(x + 26, y + 10, 2, 2);
+  }
+  const asleep = enemy.sleepUntil > turn;
+  if (asleep || enemy.slowUntil > turn) {
+    const top = y + (enemy.mineElite ? 10 : 1);
+    ctx.fillStyle = "#2b263e";
+    ctx.fillRect(x, top, 9, 9);
+    ctx.fillStyle = "#dfcafd";
+    if (asleep) {
+      ctx.fillRect(x + 2, top + 2, 5, 1);
+      for (let i = 0; i < 5; i++) ctx.fillRect(x + 6 - i, top + 2 + i, 1, 1);
+      ctx.fillRect(x + 2, top + 6, 5, 1);
+    } else {
+      ctx.fillRect(x + 4, top + 1, 1, 5);
+      ctx.fillRect(x + 2, top + 4, 5, 1);
+      ctx.fillRect(x + 3, top + 5, 3, 1);
+      ctx.fillRect(x + 4, top + 6, 1, 1);
+    }
+  }
+  if (enemy.hp < enemy.maxHp) {
+    ctx.fillStyle = "#261d24";
+    ctx.fillRect(x + 5, y + 28, 22, 4);
+    ctx.fillStyle = "#f3a380";
+    ctx.fillRect(x + 6, y + 29, Math.ceil(20 * enemy.hp / enemy.maxHp), 2);
+  }
 }
 
 // The impact animation uses the original aim and release footprint, including misses.

@@ -1,5 +1,29 @@
 // Sixteen-pixel inventory glyphs share the metal, leather and rune palette of the field.
 const patterns = {
+  "map-toggle": [
+    "  ggg    gg",
+    " gwwwggggwwg",
+    " gwwwgwwgwwg",
+    " gwccgwcgwwg",
+    " gwcwgccgwwg",
+    " gwwwgwwgccg",
+    " gwwcgwwgcwg",
+    " gwccgwwgwwg",
+    " gwwwggggwwg",
+    "  ggg    gg",
+  ],
+  menu: [
+    "  ggggggggg",
+    "  gwwwwwwwg",
+    "",
+    "",
+    "  ggggggggg",
+    "  gwwwwwwwg",
+    "",
+    "",
+    "  ggggggggg",
+    "  gwwwwwwwg",
+  ],
   pack: [
     "    bbbbbb",
     "   bggggggb",

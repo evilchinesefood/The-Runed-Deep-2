@@ -41,7 +41,7 @@ The original game's catalog has 31 spells. The table above and Heal Minor Wounds
 | Neutralize Poison | The current mines have no poison status to cure. |
 | Resist Cold, Resist Fire, Resist Lightning | Current enemy attacks deal untyped damage. |
 | Return | Portal already provides the town round trip and the return tile. |
-| Remove Curse | The blacksmith already cleanses equipment. |
+| Remove Curse | The Enchanter cleanses equipment. |
 | Warcry | Its floor-wide alert depended on enemy pursuit outside the hero’s sight. |
 
 To extend progression, define a spell's stable ID, target, mana cost and effect in [the spell catalog](../src/descent/spells.js). Implement new turn behavior in [the simulation](../src/descent/game.js), then place the ID in a rank in [the spell paths](../src/descent/spell-paths.js). The talent picker and the hero's learned spells use those same ranks. Other permanent stat and ability rewards belong in [the talent trees](../src/descent/talents.js).

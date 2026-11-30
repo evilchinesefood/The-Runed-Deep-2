@@ -67,6 +67,8 @@ export const mineSkins = {
     vein: [245, 6, 61, 37],
     dust: "#7d8b64",
     depths: "#191e20",
+    gate: "stone", lightRgb: "159,190,144",
+    sconce: {metal:"#8a866c", glass:"#8dba9a", core:"#e2efd0"},
     door: "#687563",
     nosing: "#bcc0a1",
     sprites: {
@@ -86,9 +88,11 @@ export const mineSkins = {
   glassworks: {
     src: new URL("./mine-art/glassworks-stone.png", import.meta.url),
     atlas: new URL("./mine-art/glassworks-furnishings.png", import.meta.url),
+    tiledFloor: true,
     floor: [0,0,128,128], rock: [128,0,96,64], vein: [128,64,96,64], water:[224,0,32,64],
     bridgeSprite:"iron-grating", featureLights:{"pot-furnace":[48,46,93], "casting-bed":[56,46,72]},
     floorAccents:["kiln-drain","slag-spill"], placeNear:"w=",
+    gate:"grille", lightRgb:"254,155,84",
     dust:"#a36a4a", depths:"#14131a", door:"#736475", nosing:"#d5a47a",
     sprites: {
       "pot-furnace":[0,0,96,64], "casting-bed":[96,0,96,64],
@@ -105,11 +109,14 @@ export const mineSkins = {
     atlas: new URL("./mine-art/cloister-furnishings.png", import.meta.url),
     floorAccents: ["tesserae", "frost-frond"],
     placeNear: "",
+    tiledFloor: true,
     floor: [0, 0, 128, 128],
     rock: [128, 0, 96, 64],
     vein: [128, 64, 96, 64],
     dust: "#7097b0",
     depths: "#111920",
+    gate: "grille", lightRgb: "127,190,224",
+    sconce: {metal:"#92a5ad", glass:"#8db9d1", core:"#e2f4fc"},
     door: "#60798b",
     nosing: "#bedaeb",
     sprites: {

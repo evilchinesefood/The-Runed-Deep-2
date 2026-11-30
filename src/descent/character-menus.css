@@ -24,3 +24,19 @@
 #sheet-body .spell-card { border-left: 3px solid var(--amethyst-edge); }
 #sheet-body .attribute-pick { border-left: 3px solid var(--sapphire-edge); }
 #sheet-body .talent-pick { border-left: 3px solid var(--amber); }
+
+#sheet-body .spell-card {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  border-left-color: var(--spell-ink);
+}
+.spell-card .spell-glyph {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: #151924;
+}
+
+#sheet-body .spell-card[hidden] { display: none; }

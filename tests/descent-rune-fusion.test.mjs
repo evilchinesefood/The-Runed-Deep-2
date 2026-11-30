@@ -1,13 +1,14 @@
+import { townDoors } from "../src/descent/town-layout.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FORGE_TILE, workGear } from "../src/descent/blacksmith.js";
+import { workGear } from "../src/descent/blacksmith.js";
 import { createGame, equipStored, salvageStored } from "../src/descent/game.js";
 import { equipmentComparison } from "../src/descent/gear.js";
 import { itemDetails, RUNES, SOCKET_RUNES } from "../src/descent/loot-rules.js";
 
 function campaign() {
   const s = createGame(260);
-  Object.assign(s.hero, FORGE_TILE);
+  Object.assign(s.hero, townDoors.R);
   s.gold = 12;
   s.ordinary = 2;
   return s;

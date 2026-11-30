@@ -505,6 +505,62 @@ function mineMouth(c) {
   lamp(c, 34, -8);
 }
 
+// The three market fronts share the same stone plinth and south-facing threshold.
+function marketFront(c, type) {
+  foundation(c, -42, -30, 84, 30);
+  box(c, -40, -40, 80, 28, "#b39773");
+  for (const x of [-41, -14, 11, 37]) post(c, x, -40, 34, 4);
+  box(c, -9, -32, 18, 30, soot);
+  box(c, -6, -29, 12, 26, "#684838");
+  box(c, 3, -16, 2, 2, "#d9b473");
+  foundation(c, -12, -2, 24, 5);
+  if (type === "O") {
+    roof(c, -47, -61, 94, 23, false);
+    // A striped canvas canopy and a coat displayed outside the counter.
+    for (let i = 0; i < 8; i++) {
+      const x = -45 + i * 11;
+      const bright = i % 2 === 0;
+      shape(c, [[x+4,-38],[x+15,-38],[x+11,-21],[x,-21]], bright ? "#dcad69" : "#4c7776");
+      box(c, x, -21, 11, 4, bright ? "#a97a4a" : "#385657");
+    }
+    post(c, -44, -20, 22, 3);
+    post(c, 39, -20, 22, 3);
+    stroke(c, 22, -19, 22, -1, oak, 3);
+    box(c, 16, 0, 15, 2, wood);
+    shape(c, [[17,-24],[21,-26],[26,-26],[32,-21],[30,-15],[27,-17],[29,-7],[17,-7],[19,-17],[15,-14],[12,-19]], "#513837");
+    shape(c, [[20,-24],[23,-21],[26,-24],[29,-21],[26,-17],[27,-9],[19,-9],[21,-17],[16,-18]], "#b15345");
+    box(c, 20, -14, 7, 2, "#e1b57c");
+    barrel(c, -31, -12);
+  } else if (type === "A") {
+    roof(c, -47, -66, 94, 28, true);
+    // A violet observatory spire with a brass finial.
+    box(c, -12, -63, 24, 15, "#574860");
+    shape(c, [[-19,-62],[0,-88],[19,-62],[17,-59],[-17,-59]], soot);
+    shape(c, [[-15,-63],[0,-84],[14,-63]], "#78557e");
+    shape(c, [[-15,-63],[0,-84],[-4,-63]], "#b18fa6");
+    stroke(c, 0, -91, 0, -84, "#d7ab65", 2);
+    window(c, -33, -28);
+    box(c, 18, -31, 16, 22, "#483046");
+    shape(c, [[26,-29],[31,-22],[26,-13],[21,-22]], "#bd82cf");
+    shape(c, [[26,-27],[27,-21],[23,-21]], "#e7c5f0");
+    box(c, 16, -9, 20, 3, "#a47b53");
+  } else {
+    roof(c, -46, -62, 92, 24, true);
+    chimney(c, 23, -75);
+    chimney(c, 10, -70);
+    box(c, -38, -28, 21, 17, "#3a3e44");
+    box(c, -35, -23, 15, 10, "#ae5b3d");
+    box(c, -32, -21, 9, 7, "#f1b16d");
+    for (const x of [-33, -28, -23]) box(c, x, -25, 2, 13, "#57545b");
+    // Cut basalt and an ice-blue rune contrast with the smith's orange furnace.
+    shape(c, [[16,-4],[18,-30],[25,-40],[31,-36],[37,-7],[34,-3]], "#3b444e");
+    shape(c, [[18,-6],[21,-29],[25,-35],[27,-32],[29,-6]], "#65777d");
+    stroke(c, 24, -26, 24, -12, "#9df1df", 2);
+    stroke(c, 25, -25, 30, -21, "#73d7d7", 2);
+    stroke(c, 30, -21, 25, -17, "#73d7d7", 2);
+  }
+}
+
 export function lamp(c, x, y) {
   box(c, x - 4, y + 5, 9, 3, "#333633");
   box(c, x - 1, y - 10, 3, 17, "#39383a");
@@ -535,5 +591,6 @@ export function drawLandmark(c, kind, x, y) {
   if (kind === "I") inn(c);
   if (kind === "F") forge(c);
   if (kind === "E") mineMouth(c);
+  if (kind === "A" || kind === "O" || kind === "R") marketFront(c, kind);
   c.restore();
 }

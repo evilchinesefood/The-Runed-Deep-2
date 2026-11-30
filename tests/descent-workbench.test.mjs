@@ -1,3 +1,4 @@
+import { townDoors } from "../src/descent/town-layout.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame,equipStored,salvageStored } from "../src/descent/game.js";
@@ -19,10 +20,14 @@ test("a carried weapon takes every workshop service without applying its powers 
   const work=(action,value)=>assert.ok(workGear(s,"bench",action,value).ok,action);
   work("temper");
   assert.equal(item.temperRank,1);
+  Object.assign(s.hero,townDoors.A);
   work("enchant");work("choose",item.enchantOffers[1]);
   work("reforge",0);work("accept-affix");work("cleanse");work("rune");
+  Object.assign(s.hero,townDoors.R);
   work("craft","ember");work("socket","ember");work("socket",null);
-  work("craft","ember");work("fuse","ember");work("socket","ember-2");work("seal");
+  work("craft","ember");work("fuse","ember");work("socket","ember-2");
+  Object.assign(s.hero,FORGE_TILE);
+  work("seal");
   assert.ok(smithPreview(s,"bench").locked);
   assert.equal(s.weapon,worn);
   assert.deepEqual(buildStats(s),before);
