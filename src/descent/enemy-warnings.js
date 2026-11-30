@@ -1,4 +1,5 @@
 import { enemyDefinition } from "./enemy-catalog.js";
+import {deepRiftCue} from "./deep-rift-attacks.js";
 import {isChainAttack, isCantorAttack, isCairnAttack, isFloodAttack} from "./enemy-attacks.js";
 
 // One warning per threatened tile, even when several attacks overlap.
@@ -8,7 +9,8 @@ export function warningTiles(enemies, canSee) {
     for (const tile of enemy.intent?.tiles ?? []) {
       if (!canSee(tile.x, tile.y)) continue;
       const key = tile.x + "," + tile.y;
-      if (isChainAttack(enemy.intent.attack)) tiles.set(key, {...tile, cutter:enemy.intent.attack});
+      if (deepRiftCue(enemy.intent.attack)) tiles.set(key, {...tile, riftAttack:enemy.intent.attack});
+      else if (isChainAttack(enemy.intent.attack)) tiles.set(key, {...tile, cutter:enemy.intent.attack});
       else if (isCantorAttack(enemy.intent.attack)) tiles.set(key, {...tile, chant:enemy.intent.attack});
       else if (isCairnAttack(enemy.intent.attack)) tiles.set(key, {...tile, rune:enemy.intent.attack});
       else if (isFloodAttack(enemy.intent.attack)) tiles.set(key, {...tile, flood:true});
@@ -21,6 +23,12 @@ export function warningTiles(enemies, canSee) {
 export function warningText(enemies, hero) {
   const ready = enemies.filter(e => e.intent);
   if (!ready.length) {
+    if (enemies.some(e => e.kind === "kiln-regent" && e.recovering)) {
+      const litNewt = enemies.some(e => e.kilnTether && e.burning);
+      return {title:"Kiln Regent · Vents open",hint:litNewt ? "Strike the Regent or detonate the newt" : "Strike while the vents are open"};
+    }
+    if (enemies.some(e => e.kind === "briar-matron" && e.recovering))
+      return {title:"Briar Matron · Recovering",hint:"Strike while her branches droop"};
     if (enemies.some(e => e.kind === "chaincutter" && e.recovering))
       return {title:"Sigrun · Recovering", hint:"Strike while her cutters are down"};
     if (enemies.some(e => e.kind === "rime-cantor" && e.recovering))
@@ -38,7 +46,7 @@ export function warningText(enemies, hero) {
   const element = enemyDefinition(first)?.elements?.[first.intent.attack];
   return {
     title: first.name + " · " + first.intent.label + (element ? " · " + element : ""),
-    hint: (incoming ? (cue ?? "Move off the marked tiles") : "Keep clear of marked tiles") +
+    hint: (incoming ? (deepRiftCue(first.intent.attack) ?? cue ?? "Move off the marked tiles") : "Keep clear of marked tiles") +
       (ready.length > 1 ? " · " + ready.length + " attacks" : ""),
   };
 }
@@ -90,10 +98,42 @@ function drawCutterMark(ctx,x,y,attack,impact=0) {
   for (const dx of [2,26]) for (const dy of [2,27]) ctx.fillRect(x+dx,y+dy,4,3);
 }
 
+function drawDeepRiftMark(ctx,x,y,attack,release=0) {
+  const kiln = attack === "furnace-lanes" || attack === "cross-draft";
+  ctx.fillStyle = kiln ? "#ae532f75" : "#467c677d";
+  ctx.fillRect(x+1,y+1,30,30);
+  ctx.beginPath();
+  if (kiln) {
+    const vertical = attack === "furnace-lanes";
+    const end = Math.round(5*(1-release));
+    for (const offset of [7,16,25]) {
+      ctx.moveTo(x+(vertical ? offset : end+3), y+(vertical ? end+3 : offset));
+      ctx.lineTo(x+(vertical ? offset : 28-end), y+(vertical ? 28-end : offset));
+    }
+  } else {
+    const reach = Math.round(4*release);
+    ctx.moveTo(x+8,y+26); ctx.lineTo(x+15,y+18); ctx.lineTo(x+18,y+12); ctx.lineTo(x+22+reach,y+6);
+    ctx.moveTo(x+15,y+18); ctx.lineTo(x+7-reach,y+12); ctx.lineTo(x+6-reach,y+9);
+    ctx.moveTo(x+18,y+12); ctx.lineTo(x+14,y+6-reach);
+    if (attack === "thorn-fold") {
+      ctx.moveTo(x+13,y+20); ctx.lineTo(x+21,y+20); ctx.lineTo(x+24+reach,y+16);
+    }
+  }
+  ctx.strokeStyle = "#202329"; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = kiln ? (release ? "#fff9b9" : "#ffd088") : (release ? "#f4ffb0" : "#a5f3b7");
+  ctx.lineWidth = release ? 3 : 2; ctx.stroke();
+  ctx.fillStyle = ctx.strokeStyle;
+  for (const dx of [2,26]) for (const dy of [2,27]) ctx.fillRect(x+dx,y+dy,4,2);
+}
+
 export function drawWarningTiles(ctx, tiles) {
   ctx.save();
   for (const tile of tiles) {
     const x = tile.x * 32, y = tile.y * 32;
+    if (tile.riftAttack) {
+      drawDeepRiftMark(ctx,x,y,tile.riftAttack);
+      continue;
+    }
     if (tile.cutter) {
       drawCutterMark(ctx,x,y,tile.cutter);
       continue;
@@ -237,6 +277,10 @@ export function drawEnemyReleases(ctx, frames, time) {
     }
     for (const tile of frame.tiles) {
       const x = tile.x * 32 + 16, y = tile.y * 32 + 16;
+      if (deepRiftCue(frame.attack)) {
+        drawDeepRiftMark(ctx,x-16,y-16,frame.attack,1-t);
+        continue;
+      }
       if (isChainAttack(frame.attack)) {
         drawCutterMark(ctx,x-16,y-16,frame.attack,Math.round(5*t));
         continue;

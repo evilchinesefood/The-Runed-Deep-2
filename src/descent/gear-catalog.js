@@ -1,9 +1,10 @@
+import { mineTier } from "./mine-difficulty.js";
 import { effectiveMineFloor } from "./endless.js";
 import { activeMineModifier } from "./mine-modifiers.js";
 import { rollAffix, RUNES, SETS, UNIQUES, GUARDIAN_SIGNATURES } from "./loot-rules.js";
 import { MINE_THEMES } from "./mine-themes.js";
 import { GEAR_CATALOG } from "./gear-families.js";
-import { activeRiftItemLevel, RIFT_TIERS } from "./rift.js";
+import { activeRiftItemLevel, riftItemLevel } from "./rift.js";
 export { GEAR_CATALOG };
 
 const signatures = [
@@ -95,13 +96,18 @@ const veteranBonus = kills => Math.min(2, Math.floor(kills / 15));
 const weaponBase = (depth, quality, veteran) => 3 + 2 * depth + quality + veteran;
 
 export const topWeaponBase = depth => weaponBase(depth, 3, 0);
-export const mineGearLevel = (floor, difficulty) => floor + (difficulty === "hard" ? 4 : 0);
+export const mineGearLevel = (floor, difficulty) => floor + mineTier(difficulty).itemLevelBonus;
 
-export function riftWeaponRange(state, tier) {
-  const depth = RIFT_TIERS[tier - 1].itemLevel;
-  // Three kills to the Keeper. Its guaranteed top-quality roll uses the
-  // post-kill count, even if the hero crosses a veteran threshold in the Rift.
-  return {min:weaponBase(depth, 0, 0), max:weaponBase(depth, 3, veteranBonus((state.kills ?? 0) + 3))};
+export function ordinaryWeaponRange(floor, difficulty) {
+  const depth = mineGearLevel(floor, difficulty);
+  return {min:weaponBase(depth, 0, 0), max:topWeaponBase(depth)};
+}
+
+export function riftWeaponRange(state, tier, id = "winch") {
+  const depth = riftItemLevel(id, tier);
+  // The boss rolls after its kill counts. Glassworks can also vent one newt.
+  const kills = (state.kills ?? 0) + (id === "glassworks" ? 4 : 3);
+  return {min:weaponBase(depth, 0, 0), max:weaponBase(depth, 3, veteranBonus(kills))};
 }
 
 function rollFamily(state, id, style, random, {milestone, signature, guaranteedRare}) {

@@ -1,4 +1,5 @@
 import { drawStormOrgan } from "./storm-organ.js";
+import { drawCrownKiln, drawThornCrown } from "./rift-landmarks.js";
 import { drawGiantShackle } from "./giant-shackle.js";
 import { drawBurialThrone } from "./burial-throne.js";
 import { drawSluiceGate } from "./sluice-gate.js";
@@ -506,7 +507,8 @@ export function paintMine(c, map, mine, lights, tracks) {
     const kind = skin.sprites[feature.kind]
       ? feature.kind
       : theme.setPieces[i % theme.setPieces.length];
-    const source = skin.featureLights?.[kind] ?? [4,42,65];
+    const source = feature.kind === "crown-kiln" ? [48,49,66] :
+      feature.kind === "thorn-crown" ? [48,35,56] : skin.featureLights?.[kind] ?? [4,42,65];
     // Light from a raised fixture spreads across its landing. Ground the
     // machinery in that pool before painting the upright sprite.
     c.save();
@@ -524,6 +526,8 @@ export function paintMine(c, map, mine, lights, tracks) {
     c.fillRect(-43,-43,86,86);
     c.restore();
     if (feature.kind === "giant-shackle") drawGiantShackle(c, px, py);
+    else if (feature.kind === "crown-kiln") drawCrownKiln(c, px, py);
+    else if (feature.kind === "thorn-crown") drawThornCrown(c, px, py);
     else if (feature.kind === "storm-organ") drawStormOrgan(c, px, py);
     else if (feature.kind === "burial-throne") drawBurialThrone(c, px, py);
     else if (feature.kind === "sluice-gate") drawSluiceGate(c, px, py);

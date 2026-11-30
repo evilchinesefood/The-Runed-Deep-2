@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { attack, createGame, enterFromTown, enterRift, heal, leaveRift, portal, riftAvailable, useCurrentStairs } from "../src/descent/game.js";
-import { activeRiftId, restoreKeeperBests, riftAccess, RIFT_TIERS } from "../src/descent/rift.js";
-import { GEAR_CATALOG, rollGear, rollStrongboxGear } from "../src/descent/gear-catalog.js";
+import { activeRiftId, campaignSeals, restoreKeeperBests, riftAccess, RIFT_TIERS } from "../src/descent/rift.js";
+import { GEAR_CATALOG, riftWeaponRange, rollGear, rollStrongboxGear } from "../src/descent/gear-catalog.js";
 
 import { roll } from "../src/descent/random.js";
 
@@ -41,6 +41,8 @@ function clear(state, id, tier, extraTurns = 0) {
       cut:["cut-lancer","cut-charger","sluice-warden"],
       barrow:["barrow-bombardier","barrow-chanter","cairn-king"],
       cloister:["cloister-slinger","cloister-charger","rime-cantor"],
+      glassworks:["glassworks-lancer","glassworks-bombardier","kiln-regent"],
+      stormroot:["stormroot-charger","stormroot-chanter","briar-matron"],
     };
     assert.equal(foe.kind,kinds[id][stage]);
     if (stage === 2) {
@@ -55,7 +57,8 @@ function clear(state, id, tier, extraTurns = 0) {
     assert.ok(kill.events.some(event => event.type === "rift-reward" && event.riftId === id));
     const drop = state.mine.drops.find(drop => drop.id.startsWith("rift-loot-"));
     assert.ok(GEAR_CATALOG[drop.item.style]);
-    assert.equal(drop.item.level,RIFT_TIERS[tier - 1].itemLevel);
+    const firstTierLevel = {glassworks:17,stormroot:21}[id] ?? 4;
+    assert.equal(drop.item.level,firstTierLevel + (tier - 1) * 4);
     if (stage === 2) assert.ok(["rare","unique","set"].includes(drop.item.rarity));
     Object.assign(state.hero,state.mine.exit);
     assert.ok(useCurrentStairs(state).ok);
@@ -190,3 +193,52 @@ test("Cantor rewards use the same jewelry, rune and unique rolls as Cloister str
   for (const id of ["hailstone","stormglass"]) assert.ok(uniques.has(id));
   for (const id of ["shard","conduit","storm"]) assert.ok(runes.has(id));
 });
+
+test("late Rift clears keep separate tier records, award no campaign seals and resume the same mine tile", () => {
+  let state = townFromSection("stormroot");
+  const home = tile(state.returnTile), mine = structuredClone(state.mine);
+  for (const id of ["glassworks","stormroot"]) {
+    for (const {tier} of RIFT_TIERS) {
+      entrance(state);
+      assert.equal(enterRift(state,tier+1,id).ok,false);
+      state = clear(state,id,tier,0);
+      assert.equal(state.lastHaul.previousKeeperTurns,null);
+      assert.equal(state.lastHaul.bestKeeperTurns,1);
+      assert.equal(state.lastHaul.sealEarned,undefined);
+      assert.deepEqual(riftAccess(state,id),{selected:tier,unlocked:Math.min(5,tier+1)});
+    }
+    if (id === "glassworks") assert.deepEqual(riftAccess(state,"stormroot"),{selected:1,unlocked:1});
+  }
+  state = clear(state,"glassworks",1,1);
+  assert.equal(state.lastHaul.keeperTurns,2);
+  assert.equal(state.lastHaul.previousKeeperTurns,1);
+  assert.equal(state.lastHaul.bestKeeperTurns,1);
+  assert.deepEqual(riftAccess(state,"stormroot"),{selected:5,unlocked:5});
+  assert.equal(state.riftsById.stormroot.keeperTurnsByTier[1],1);
+  assert.deepEqual(campaignSeals(state),[]);
+  assert.deepEqual(state.mine,mine);
+  assert.ok(portal(state).ok);
+  assert.deepEqual(tile(state.hero),home);
+});
+
+for (const [id, depth] of [["glassworks",17],["stormroot",21]]) {
+  test(id + " rewards use ordinary regional loot weights at its own starting level", () => {
+    const state = townFromSection(id);
+    const mine = state.mine;
+    assert.ok(enterRift(state,1,id).ok);
+    assert.equal(state.floor,depth);
+    const normal = {...state, mine, rift:undefined};
+    const inRift = {rng:30}, inMine = {rng:30}, samples = [];
+    for (let i=0;i<300;i++) {
+      const item = rollStrongboxGear(state,"reward",n=>roll(inRift,n));
+      assert.deepEqual(item,rollStrongboxGear(normal,"reward",n=>roll(inMine,n)));
+      samples.push(item);
+    }
+    const families = id === "glassworks" ? ["kiln-breaker","grip-gloves"] : ["briar-buckler","iron-buckler"];
+    for (const family of families) assert.ok(samples.some(item=>item.style === family));
+    assert.ok(samples.some(item=>item.rune === (id === "glassworks" ? "tinder" : "iron")));
+    state.kills = 11;
+    assert.deepEqual(riftWeaponRange(state,1,id),{min:3+2*depth, max:6+2*depth+(id === "glassworks" ? 1 : 0)});
+    assert.equal(riftWeaponRange(state,5,id).min,3+2*(depth+16));
+  });
+}

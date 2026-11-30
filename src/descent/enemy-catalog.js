@@ -73,6 +73,30 @@ const entries = {
     chanter: ["Rime Lens Adept", 14, 7, {chanter:"cold"}],
     keeper: ["Ephemeris Keeper", 30, 9],
   },
+  saltwake: {
+    rat: ["Brine Otter", 12, 5],
+    raider: ["Salt Reaver", 18, 6],
+    skitter: ["Pearlback Crab", 10, 6],
+    brute: ["Saltstone Bearer", 28, 7],
+    slinger: ["Shell Slinger", 13, 6],
+    lancer: ["Tide Harpooner", 17, 7],
+    bombardier: ["Brine Flasker", 14, 7, {bombardier:"cold"}],
+    charger: ["Tusked Sea Bull", 21, 8],
+    chanter: ["Undertide Singer", 15, 8, {chanter:"cold"}],
+    keeper: ["Salt Cellar Keeper", 32, 10],
+  },
+  gloamvault: {
+    rat: ["Gilt Weasel", 12, 5],
+    raider: ["Coin Warden", 19, 6],
+    skitter: ["Dieback Beetle", 10, 7],
+    brute: ["Bullion Porter", 29, 7],
+    slinger: ["Blankshot Slinger", 14, 6],
+    lancer: ["Assay Pike", 18, 7],
+    bombardier: ["Crucible Caster", 15, 8, {bombardier:"fire"}],
+    charger: ["Stamping Ox", 22, 8],
+    chanter: ["Tally Priest", 16, 8],
+    keeper: ["Bullion Keeper", 34, 10],
+  },
   cloister: {
     rat: ["Rime Rat", 8, 3],
     raider: ["Vesper Warden", 14, 3],
@@ -125,7 +149,16 @@ const chaincutter = {
   theme:"barrow", hp:112, damage:11,
 };
 
+const deepRiftBosses = {
+  "kiln-regent": {id:"kiln-regent",name:"Kiln Regent",role:"kiln-regent",silhouette:"brute",
+    theme:"glassworks",hp:106,damage:10,elements:{"furnace-lanes":"fire","cross-draft":"fire"}},
+  "briar-matron": {id:"briar-matron",name:"Briar Matron",role:"briar-matron",silhouette:"chanter",
+    theme:"stormroot",hp:116,damage:11},
+};
+
 export function enemyDefinition(enemyOrKind) {
+  const kind = enemyOrKind?.kind ?? enemyOrKind;
+  if (Object.hasOwn(deepRiftBosses,kind)) return deepRiftBosses[kind];
   if ((enemyOrKind?.kind ?? enemyOrKind) === chaincutter.id) return chaincutter;
   if ((enemyOrKind?.kind ?? enemyOrKind) === rimeCantor.id) return rimeCantor;
   if ((enemyOrKind?.kind ?? enemyOrKind) === cairnKing.id) return cairnKing;
@@ -150,6 +183,8 @@ const favored = {
   stormroot: ["skitter", "charger", "bombardier", "brute"],
   observatory: ["slinger", "lancer", "chanter", "raider"],
   cloister: ["slinger", "lancer", "chanter", "skitter"],
+  saltwake: ["skitter", "lancer", "bombardier", "chanter"],
+  gloamvault: ["brute", "raider", "slinger", "charger"],
 };
 
 export function floorEnemies(style, sectionFloor, spawns, caches, random) {

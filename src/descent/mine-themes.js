@@ -75,7 +75,7 @@ export const MINE_THEMES = {
     layout: { network: "cloister", caverns: 1, flooded: false, rail: false },
     setPieces: ["vesper-bell", "rose-window"],
     props: ["votive-tree", "choir-stall"],
-    trap: "ice-thorns",
+    trap: "ice-thorns", trapElement: "cold",
     trapName: "Ice thorns",
   },
   glassworks: {
@@ -89,7 +89,7 @@ export const MINE_THEMES = {
     },
     layout: {network:"glassworks", caverns:3, flooded:true, rail:false},
     setPieces:["pot-furnace","casting-bed"], props:["glass-batch","blowpipes"],
-    trap:"flash-vent", trapName:"Flash vent",
+    trap:"flash-vent", trapElement:"fire", trapName:"Flash vent",
   },
   stormroot: {
     title: "Stormroot Hollows", region: "Beneath the mountain",
@@ -117,9 +117,36 @@ export const MINE_THEMES = {
     setPieces:["armillary","star-lens"], props:["ephemeris","sight-vane"],
     trap:"dial-blades", trapName:"Dial blades",
   },
+  saltwake: {
+    title: "Saltwake Grotto", region: "Beneath the mountain",
+    minFloors: 3, maxFloors: 5, skin: "saltwake", enemyRoster: "saltwake",
+    loot: {
+      hint: "Coldward coats, Tideglass Glaives and Rime Runes",
+      slots: {torso:4, weapon:2}, families: {"tide-coat":6, "tide-glaive":6},
+      affixes: {coldward:6}, runeChance:16, runes: {rime:4},
+    },
+    layout: {network:"saltwake", caverns:5, flooded:true, rail:false},
+    setPieces:["salt-fan", "tide-bell"], props:["gauging-pole", "brine-jar"],
+    trap:"brine-spout", trapName:"Brine spout", trapElement:"cold",
+  },
+  gloamvault: {
+    title: "Gloamvault Mint", region: "Beneath the mountain",
+    minFloors: 3, maxFloors: 5, skin: "gloamvault", enemyRoster: "gloamvault",
+    loot: {
+      hint: "Barrow Cleavers, Jötunn’s Wedge and Keen gear",
+      slots: {weapon:3, ring:3}, families: {"barrow-cleaver":6, "ember-maul":3},
+      uniques: {breaker:6}, affixes: {keen:6, mighty:3},
+    },
+    layout: {network:"gloamvault", caverns:1, flooded:false, rail:true},
+    setPieces:["screw-press", "assay-balance"], props:["die-rack", "bullion-tray"],
+    trap:"die-teeth", trapName:"Die teeth",
+  },
 };
 
-export const MINE_SEQUENCE = ["winch", "cut", "barrow", "cloister", "glassworks", "stormroot", "observatory"];
+export const MINE_SEQUENCE = ["winch", "cut", "barrow", "cloister", "glassworks", "stormroot", "observatory", "saltwake", "gloamvault"];
+
+export const MINE_TRAPS = Object.fromEntries(Object.values(MINE_THEMES).map(theme =>
+  [theme.trap, {name:theme.trapName, element:theme.trapElement}]));
 
 export function getMineTheme(id) {
   const theme = MINE_THEMES[id];

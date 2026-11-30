@@ -1,9 +1,11 @@
+import { MINE_TIERS, clearMineTier, mineAccess, mineTier, restoreMineTiers } from "./mine-difficulty.js";
 import { outfitterRack, refreshOutfitter } from "./outfitter.js";
 import { salvagePackedItem } from "./marked-salvage.js";
 import { countHaulHit } from "./haul-combat.js";
 import { effectiveMineFloor, endlessDescent, endlessProgress, ENDLESS_FLOORS } from "./endless.js";
 import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import { activeRiftId, activeRiftTier, campaignComplete, campaignSeals, makeRiftMine, riftAccess, riftCampaign, riftDefinition, RIFTS, SEAL_RIFTS, RIFT_DEPTH, RIFT_TIERS, unlockNextRiftTier } from "./rift.js";
+import { releaseDeepRiftAttack, removeKilnNewt } from "./deep-rift-attacks.js";
 import { planEnemyAttack, recoversAfter } from "./enemy-attacks.js";
 import { ENEMY_ROSTERS, enemyDefinition, floorEnemies } from "./enemy-catalog.js";
 import { SPELLS, spellDamage } from "./spells.js";
@@ -16,9 +18,9 @@ import { roll } from "./random.js";
 import { knownSpellIds } from "./spell-learning.js";
 import { awardExperience, ensureProgression } from "./progression.js";
 import { syncVitals } from "./hero-vitals.js";
-import { randomLootSlot, rollGear, rollGuardianGear, rollStrongboxGear } from "./gear-catalog.js";
+import { ordinaryWeaponRange, randomLootSlot, rollGear, rollGuardianGear, rollStrongboxGear } from "./gear-catalog.js";
 import { mineLayout } from "./mine-layout.js";
-import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
+import { getMineTheme, MINE_TRAPS, MINE_SEQUENCE } from "./mine-themes.js";
 import {
   buildStats,
   SLOT_LABELS,
@@ -84,6 +86,17 @@ function newDescent(rng, difficulty = "normal", modifier = "none") {
   };
 }
 
+function huntStartFloor(descent, region) {
+  const index = descent.styles.indexOf(region);
+  return descent.firstFloor + descent.lengths.slice(0, index).reduce((total, length) => total + length, 0);
+}
+
+export function mineHuntPreview(state, region, tierId) {
+  const descent = newDescent({rng:state.rng});
+  const floor = huntStartFloor(descent, region);
+  return {floor, ...ordinaryWeaponRange(floor, tierId)};
+}
+
 export function mineProgress(state) {
   const { lengths, firstFloor } = state.descent;
   const totalFloors = lengths.reduce((total, n) => total + n, 0);
@@ -118,7 +131,7 @@ function makeMine(state, rng = state) {
   const enemies = spawns.map(({ x, y }, i) => {
     const enemy = roster[i];
     const normalHp = enemy.hp + 3 * (effectiveMineFloor(state) - 1);
-    const maxHp = state.descent.difficulty === "hard" ? Math.ceil(normalHp * 1.5) : normalHp;
+    const maxHp = Math.ceil(normalHp * mineTier(state.descent.difficulty).lifeMultiplier);
     return { x, y, id:"foe-" + i, kind:enemy.id, name:enemy.name, hp:maxHp, maxHp };
   });
   if (activeMineModifier(state) === "elite") {
@@ -141,6 +154,7 @@ function makeMine(state, rng = state) {
 }
 
 export function upgradeMineLayout(state) {
+  restoreMineTiers(state);
   if (!state.riftProgress && (state.riftDifficulty || state.lastHaul?.rift === "cleared" || (state.rift && activeRiftId(state) === "winch"))) state.riftProgress = {...riftAccess(state)};
   // Upgrade the saved mine behind a side trip, leaving the arena untouched.
   const campaign = (state.rift || state.endless) ? (state.rift ?? state.endless).checkpoint : state;
@@ -235,6 +249,7 @@ export function upgradeMineLayout(state) {
 export function createGame(seed = Date.now()) {
   const state = {
     version: 1,
+    mineTiers: {},
     rng: seed >>> 0,
     area: "town",
     floor: 1,
@@ -495,7 +510,7 @@ function enemyHit(state, e, base, stats, events, element) {
   }
   const modifierDamage = activeMineModifier(state) === "blood" ? 3 : e.mineElite ? 2 : 0;
   const hit = resistedHit(base + modifierDamage + Math.floor((effectiveMineFloor(state) - 1) / 2) +
-    (state.rift ? RIFT_TIERS[activeRiftTier(state) - 1].damageBonus : state.descent.difficulty === "hard" ? 2 : 0) - stats.armor -
+    (state.rift ? RIFT_TIERS[activeRiftTier(state) - 1].damageBonus : mineTier(state.descent.difficulty).damageBonus) - stats.armor -
     (spellActive(state, "shield") ? SPELLS.shield.power : 0), stats, element);
   state.hero.hp = Math.max(0, state.hero.hp - hit.amount);
   events.push({
@@ -581,6 +596,7 @@ function enemyTurn(state, events) {
       }
       events.push({ ...event, hit });
       if (recoversAfter(intent.attack)) e.recovering = true;
+      releaseDeepRiftAttack(state, e, intent.attack, canStep, occupiedAt, events);
       if (definition.role === "chaincutter")
         e.nextChainAttack = intent.attack === "chain-rake" ? "shearfall" : "chain-rake";
       if (definition.role === "rime-cantor")
@@ -604,10 +620,10 @@ function enemyTurn(state, events) {
       continue;
     }
     if (canStep(e, state.hero)) {
-      if (["chaincutter","cairn-king","rime-cantor"].includes(definition.role)) continue; // Leave a trapped hero time to reposition.
+      if (["chaincutter","cairn-king","rime-cantor","kiln-regent","briar-matron"].includes(definition.role)) continue; // Leave a trapped hero time to reposition.
       const death = enemyHit(state, e, definition.damage, stats, events, definition.elements?.melee);
       if (death) return death;
-    } else {
+    } else if (!e.kilnTether) {
       const next = route(map, e, state.hero, occupied, true)[0];
       if (next) moveEnemy(state,e, next, events);
     }
@@ -657,9 +673,10 @@ function startRift(state, id, tier) {
   state.reachedThemes = [...reachedThemes(state)];
   state.rift = {id, stage:0, tier, cleared:false, checkpoint};
   if (mine.enemies[0].riftRank === "boss") state.rift.keeperEntryTurn = state.turn;
-  state.descent = {difficulty:tier > 1 ? "hard" : "normal", styles:[mine.style], lengths:[destination.encounters.length], firstFloor:RIFT_DEPTH, visited:{}};
+  const depth = destination.depth ?? RIFT_DEPTH;
+  state.descent = {difficulty:tier > 1 ? "hard" : "normal", styles:[mine.style], lengths:[destination.encounters.length], firstFloor:depth, visited:{}};
   state.mine = mine;
-  state.floor = RIFT_DEPTH;
+  state.floor = depth;
   state.area = "mine";
   state.returnTile = null;
   state.haul = null;
@@ -784,15 +801,27 @@ export function enterFromTown(state, mode = "continue", startTheme = MINE_SEQUEN
   if (state.area !== "town" || at(TOWN_MAP, state.hero.x, state.hero.y) !== "E")
     return result(false, "Walk to the mine entrance.");
   if (mode === "continue") return enterMine(state, true);
-  if (!["normal", "hard"].includes(mode)) return result(false, "Choose a difficulty.");
+  const tier = MINE_TIERS.find(t => t.id === mode);
+  if (!tier) return result(false, "Choose a difficulty.");
   if (!Object.hasOwn(MINE_MODIFIERS, modifier)) return result(false, "Choose a mine modifier.");
   const reached = reachedThemes(state);
   if (!MINE_SEQUENCE.includes(startTheme) || !reached.has(startTheme))
     return result(false, "Reach that mine section before starting a hunt there.");
+  const access = mineAccess(state, startTheme);
+  if (tier.tier > access.unlocked)
+    return result(false, "Clear the previous tier in " + getMineTheme(startTheme).title + " first.");
+  const records = restoreMineTiers(state);
+  records[startTheme] = {...access, selected:tier.tier};
   state.reachedThemes = [...reached];
   state.descent = newDescent(state, mode, modifier);
-  const section = state.descent.styles.indexOf(startTheme);
-  state.floor = state.descent.firstFloor + state.descent.lengths.slice(0, section).reduce((sum, n) => sum + n, 0);
+  if (tier.tier > 2) {
+    // Freeze this hunt's eligible tier in every region. Unlocks earned below
+    // become choices for future hunts, including when backtracking on stairs.
+    state.descent.regionDifficulties = Object.fromEntries(MINE_SEQUENCE.map(region => [
+      region, MINE_TIERS[Math.min(tier.tier, mineAccess(state, region).unlocked) - 1].id,
+    ]));
+  }
+  state.floor = huntStartFloor(state.descent, startTheme);
   state.deepest = Math.max(state.deepest, state.floor);
   state.mine = makeMine(state);
   state.returnTile = null;
@@ -860,7 +889,8 @@ function useStairs(state, down) {
     if (down) {
       state.reachedThemes = [...reachedThemes(state)];
       state.floor = 1;
-      state.descent = newDescent(state, descent.difficulty ?? "normal", descent.modifier);
+      state.descent = newDescent(state, descent.regionDifficulties?.[MINE_SEQUENCE[0]] ?? descent.difficulty ?? "normal", descent.modifier);
+      if (descent.regionDifficulties) state.descent.regionDifficulties = descent.regionDifficulties;
       state.mine = makeMine(state);
       ensureEarlyGear(state);
       return result(
@@ -875,6 +905,8 @@ function useStairs(state, down) {
   state.floor = next;
   outing(state).floor = Math.max(outing(state).floor, next);
   if (!state.endless) state.deepest = Math.max(state.deepest, next);
+  if (descent.regionDifficulties)
+    descent.difficulty = descent.regionDifficulties[mineProgress(state).style] ?? "hard";
   state.mine = descent.visited[next] || makeMine(state);
   delete descent.visited[next];
   if (!state.endless && !state.reachedThemes?.includes(state.mine.style)) state.reachedThemes = [...reachedThemes(state)];
@@ -904,7 +936,7 @@ function resolveMineTile(state, x, y, approach, events) {
     }
     trap.spent = true;
     const stats = buildStats(state);
-    const element = {"ice-thorns":"cold", "flash-vent":"fire"}[trap.kind];
+    const element = MINE_TRAPS[trap.kind]?.element;
     const hit = resistedHit(4 + Math.floor((effectiveMineFloor(state) - 1) / 2) - stats.armor, stats, element);
     state.hero.hp = Math.max(0, state.hero.hp - hit.amount);
     events.push({ type: "trap", kind: trap.kind, target: "hero", ...hit, x, y });
@@ -1053,9 +1085,14 @@ function spoils(state, enemy, events) {
 function awardKill(state, enemy, stats, events) {
   if (stats.reaping) state.hero.reapingStreak = Math.min(5,(state.hero.reapingStreak ?? 0)+1);
   else delete state.hero.reapingStreak;
+  if (!state.rift && !state.endless) restoreMineTiers(state);
   state.mine.enemies = state.mine.enemies.filter(e => e !== enemy);
-  if (!state.rift && !state.mine.enemies.length) refreshOutfitter(state, true);
-  events.push({type: "kill", target: enemy.id, ...point(enemy), kind: enemy.kind});
+  if (!state.rift && !state.mine.enemies.length) {
+    refreshOutfitter(state, true);
+    const unlocked = !state.endless && clearMineTier(state);
+    if (unlocked) events.push(unlocked);
+  }
+  events.push({type: "kill", target: enemy.id, ...point(enemy), kind: enemy.kind, name: enemy.name});
   const chest = state.mine.caches?.find(c => c.kind === "strongbox" && !c.claimed && c.guardId === enemy.id);
   if (chest) {
     chest.unlocked = true;
@@ -1084,6 +1121,7 @@ function awardKill(state, enemy, stats, events) {
     state.mine.drops.unshift({...point(enemy), id, item, earned:true});
     events.push({type:"drop", ...point(enemy), id, kind:dropFigure(item)}, {type:"rift-reward", riftId:activeRiftId(state), rank:enemy.riftRank, name:item.name});
     if (boss) {
+      removeKilnNewt(state, enemy, events);
       if (Number.isInteger(state.rift.keeperEntryTurn)) state.rift.keeperTurns = state.turn - state.rift.keeperEntryTurn;
       if (activeRiftId(state) === "binding") {
         if (!campaignComplete(state)) state.rift.campaignCompleted = true;

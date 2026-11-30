@@ -1,3 +1,4 @@
+import { mineTier } from "./mine-difficulty.js";
 import { combatCamera, drawEnemyIndicators } from "./combat-camera.js";
 import { setWorkbench, workbenchItem } from "./workbench.js";
 import { eyeIcon, watchItemControls } from "./gear-watch-ui.js";
@@ -189,7 +190,7 @@ function hud() {
     const progress = game.mineProgress(state);
     const theme = getMineTheme(progress.style);
     $("region").textContent =
-      (theme.region ?? "Mines") + (state.descent.difficulty === "hard" ? " · Hard" : "") + " · Floor " +
+      mineTier(state.descent.difficulty).label + " · Floor " +
       state.floor +
       " / " +
       (state.descent.firstFloor + progress.totalFloors - 1);
@@ -223,7 +224,7 @@ function hud() {
   $("portal-reason").hidden = !$("portal").disabled;
 }
 function apply(result) {
-  if (result.message) tell(result.message);
+  let notice = result.message;
   const now = performance.now(),
     map = game.mapOf(state);
   if (lastScene !== map) {
@@ -232,20 +233,27 @@ function apply(result) {
   }
   const events = result.events ?? [];
   const blasts = events.filter(e=>e.type==="detonate").length;
-  if (blasts) tell(blasts === 1 ? "Detonation · burning foe exploded" : "Chain detonation · " + blasts + " blasts");
-  else if (events.some(e=>e.type==="ignite")) tell("Ignited · burns for 2 turns");
+  if (blasts) notice = blasts === 1 ? "Detonation · burning foe exploded" : "Chain detonation · " + blasts + " blasts";
+  else if (events.some(e=>e.type==="ignite" && e.via==="kiln")) notice = "The vents light the Cinder Newt.";
+  else if (events.some(e=>e.type==="ignite")) notice = "Ignited · burns for 2 turns";
   const riftLoot = events.find(e => e.type === "rift-reward");
-  if (riftLoot) tell(riftLoot.name + (riftLoot.rank === "boss" ? " earned. Claim your haul." : " earned. The stairs are open."));
+  if (riftLoot) notice = riftLoot.name + (riftLoot.rank === "boss" ? " earned. Claim your haul." : " earned. The stairs are open.");
   const eliteLoot = events.find(e => e.type === "elite-reward");
-  if (eliteLoot) tell("Elite Hunt reward · " + eliteLoot.name);
+  if (eliteLoot) notice = "Elite Hunt reward · " + eliteLoot.name;
   const warden = events.find(event => event.type === "depth-warden");
-  if (warden) tell("Depth Warden defeated. Take the downstairs to clear this depth.");
+  if (warden) notice = "Depth Warden defeated. Take the downstairs to clear this depth.";
   const level = events.findLast(e => e.type === "level");
   if (level) {
     const talent = events.some(event => event.type === "level" && event.talent);
     const reward = riftLoot ? riftLoot.name + " earned. " : events.some(event => event.type === "key") ? "Strongbox unlocked. " : "";
-    tell(reward + "Level " + level.level + "! " + (talent ? "Talent and attribute point ready in Pack." : "Attribute point ready in Pack."));
+    notice = reward + "Level " + level.level + "! " + (talent ? "Talent and attribute point ready in Pack." : "Attribute point ready in Pack.");
   }
+  const mineUnlock = events.find(event => event.type === "mine-tier");
+  if (mineUnlock) {
+    const unlocked = getMineTheme(mineUnlock.region).title + " Tier " + mineUnlock.tier + " unlocked.";
+    notice = notice ? notice + " " + unlocked : unlocked;
+  }
+  if (notice) tell(notice);
   if (!events.some((event) => event.type === "death")) {
     for (const event of events) frames.push({ ...event, start: now });
   }
@@ -857,7 +865,7 @@ function menu() {
     } else if (state.area === "mine") {
       const progress = game.mineProgress(state);
       const theme = getMineTheme(progress.style);
-      stat(theme.title, "Floor " + progress.sectionFloor + " of " + progress.sectionLength);
+      stat(theme.title, mineTier(state.descent.difficulty).label + " · Floor " + progress.sectionFloor + " of " + progress.sectionLength);
       const rule = activeMineModifier(state);
       if (rule !== "none") stat(MINE_MODIFIERS[rule].name, MINE_MODIFIERS[rule].description);
 
@@ -975,7 +983,10 @@ async function walk(x, y, { after, knownRoute, followCorridor = false, onArrival
   if (trail.length) tell("Walking…");
   while (trail.length) {
     const tile = trail[0];
-    if (corridor && decisionAt(state.mine, tile.x, tile.y) && (tile.x !== x || tile.y !== y)) {
+    // A fresh tap beyond an adjacent door opens it. Automatic corridor travel
+    // still stops on the approach, and opening the door ends this move.
+    const openDoor = corridor && tile === route[0] && state.mine.map[tile.y]?.[tile.x] === "+";
+    if (corridor && !openDoor && decisionAt(state.mine, tile.x, tile.y) && (tile.x !== x || tile.y !== y)) {
       trail = [];
       tell("Choose your next move.");
       return;
@@ -1048,6 +1059,13 @@ function act(x, y, tap = true) {
     }
     const drop = state.mine.drops.find((d) => d.x === x && d.y === y);
     if (drop && game.visibleAt(state, x, y)) {
+      const marked = (x, y) => dangerTiles.some(tile => tile.x === x && tile.y === y);
+      if (chebyshev(h, drop) === 1 && marked(h.x, h.y) && !marked(x, y) &&
+          game.pathTo(state, x, y).length === 1 && !"<>".includes(state.mine.map[y][x])) {
+        facing = { x: x - h.x, y: y - h.y };
+        apply(game.step(state, x, y));
+        return;
+      }
       if (chebyshev(h, drop) <= 1) inspectPile(x, y);
       else walk(x, y, { after: () => inspectPile(x, y) });
       return;
@@ -1238,6 +1256,7 @@ function draw(time) {
       const looking = e.intent?.target ?? blow?.aim ?? state.hero;
       drawFigure(ctx, enemyDefinition(e)?.id ?? "kobold", ex * 32, ey * 32, time, {
         intent: e.intent,
+        recovering: e.recovering,
         facing: { x: looking.x - e.x, y: looking.y - e.y },
         hit: at(hit, 230),
         swing: at(blow, 240),

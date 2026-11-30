@@ -144,6 +144,78 @@ const cloister = [
   },
 ];
 
+const glassworks = [
+  {
+    title:"Blowpipe Gallery",
+    rows:[
+      "###############", "###############", "###..##########",
+      "##......>...###", "##...w...@...##", "###..ww......##",
+      "####.ww==w..###", "###...w.....###", "##...<.....####",
+      "###......######", "####....#######", "###############",
+    ],
+    feature:{x:8,y:2,kind:"casting-bed"},
+    props:[{x:3,y:6,kind:"blowpipes"},{x:12,y:7,kind:"glass-batch"}],
+  },
+  {
+    title:"The Quenching Pits",
+    rows:[
+      "###############", "###############", "#######...#####",
+      "###........>###", "##....@......##", "##.......ww..##",
+      "##ww==wwwww..##", "##ww..w......##", "##...<.....####",
+      "####......#####", "######...######", "###############",
+    ],
+    feature:{x:4,y:2,kind:"pot-furnace"},
+    props:[{x:1,y:5,kind:"glass-batch"},{x:11,y:8,kind:"blowpipes"}],
+  },
+  {
+    title:"The Crown Kiln",
+    rows:[
+      "###############", "###############", "###############",
+      "###........w###", "##ww...@....w##", "#ww..........w#",
+      "#w...........w#", "##..........w##", "##.....<....>##",
+      "###.........###", "#####....######", "###############",
+    ],
+    feature:{x:7,y:2,kind:"crown-kiln"},
+    props:[{x:2,y:3,kind:"blowpipes"},{x:12,y:3,kind:"glass-batch"}],
+  },
+];
+
+const stormroot = [
+  {
+    title:"The Split Antler Ford",
+    rows:[
+      "###############", "###############", "#########..####",
+      "###........>###", "##......@....##", "#..www.......##",
+      "#wwww==ww..####", "##w....w....###", "###...<......##",
+      "####.......####", "#####...#######", "###############",
+    ],
+    feature:{x:6,y:2,kind:"root-bridge"},
+    props:[{x:2,y:8,kind:"shelf-caps"},{x:11,y:6,kind:"sap-spile"}],
+  },
+  {
+    title:"The Sapwell",
+    rows:[
+      "###############", "###############", "####...########",
+      "###.......>..##", "##.....@....###", "##........w..##",
+      "###..##...ww.##", "#...www=ww...##", "##.....=....###",
+      "###...<....####", "#####....######", "###############",
+    ],
+    feature:{x:10,y:2,kind:"amber-heart"},
+    props:[{x:5,y:6,kind:"sap-spile"},{x:12,y:4,kind:"shelf-caps"}],
+  },
+  {
+    title:"Under the Thorn Crown",
+    rows:[
+      "###############", "###############", "###############",
+      "#####.....#####", "##w.........w##", "#ww....@....ww#",
+      "#w...........w#", "#............w#", "##.....<....>##",
+      "###.........###", "######...######", "###############",
+    ],
+    feature:{x:7,y:2,kind:"thorn-crown"},
+    props:[{x:4,y:3,kind:"shelf-caps"},{x:10,y:3,kind:"sap-spile"}],
+  },
+];
+
 const binding = [{
   style:"barrow", title:"The Last Binding",
   rows:[
@@ -156,7 +228,7 @@ const binding = [{
   props:[{x:4,y:3,kind:"urns"}, {x:10,y:3,kind:"votives"}],
 }];
 
-const chambers = {winch, cut, barrow, cloister, binding};
+const chambers = {winch, cut, barrow, cloister, glassworks, stormroot, binding};
 
 export function createRiftRoom(stage, id = "winch") {
   const chamber = chambers[id]?.[stage];

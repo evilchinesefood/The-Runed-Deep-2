@@ -14,7 +14,7 @@ At the Resting Stag, open **Shared chest**. Deposit an item from your pack, swit
 
 ## Fighting in the mines
 
-Each of the seven sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
+Each of the nine sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
 
 | Incoming attack | How to read it |
 | --- | --- |
@@ -29,10 +29,12 @@ After the Cloister, the Glassworks adds three to five floors of volcanic glass, 
 
 **Elemental defenses.** Fireward and Coldward can roll on body armor, cloaks, rings, and neck gear. Each rolls 10–25% protection against its element. Matching pieces stack up to 75%. Resistance applies after armor and leaves at least 1 damage on a landed hit. In the Glassworks, Fireward helps against Flash Vents and the Firepot Hurler. In the Frostbound Cloister, Coldward helps against Ice Thorns and the Glass Slinger. The fresh-hunt screen shows your equipped resistance, attack warnings name the element, and Recent turns reports the damage your resistance prevented.
 
-After the Glassworks, two sections each span three to five generated floors:
+After the Glassworks, four sections each span three to five generated floors:
 
 - **Stormroot Hollows.** Amber sap marks the ancient roots above flooded cuts. Look for root snares on the approach to caches. Briar shields, Barbed gear, and Iron Runes are favored here. Fireward helps against the Pinepitch Hurler.
 - **Skallheim Observatory.** Brass instruments and star lenses line the galleries. Watch for dial blades and the Rime Lens Adept’s cold attack. Hunt here for Spirit torcs, Echoing cloaks, and Storm or Conduit Runes.
+- **Saltwake Grotto.** Cross dry ledges between brine pools. Pale salt fans mark the cavern walls. Brine spouts deal cold damage. Hunt here for Tidewarden Coats, Tideglass Glaives, Coldward and Rime Runes.
+- **Gloamvault Mint.** Follow bullion rails between presses and assay scales. Die teeth guard the work floor. Look for heavy cleavers, mauls and the Keen affix for a critical-hit build.
 
 A guard's chest contains double cache gold and a top-base item with at least two affixes, always rare or better. See the [strongbox reward rules](loot-progression.md). Visit the Resting Stag to preview and retrain your attributes. The first change is free, then each visit costs four gold per hero level when you confirm a change.
 
@@ -46,14 +48,16 @@ Portal to town and visit the mine entrance to choose a rift. Each has three figh
 | Drowned Cut | Reach the Drowned Cut in the mine | Fight an elite Eel Spearfisher in Reed Landing and an elite Breakwater Boar on Breakwater Bridge. In The Sluice Works, watch the Sluice Warden’s flood warning and step sideways into dry ground before the water hits. |
 | Barrow Breach | Reach Barrow Breach in the mine | Fight the elite Ash Urn Bearer and Grave Cantor. In The Crown Vault, cross the Cairn King’s marked burial ring to reach safe ground. When the grave cross forms underfoot, step diagonally out of it. |
 | Frostbound Cloister | Reach Frostbound Cloister below the mines | Face the elite Glass Slinger and Hoarfrost Ibex, then the Rime Cantor in The Storm Choir. Frost Chord marks crossing diagonals. Step sideways off Frost Chord, then diagonally into a gap in the lightning lattice when Storm Verse begins. Strike during the recovery turn. |
+| Glassworks | Reach the Glassworks | Defeat the Blowpipe Lancer and Firepot Hurler. In the Crown Kiln, leave the Regent’s glowing lanes before the vents fire. When the kiln opens, strike the Regent or detonate the burning Cinder Newt beside it. |
+| Stormroot Hollows | Reach Stormroot Hollows | Defeat the Stormroot Hart and Sap Seer. Under the Thorn Crown, cross the Matron’s forked root line and step through the open side of her thorn hedge. Strike while her branches droop. |
 
-| Rift tier | Enemy Life multiplier | Extra enemy hit damage | Drop item level |
-| --- | --- | --- | --- |
-| 1 | 1× | 0 | 4 |
-| 2 | 1.5× | 2 | 8 |
-| 3 | 2.25× | 5 | 12 |
-| 4 | 3.25× | 9 | 16 |
-| 5 | 4.5× | 14 | 20 |
+| Tier | Enemy Life | Extra hit damage | First four Rifts’ item level | Glassworks | Stormroot |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1× | 0 | 4 | 17 | 21 |
+| 2 | 1.5× | 2 | 8 | 21 | 25 |
+| 3 | 2.25× | 5 | 12 | 25 | 29 |
+| 4 | 3.25× | 9 | 16 | 29 | 33 |
+| 5 | 4.5× | 14 | 20 | 33 | 37 |
 
 The entrance previews the base damage a weapon can drop with on your selected tier and the next tier. Blacksmith upgrades and your hero’s attributes apply separately.
 
@@ -87,9 +91,21 @@ Each hero earns stronger stock by clearing harder mine floors. The rack refreshe
 
 Open **Menu → Compendium** to search affixes, spells, powers, runes, uniques, sets, talents, and stats. Watch an effect from its entry or from a piece of gear. Matching finds appear first in the pack and haul. Inspect a stronger weapon base to see what it would cost to overtake your current damage, and review marked salvage at the blacksmith. [Loot guide](loot-progression.md)
 
-The mine entrance offers **Continue** or a fresh hunt on Normal or Hard. Pick any section you have reached to begin at its first floor and hunt its favored gear. Hard grants enemies 50% more health and two extra points of damage before armor. Rolled weapon bases gain eight damage and rolled torso armor gains two protection. A fresh descent keeps your gear, purse and deepest record and replaces the previous floor layouts and portal.
+### Choose a mine tier
 
-For a fresh descent, choose one optional modifier before selecting Normal or Hard. **Elite Hunt** marks one foe per floor with a gold crown. It has double Life, hits for two additional damage before armor, and drops an extra item. **Blood Price** adds three damage to incoming enemy hits and gives Vampiric affixes and Blood Runes four times their usual selection weight on eligible gear. **None** uses the section’s ordinary rules. The choice stays with the mine through town visits, floor changes, death and reload. Rifts and the final chamber use their own rules.
+At the mine entrance, **Continue** resumes your existing floor. **Start a fresh descent** lets you choose a reached region and a difficulty. Each hero starts with Normal and Hard available in every reached region. Defeating the last enemy on a Hard floor unlocks Tier 3 in that region. Clear a Tier 3 floor for Tier 4, then a Tier 4 floor for Tier 5. You choose when to move up. If you descend into another region, its difficulty is capped at the tier you had unlocked there when the hunt began. Returning to your previous region restores its run tier. A mid-run unlock is available when you start another hunt.
+
+| Mine difficulty | Enemy Life | Extra hit damage before armor | Bonus item levels |
+| --- | ---: | ---: | ---: |
+| Normal (Tier 1) | 1× | 0 | 0 |
+| Hard (Tier 2) | 1.5× | +2 | +4 |
+| Tier 3 | 2.25× | +5 | +8 |
+| Tier 4 | 3.25× | +9 | +12 |
+| Tier 5 | 4.5× | +14 | +16 |
+
+The entrance previews enemy scaling and the base damage range of ordinary weapon drops on the opening floor. Compare your selected tier with the next one before spending a turn. A fresh descent keeps gear, gold, and your deepest-floor record. It replaces the old floor layouts, portal, and uncollected ground loot. Your Outfitter uses the strongest floor-and-tier clear you have earned, so easier hunts keep that stock quality.
+
+Choose one optional **mine modifier** separately. **Elite Hunt** marks one foe per floor with a gold crown. It has double Life, hits for two additional damage before armor, and drops an extra item. **Blood Price** adds three damage to incoming enemy hits and gives Vampiric affixes and Blood Runes four times their usual selection weight on eligible gear. **None** uses the section’s ordinary rules. The choice stays with the mine through town visits, floor changes, death and reload. Rifts and the final chamber use their own rules.
 
 At the **Rune Forge**, select a rank II preview to fuse two matching loose runes into one Rank II rune. See the [rune effects and fusion rules](loot-progression.md).
 

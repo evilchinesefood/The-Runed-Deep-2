@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createRiftRoom} from "../src/descent/rift-rooms.js";
+import {RIFTS} from "../src/descent/rift.js";
 
 test("every Rift chamber connects its entry, elite and exit, with escape tiles beside the fight", () => {
   const plans = new Set();
-  for (const id of ["winch","cut","barrow","cloister"]) for (let stage = 0; stage < 3; stage++) {
+  for (const id of Object.keys(RIFTS)) for (let stage = 0; stage < 3; stage++) {
     const room = createRiftRoom(stage,id);
     assert.equal(room.style,id);
     const {map,entry,spawn,exit} = room;
@@ -34,10 +35,10 @@ test("every Rift chamber connects its entry, elite and exit, with escape tiles b
     assert.ok(room.props.every(p => map[p.y][p.x] === "#"));
     assert.equal(map.flatMap(row => [...row]).filter(t => t === "@" || t === ">").length, 1);
   }
-  assert.equal(plans.size,12);
+  assert.equal(plans.size,Object.keys(RIFTS).length * 3);
 });
 
-for (const id of ["barrow","cloister"]) test(id + " boss chamber leaves off-axis refuge at entry and along the approach", () => {
+for (const id of ["barrow","cloister","glassworks","stormroot"]) test(id + " boss chamber leaves off-axis refuge at entry and along the approach", () => {
   const {map, spawn, entry} = createRiftRoom(2, id);
   for (const p of [entry, spawn]) {
     for (const dx of [-1, 1]) for (const dy of [-1, 1]) {

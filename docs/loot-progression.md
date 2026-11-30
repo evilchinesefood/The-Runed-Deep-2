@@ -6,11 +6,11 @@ The first kill gives the Copper Pick & Buckler. Every kill banks one or two piec
 
 Tool racks drop weapons. Defeating a Strongbox Keeper unlocks its chest. The strongbox pays double cache gold and drops a top-base item for its floor with at least two distinct affixes. Every reward is rare, set or unique. One box in three draws directly from eligible named uniques and set pieces, which also drop from ordinary enemies. Once opened, its gear is earned and returns to your pack if you die before collecting it.
 
-Item level equals floor depth, plus four on Hard. Higher item levels improve base values, affix ranges and the chances of exceptional rolls. Common items have zero affixes, enchanted one, rare and set items two, and uniques three. Each line rolls independently from a weighted, slot-eligible pool without duplicate affix IDs. A starred affix rolled double its usual magnitude. Curses can appear on any quality.
+Ordinary mine item level equals floor depth plus four for each tier above Normal, up to +16 on Tier 5. Higher item levels improve base values, affix ranges and the chances of exceptional rolls. Common items have zero affixes, enchanted one, rare and set items two, and uniques three. Each line rolls independently from a weighted, slot-eligible pool without duplicate affix IDs. A starred affix rolled double its usual magnitude. Curses can appear on any quality.
 
 ## Choose where to hunt
 
-At the mine entrance, **Start a fresh descent** shows each section’s favored loot. Reach a section once to start a future Normal or Hard descent there. Starting a hunt generates a fresh mine and clears the old portal and uncollected ground items. **Continue** resumes the existing descent. Older campaigns unlock the sections recorded in their current and visited floors.
+At the mine entrance, **Start a fresh descent** shows each section’s favored loot. Reach a section once to start a fresh descent there on any difficulty that hero has unlocked for the section. Starting a hunt generates a fresh mine and clears the old portal and uncollected ground items. **Continue** resumes the existing descent. Older campaigns unlock the sections recorded in their current and visited floors.
 
 | Hunting ground | More common finds |
 | --- | --- |
@@ -19,6 +19,10 @@ At the mine entrance, **Start a fresh descent** shows each section’s favored l
 | Barrow Breach | Cursed gear, burial armor and cleavers, Vampiric affixes and Blood Runes |
 | Frostbound Cloister | Rings, torcs and fitted Shard, Conduit and Storm Runes |
 | The Glassworks | Kiln Breakers, Glassblower’s Grips, Furnace Heart and fitted Tinder and Blast Runes |
+| Stormroot Hollows | Briar shields, Barbed gear, and Iron Runes |
+| Skallheim Observatory | Spirit torcs, Echoing cloaks, and Storm or Conduit Runes |
+| Saltwake Grotto | Tidewarden Coats, Tideglass Glaives, Coldward and fitted Rime Runes |
+| Gloamvault Mint | Barrow Cleavers, Ember Mauls, Jötunn’s Wedge, Keen and Mighty |
 
 These preferences apply when equipment is generated. Every eligible family and rune can still appear in any section. Rolled equipment can arrive with a removable rune already fitted, including common gear. The chance of a fitted rune is 6% in Cinder Winch and Barrow Breach, 16% in Drowned Cut, 18% in the Glassworks and 22% in Frostbound Cloister. A curse rolls on 22% of Barrow gear and 6% elsewhere. Town affix rerolls use the standard pool.
 
@@ -72,7 +76,7 @@ The **Briar Buckler** can drop from floor 1. Its Barbed Guard deals your full re
 
 ### Hunt a guardian signature
 
-Each of the four Rift guardians has a one-in-four direct roll for its own signature before the usual boss reward roll. You still earn one boss item. The entrance shows the signature and what it does before you pick a tier. The same uniques can drop from ordinary loot wherever their base family is eligible.
+Each of the six Rift guardians has a one-in-four direct roll for its own signature before the usual boss reward roll. You still earn one boss item. The entrance shows the signature and what it does before you pick a tier. The same uniques can drop from ordinary loot wherever their base family is eligible.
 
 | Rift | Signature | Power |
 | --- | --- | --- |
@@ -80,6 +84,8 @@ Each of the four Rift guardians has a one-in-four direct roll for its own signat
 | Drowned Cut | Sluice Pike | Melee strikes pierce the next two tiles behind the target for half damage. |
 | Barrow Breach | Cairnkeeper’s Mantle | Kills restore up to eight Life. |
 | Frostbound Cloister | Cantor’s Chime | Direct damaging spells freeze enemies they hit. |
+| Glassworks | Furnace Heart | Ignites surviving targets and detonates burning foes on a melee hit with its Kiln Breaker base. |
+| Stormroot Hollows | Thornwake | Retaliation kills burst onto adjacent enemies and can chain through a group. |
 
 ## Improve an item in town
 

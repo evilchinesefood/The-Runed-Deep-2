@@ -12,6 +12,8 @@ const adjacent = [
 const key = (x, y) => x + "," + y;
 
 const plans = {
+  saltwake: ["Ebb terraces", "The tidal hook", "Double strand"],
+  gloamvault: ["Bullion sidings", "Die exchanges", "Counting circuit"],
   stormroot: ["Taproot forks", "Sapwater bend", "Interwoven boughs"],
   observatory: ["Meridian hall", "Twin apertures", "Zodiac court"],
   glassworks: ["Furnace line", "Quenching bays", "Casting galleries"],
@@ -40,6 +42,31 @@ function workingGraph(random, network, planIndex, compact) {
     extend(0,1,0);
     const [dx,dy] = [[1,0],[0,1],[0,-1]][variant];
     extend(1,dx,dy);
+  } else if (network === "saltwake") {
+    // A crooked shoreline steps down through two coves. Dry shelves either
+    // lead to a blind inlet or rejoin the next stretch above the brine.
+    const shore = [[0,0], [1,0], [1,1], [2,1], [2,2], [3,2]];
+    shore.forEach(([col, row], i) => add(col, row, i ? i - 1 : undefined));
+    const upperShelf = extend(1, 1, 0), lowerShelf = extend(3, 1, 0);
+    extend(2, -1, 0);
+    if (variant >= 1) crosscuts.push([upperShelf, 3]);
+    if (variant === 2) crosscuts.push([lowerShelf, 5]);
+  } else if (network === "gloamvault") {
+    // Two long bullion sidings feed a scale house at their shared throat.
+    // Cross routes through the die rooms open in the later plans.
+    const gate = add(1, 0), scaleHouse = extend(gate, 0, 1);
+    const west = extend(scaleHouse, -1, 0), east = extend(scaleHouse, 1, 0);
+    const westBay = extend(west, 0, 1), eastBay = extend(east, 0, 1);
+    const strongroom = extend(westBay, 0, 1);
+    extend(eastBay, 0, 1);
+    if (variant >= 1) {
+      const exchange = extend(westBay, 1, 0);
+      crosscuts.push([exchange, eastBay]);
+      if (variant === 2) {
+        const vaultWalk = extend(strongroom, 1, 0);
+        crosscuts.push([vaultWalk, exchange]);
+      }
+    }
   } else if (network === "stormroot") {
     // Two crooked roots fork away from the trunk; later plans reconnect one
     // or both tips to a flooded chamber behind the fork.
@@ -512,9 +539,9 @@ export function mineLayout(random, style = MINE_SEQUENCE[0], planIndex, compact 
   const grid = Array.from({ length: rows * cellH + 6 }, () =>
     Array(cols * cellW + 6).fill("#"),
   );
+  const hallIndex = {processional:0, observatory:2, gloamvault:4}[network];
   const rooms = cells.map(({ col, row }, i) => {
-    const shape =
-      (network === "processional" && i === 0) || (network === "observatory" && i === 2)
+    const shape = i === hallIndex
         ? "hall"
         : i === 0 || i === 2 || (i > 2 && random(5) < caverns)
           ? "cavern"

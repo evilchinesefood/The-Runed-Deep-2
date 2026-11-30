@@ -1,4 +1,5 @@
 import { buyMysteryItem, buyOutfitterItem, outfitterRack } from "./outfitter.js";
+import { mineTier } from "./mine-difficulty.js";
 import { equipPosition } from "./gear.js";
 import { itemFace } from "./pack-item-ui.js";
 
@@ -44,6 +45,7 @@ export function showOutfitter(state, ui) {
     const rack = outfitterRack(state);
     show("Town · " + balance(), "Outfitter", () => {
       if (typeof message === "string") para(message);
+      add("p", "Stock · Floor " + rack.floor + " · " + mineTier(rack.difficulty).label, "sheet-note");
       for (const offer of rack.offers) {
         const button = choice("", () => inspect(offer), false, offer.sold);
         itemFace(button, offer.item, offer.item.name);

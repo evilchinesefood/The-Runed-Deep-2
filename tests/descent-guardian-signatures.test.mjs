@@ -62,7 +62,8 @@ test("each ordinary guardian favors its own signature across tiers alongside sha
         const item=rollGuardianGear(s,String(i),guardian,n=>roll(s,n));
         if(item.unique===unique)matching++;
         assert.ok(["rare","unique","set"].includes(item.rarity));
-        assert.equal(item.level,tier*4);
+        const firstLevel = {glassworks:17,stormroot:21}[guardian] ?? 4;
+        assert.equal(item.level,firstLevel + 4 * (tier - 1));
       }
       assert.ok(matching>65 && matching<185,guardian+" "+matching);
     }

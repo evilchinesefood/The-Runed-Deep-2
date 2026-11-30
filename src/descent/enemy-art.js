@@ -1,6 +1,7 @@
 // Enemy figures occupy the same 32-pixel canvas as the hero. The outer contour
 // carries the attack cue; the palette and headgear identify the local faction.
 import { box, shape, stroke } from "./pixels.js";
+import {drawBriarMatron,drawKilnRegent} from "./deep-rift-figures.js";
 
 const palettes = {
   winch:  {d:"#453a39", s:"#776053", m:"#a4805c", l:"#d1af79", f:"#8ca069", h:"#c3d59a", a:"#b45239", b:"#fbab64", g:"#ffd28a"},
@@ -9,6 +10,8 @@ const palettes = {
   glassworks:{d:"#312e3c",s:"#4f4656",m:"#817080",l:"#b7a7ae",f:"#ad7552",h:"#edc594",a:"#a44535",b:"#f88b3e",g:"#ffe18a"},
   stormroot: {d:"#392f2c", s:"#684b39", m:"#a1754c", l:"#d7b47a", f:"#657653", h:"#cbd59a", a:"#366966", b:"#e5a449", g:"#ffdf87"},
   observatory: {d:"#282c43", s:"#40506e", m:"#7484a3", l:"#bdc8d7", f:"#a17b56", h:"#ecd095", a:"#685177", b:"#ceac6d", g:"#afecfa"},
+  saltwake: {d:"#233c48", s:"#3e6069", m:"#6e9996", l:"#b1cdc1", f:"#9b7f78", h:"#e6c3aa", a:"#6c4c65", b:"#f1dbb9", g:"#abfff1"},
+  gloamvault: {d:"#28252e", s:"#4d4350", m:"#766471", l:"#b09b93", f:"#8f6452", h:"#dba381", a:"#795341", b:"#d9aa59", g:"#ffe3a0"},
   cloister:{d:"#344350", s:"#546878", m:"#819bad", l:"#bdd7de", f:"#a9bcca", h:"#dfebdf", a:"#655e91", b:"#b8b7ef", g:"#c4fffb"},
 };
 const outline = "#202029";
@@ -178,6 +181,16 @@ function costume(c, theme, x, y, p, flash) {
     shape(c, [[x-2,y+3],[x+11,y],[x+13,y+3],[x+8,y+7],[x+1,y+6]],ink(p.d));
     box(c,x+7,y+1,4,4,ink(p.b));
     box(c,x+8,y+2,2,2,ink(p.g));
+  } else if (theme === "saltwake") {
+    // Salt-cutters wear a scalloped shell above a knotted diving hood.
+    shape(c,[[x-3,y+3],[x-1,y-1],[x+2,y-3],[x+7,y-4],[x+11,y-2],[x+13,y+3],[x+9,y+5],[x+2,y+4]],ink(p.l));
+    for (const rib of [1,5,9]) stroke(c,x+rib,y-2,x+5,y+3,ink(p.m));
+    stroke(c,x+2,y+6,x+8,y+6,ink(p.a),2);
+  } else if (theme === "gloamvault") {
+    shape(c,[[x-2,y+4],[x-1,y-2],[x+2,y-4],[x+9,y-4],[x+12,y-2],[x+12,y+6],[x+9,y+9],[x+8,y+3],[x+1,y+5]], ink(p.s));
+    box(c,x,y,10,2,ink(p.b));
+    box(c,x+3,y-4,4,7,ink(p.b));
+    box(c,x+4,y-3,2,3,ink(p.g));
   } else if (theme === "barrow") {
     handle(c, x+1,y+4,x-2,y-2, p.h, flash);
     handle(c, x+9,y+3,x+12,y-1, p.h, flash);
@@ -214,6 +227,14 @@ function beastFigure(c, enemy, p, wind, swing, flash) {
       stroke(c,11,16,14,13,ink(p.g));
       handle(c,20,18,26,13,p.b,flash);
       box(c,25,11,3,3,ink(p.h));
+    } else if (theme === "saltwake") {
+      shape(c,[[4,18],[5,13],[9,10],[15,10],[19,13],[18,18],[14,20],[8,20]],ink(p.m));
+      for (const rib of [6,10,15]) stroke(c,rib,13,12,18,ink(p.b));
+      shape(c,[[20,17],[24,11],[26,10],[24,15],[28,13],[27,17],[23,19]],ink(p.h));
+    } else if (theme === "gloamvault") {
+      shape(c,[[4,16],[6,11],[15,9],[21,13],[18,18],[11,20],[6,19]],ink(p.b));
+      stroke(c,7,15,14,13,ink(p.d),2);
+      stroke(c,12,11,14,17,ink(p.s),2);
     } else if (theme === "cloister") {
       shape(c,[[10,16],[13,9],[15,17]],ink(p.g));
       shape(c,[[6,18],[6,13],[10,16]],ink(p.l));
@@ -238,6 +259,14 @@ function beastFigure(c, enemy, p, wind, swing, flash) {
       shape(c,[[19,17],[20,7],[23,5],[24,8],[22,17]],ink(p.h));
       stroke(c,21,14,22,8,ink(p.m));
     }
+    if (theme === "saltwake") {
+      shape(c,[[9,21],[4,17],[1,16],[0,19],[4,22],[9,24]],ink(p.m));
+      stroke(c,17,22,23,22,ink(p.h),2);
+    }
+    if (theme === "gloamvault") {
+      shape(c,[[10,20],[5,15],[1,12],[1,17],[6,21]],ink(p.b));
+      stroke(c,11,17,21,17,ink(p.l),2);
+    }
     if (theme === "cloister") stroke(c,8,17,15,15,ink(p.g),2);
     return;
   }
@@ -256,6 +285,15 @@ function beastFigure(c, enemy, p, wind, swing, flash) {
       handle(c,x,y+dip,endX,endY+dip,p.b,flash);
     }
     box(c,19,10+dip,2,3,ink(p.g));
+  } else if (theme === "saltwake") {
+    for (const x of [21,25]) {
+      handle(c,x,20+dip,x+1,26+dip,p.h,flash);
+      stroke(c,x+1,26+dip,x+4,28+dip,ink(p.h),2);
+    }
+  } else if (theme === "gloamvault") {
+    box(c,17,13+dip,9,6,ink(p.d)); box(c,18,14+dip,7,3,ink(p.b));
+    handle(c,21,15+dip,25,8+dip,p.b,flash);
+    stroke(c,25,8+dip,29,7+dip,ink(p.g),2);
   } else if (theme === "cloister" || theme === "barrow") {
     handle(c,22,17+dip,19,11+dip,p.l,flash);
     handle(c,19,11+dip,13,9+dip,p.h,flash);
@@ -467,11 +505,13 @@ function chaincutterFigure(c, intent, swing, flash) {
   box(c,23,y,4,3,dark); box(c,24,y,2,2,ink("#ffd6a0"));
 }
 
-export function drawEnemyFigure(c, enemy, intent, swingPhase, flash) {
+export function drawEnemyFigure(c, enemy, intent, swingPhase, flash, recovering) {
   const p = palettes[enemy.theme];
   const wind = Boolean(intent);
   const swing = swingPhase === null ? 0 : Math.round(3*Math.sin(swingPhase*Math.PI));
   const {role,theme} = enemy;
+  if (role === "kiln-regent") return drawKilnRegent(c,intent,swing,flash,recovering);
+  if (role === "briar-matron") return drawBriarMatron(c,intent,swing,flash,recovering);
   if (role === "chaincutter") return chaincutterFigure(c,intent,swing,flash);
   if (role === "rime-cantor") return rimeCantorFigure(c,intent,swing,flash);
   if (role === "cairn-king") return cairnKingFigure(c,intent,swing,flash);

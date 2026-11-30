@@ -70,7 +70,9 @@ test("depths have three generated compact floors, scaled enemies and loot, and a
         const hp = guard.maxHp;
         beside(s,guard);
         guard.hp = 1;
-        assert.ok(attack(s,guard.id).events.some(e=>e.type === "depth-warden"));
+        const {events} = attack(s,guard.id);
+        assert.ok(events.some(e=>e.type === "depth-warden"));
+        assert.equal(events.find(e=>e.type === "kill" && e.target === guard.id).name, "Depth Warden");
         assert.ok(hp>=150);
       }
       assert.ok(stairs(s).ok);

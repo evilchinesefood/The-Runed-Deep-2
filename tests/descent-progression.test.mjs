@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MINE_SEQUENCE } from "../src/descent/mine-themes.js";
 import {
   createGame,
   mineProgress,
@@ -28,7 +29,7 @@ function takeStairs(state, down) {
   return step(state, target.x, target.y);
 }
 
-test("each saved expedition plays all seven consecutive 3–5-floor styles and comes home with its gear", () => {
+test("each saved expedition plays all consecutive 3–5-floor styles and comes home with its gear", () => {
   const configurations = new Set();
   for (const seed of [33, 525, 9342, 3498, 9942, 99991]) {
     const state = createGame(seed);
@@ -38,7 +39,7 @@ test("each saved expedition plays all seven consecutive 3–5-floor styles and c
       pack = state.pack;
     configurations.add(lengths.join());
     state.gold = 56;
-    for (const [i, style] of ["winch", "cut", "barrow", "cloister", "glassworks", "stormroot", "observatory"].entries()) {
+    for (const [i, style] of MINE_SEQUENCE.entries()) {
       assert.ok(lengths[i] >= 3 && lengths[i] <= 5);
       const plans = new Set();
       for (let n = 1; n <= lengths[i]; n++) {

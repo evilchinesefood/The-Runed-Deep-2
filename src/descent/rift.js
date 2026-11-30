@@ -49,6 +49,24 @@ export const RIFTS = {
       {kind:"rime-cantor", name:"Rime Cantor"},
     ],
   },
+  glassworks: {
+    title:"Glassworks Rift", depth:17, bossName:"Kiln Regent", bossLabel:"Regent", unlockHint:"Reach the Glassworks",
+    bossHint:"Step off the striped furnace lanes. The Regent vents a burning Cinder Newt. Detonate it beside the open kiln.",
+    encounters:[
+      {kind:"glassworks-lancer", name:"Elite Blowpipe Lancer"},
+      {kind:"glassworks-bombardier", name:"Elite Firepot Hurler"},
+      {kind:"kiln-regent", name:"Kiln Regent"},
+    ],
+  },
+  stormroot: {
+    title:"Stormroot Hollows Rift", depth:21, bossName:"Briar Matron", bossLabel:"Matron", unlockHint:"Reach Stormroot Hollows",
+    bossHint:"Step across the root line or through the open side of the thorn hedge. Attack while the branches droop.",
+    encounters:[
+      {kind:"stormroot-charger", name:"Elite Stormroot Hart"},
+      {kind:"stormroot-chanter", name:"Elite Sap Seer"},
+      {kind:"briar-matron", name:"Briar Matron"},
+    ],
+  },
 };
 
 // The finale has one fight and no tier ladder. Its timing record is independent.
@@ -81,8 +99,15 @@ export function activeRiftTier(state) {
   return state.rift.tier ?? oldTier(state.rift.difficulty);
 }
 
+export function riftItemLevel(id, tier) {
+  const destination = riftDefinition(id);
+  if (destination.itemLevel) return destination.itemLevel;
+  const depth = destination.depth ?? RIFT_DEPTH;
+  return depth + RIFT_TIERS[tier - 1].itemLevel - RIFT_TIERS[0].itemLevel;
+}
+
 export function activeRiftItemLevel(state) {
-  return riftDefinition(activeRiftId(state)).itemLevel ?? RIFT_TIERS[activeRiftTier(state) - 1].itemLevel;
+  return riftItemLevel(activeRiftId(state), activeRiftTier(state));
 }
 
 export function riftAccess(state, id = "winch") {
@@ -132,10 +157,10 @@ export function restoreKeeperBests(state) {
 
 export function makeRiftMine(stage, tier, id = "winch") {
   const mine = createRiftRoom(stage, id);
-  const {encounters} = riftDefinition(id);
+  const {encounters, depth = RIFT_DEPTH} = riftDefinition(id);
   const {kind, name} = encounters[stage];
   const boss = stage === encounters.length - 1;
-  const base = enemyDefinition(kind).hp + 3 * (RIFT_DEPTH - 1);
+  const base = enemyDefinition(kind).hp + 3 * (depth - 1);
   const normalHp = boss ? base : Math.ceil(base * 1.75);
   const maxHp = Math.ceil(normalHp * RIFT_TIERS[tier - 1].healthMultiplier);
   mine.enemies = [{

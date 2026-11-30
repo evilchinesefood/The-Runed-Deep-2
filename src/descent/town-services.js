@@ -46,6 +46,7 @@ export const townServices = {
     options: [
       ["Continue", "Resume your current mine. If you left by portal, return to the same tile."],
       ["Fresh descent", "Choose a section you have reached, a difficulty, and a modifier. This generates a new mine. You keep your gear, gold, and deepest floor."],
+      ["Mine tiers", "Normal and Hard start open. Clear every enemy on a floor on Hard or higher to unlock the next tier for that region. Choose when to move up."],
       ["Rifts", "Fight two elites and a guardian for extra loot. Clearing a tier unlocks the next for that Rift. Choose when to move up."],
       ["The Last Binding", "Collect a seal from each of the four Tier 1 Rift guardians to challenge Sigrun."],
       ["Endless Descent", "After Sigrun, choose a depth. Beat its Warden and take the stairs to unlock the next depth, or replay an earlier one."],

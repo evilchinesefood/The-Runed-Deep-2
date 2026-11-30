@@ -1,8 +1,7 @@
+import { getMineTheme, MINE_TRAPS } from "./mine-themes.js";
 import { riftDefinition } from "./rift.js";
 import { SPELLS } from "./spells.js";
 import { enemyDefinition } from "./enemy-catalog.js";
-
-const traps = { "root-snare": "Root snare", "dial-blades": "Dial blades", "flash-vent": "Flash vent", tripwire: "Tripwire", "pressure-plate": "Pressure plate", "ice-thorns": "Ice thorns", "rune-seal": "Rune seal" };
 
 const hitLabels = {"forked-arrow":"Forked arrow dealt ", "thorn-pierce":"Piercing spikes dealt ", undertow:"Undertow dealt ", thornburst:"Thornwake dealt ", burn:"Burn dealt ", blast:"Detonation dealt ", shard: "Ice shard dealt ", lightning: "Chain Lightning dealt ", thorns: "Thorns returned ", cleave: "Cleave dealt ", critical: "Critical hit dealt "};
 
@@ -10,6 +9,7 @@ export function recordTurn(state, previousTurn, result) {
   if (!result.ok || previousTurn === state.turn) return;
   const lines = [];
   for (const e of result.events ?? []) {
+    if (e.type === "mine-tier") lines.push(getMineTheme(e.region).title + " Tier " + e.tier + " unlocked.");
     if (e.type === "elite-reward") lines.push("Elite Hunt reward: " + e.name + ".");
     if (e.type === "rift-reward") lines.push((e.rank === "boss" ? riftDefinition(e.riftId ?? "winch").bossName : "Elite") + " reward: " + e.name + ".");
     if (e.type === "windup") lines.push(e.name + " prepares " + e.label + ".");
@@ -26,7 +26,7 @@ export function recordTurn(state, previousTurn, result) {
     if (e.type === "hit") lines.push(e.target === "hero"
       ? (e.name ?? enemyDefinition(e.kind)?.name ?? "Enemy") + " hit you for " + e.amount + (e.element ? " " + e.element : "") + "."
       : (e.via === "shatter" && e.kind === "lightning" ? "Shard lightning dealt " : hitLabels[e.kind] ?? "You dealt ") + e.amount + " damage.");
-    if (e.type === "trap") lines.push((traps[e.kind] ?? "Trap") + " dealt " + e.amount + (e.element ? " " + e.element : "") + " damage.");
+    if (e.type === "trap") lines.push((MINE_TRAPS[e.kind]?.name ?? "Trap") + " dealt " + e.amount + (e.element ? " " + e.element : "") + " damage.");
     if (e.prevented > 0) lines.push("Your " + e.element + " resistance prevented " + e.prevented + " damage.");
     if (e.type === "barbed-guard") lines.push("Barbed Guard retaliated.");
     if (e.type === "thornwake") lines.push("Thornwake burst from the slain foe.");

@@ -520,7 +520,7 @@ export function drawFigure(ctx, kind, x, y, time, options = {}) {
       raiderArmament(ctx, "winch", swing === null ? 0 : Math.round(3 * Math.sin(swing * Math.PI)), flash);
     } else {
       const enemy = enemyDefinition(kind);
-      if (enemy) drawEnemyFigure(ctx, enemy, options.intent, swing, flash);
+      if (enemy) drawEnemyFigure(ctx, enemy, options.intent, swing, flash, options.recovering);
     }
     ctx.restore();
     if (hit !== null && hit < 0.6) {

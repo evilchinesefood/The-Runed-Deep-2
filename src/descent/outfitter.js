@@ -20,7 +20,8 @@ function previousClears(state) {
     const floors = {...mineState.descent?.visited, [mineState.floor]:mineState.mine};
     for (const [number, mine] of Object.entries(floors)) {
       if (mine?.enemies?.length !== 0) continue;
-      const clear = {floor:effectiveMineFloor({floor:Number(number), endless}), difficulty:mineState.descent?.difficulty ?? "normal"};
+      const difficulty = mineState.descent?.regionDifficulties?.[mine.style] ?? mineState.descent?.difficulty ?? "normal";
+      const clear = {floor:effectiveMineFloor({floor:Number(number), endless}), difficulty};
       if (isStronger(clear, best)) best = clear;
     }
   };

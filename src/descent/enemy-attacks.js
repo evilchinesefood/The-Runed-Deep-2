@@ -1,3 +1,5 @@
+import {deepRiftCue, planDeepRiftAttack} from "./deep-rift-attacks.js";
+
 // Threatened cells are captured when an enemy raises its weapon. The same
 // cells drive the board overlay, saved campaign and eventual damage check.
 const labels = {
@@ -120,6 +122,7 @@ function planChainAttack(enemy, hero, canStep, occupied, map) {
 }
 
 export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
+  if (role === "kiln-regent" || role === "briar-matron") return planDeepRiftAttack(role,enemy,hero,canStep,occupied,map);
   if (role === "chaincutter") return planChainAttack(enemy,hero,canStep,occupied,map);
   if (role === "cairn-king") return planCairnAttack(enemy,hero,canStep,occupied,map);
   if (role === "sluice-warden") {
@@ -213,5 +216,5 @@ export function planEnemyAttack(role, enemy, hero, canStep, occupied, map) {
 }
 
 export function recoversAfter(attack) {
-  return isChainAttack(attack) || isCantorAttack(attack) || isCairnAttack(attack) || isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
+  return Boolean(deepRiftCue(attack)) || isChainAttack(attack) || isCantorAttack(attack) || isCairnAttack(attack) || isFloodAttack(attack) || attack === "valve-bash" || attack === "clapper-swing" || attack === "keeper" || attack === "charger" || attack === "bombardier";
 }

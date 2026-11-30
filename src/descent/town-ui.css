@@ -27,3 +27,10 @@
 
 #sheet .stat[hidden] { display: none; }
 .codex-search-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+
+.mine-tier-picker { margin-block: 8px; }
+.mine-tier-picker small { display: block; font-size: .7rem; }
+.mine-tier-preview { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.mine-tier-preview th, .mine-tier-preview td { padding: 5px 2px; text-align: right; border-bottom: 1px solid var(--edge); }
+.mine-tier-preview tr > :first-child { width: 42%; text-align: left; font-weight: 500; color: var(--muted); }
+.mine-tier-preview td:nth-child(2) { color: var(--gold-ink); font-weight: 700; }

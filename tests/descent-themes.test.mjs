@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { mineSkins } from "../src/descent/mine-skins.js";
-import { createGame, mineProgress, useCurrentStairs } from "../src/descent/game.js";
+import { createGame, mineProgress, upgradeMineLayout, useCurrentStairs } from "../src/descent/game.js";
 import { MINE_THEMES, MINE_SEQUENCE } from "../src/descent/mine-themes.js";
 
 test("a new section can reuse one skin with a different network and its own floor range", (t) => {
@@ -58,4 +58,35 @@ test("every registered theme has artwork for its landmarks, props and both inter
       assert.deepEqual([w, h], large ? [96, 64] : [32, 32], kind);
     }
   }
+});
+
+test("a saved Skallheim floor gains Saltwake and Gloamvault without changing its layout or loot", () => {
+  const state = createGame(751);
+  const published = ["winch", "cut", "barrow", "cloister", "glassworks", "stormroot", "observatory"];
+  state.descent.styles = published.slice();
+  state.descent.lengths.length = state.descent.planOffsets.length = published.length;
+  state.area = "mine";
+  while (state.floor < mineProgress(state).totalFloors) {
+    Object.assign(state.hero, state.mine.exit);
+    assert.ok(useCurrentStairs(state).ok);
+  }
+  const oldFloor = structuredClone(state.mine);
+  const lengths = [...state.descent.lengths];
+  const offsets = [...state.descent.planOffsets];
+  const rng = state.rng;
+  assert.equal(state.mine.style, "observatory");
+  assert.ok(upgradeMineLayout(state));
+  assert.deepEqual(state.descent.styles, [...published, "saltwake", "gloamvault"]);
+  assert.deepEqual(state.descent.lengths.slice(0, published.length), lengths);
+  assert.deepEqual(state.descent.planOffsets.slice(0, published.length), offsets);
+  assert.deepEqual(state.mine, oldFloor);
+  assert.equal(state.rng, rng);
+  assert.equal(upgradeMineLayout(state), false);
+
+  Object.assign(state.hero, state.mine.exit);
+  assert.ok(useCurrentStairs(state).ok);
+  assert.equal(state.mine.style, "saltwake");
+  Object.assign(state.hero, state.mine.entry);
+  assert.ok(useCurrentStairs(state).ok);
+  assert.deepEqual(state.mine, oldFloor);
 });

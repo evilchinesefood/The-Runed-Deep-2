@@ -1,3 +1,4 @@
+import { mineTier } from "./mine-difficulty.js";
 import { enemyDefinition } from "./enemy-catalog.js";
 import { syncVitals } from "./hero-vitals.js";
 import { ATTRIBUTES } from "./loot-rules.js";
@@ -43,7 +44,8 @@ export function awardExperience(state, enemy, events, unlockedStrongbox = false)
   const progress = ensureProgression(state);
   const role = enemyDefinition(enemy)?.role;
   const base = unlockedStrongbox || role === "keeper" ? 12 : role === "rat" || role === "skitter" ? 4 : 6;
-  const amount = base + Math.max(0, state.floor - 1) + (state.descent?.difficulty === "hard" ? 2 : 0);
+  const tierBonus = 2 * (mineTier(state.descent?.difficulty).tier - 1);
+  const amount = base + Math.max(0, state.floor - 1) + tierBonus;
   progress.xp += amount;
   events.push({ type: "xp", amount });
   while (progress.xp >= xpNeeded(progress.level)) {
