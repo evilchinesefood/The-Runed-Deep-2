@@ -4,6 +4,8 @@ A phone-first, turn-based dungeon crawler. Step out of the Resting Stag into ten
 
 **[Play The Runed Deep 2](https://dev.jdayers.com/rd2/)** in a desktop or phone browser. Tap a tile to walk or an enemy to attack. An unpaired browser saves on that device. If you have a private campaign link, open it once on each device to share progress.
 
+**Install on iPhone or iPad.** Open the game in Safari. For shared progress, open your private campaign link first and wait for your hero to load. Tap Share → Add to Home Screen, enable Open as Web App if offered, then tap Add.
+
 [Player guide](docs/player-guide.md) · [Mine gallery](https://dev.jdayers.com/rd2/mine-maps/) · [Gear gallery](https://dev.jdayers.com/rd2/gear-studies/)
 
 ## Run locally
