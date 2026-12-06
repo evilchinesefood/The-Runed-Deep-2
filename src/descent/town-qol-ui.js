@@ -8,9 +8,9 @@ import { activeMineModifier, MINE_MODIFIERS } from "./mine-modifiers.js";
 import { mineAccess, mineTier, MINE_TIERS } from "./mine-difficulty.js";
 import { TOWN_MAP, mineHuntPreview, enterFromTown, enterFinale, enterRift, leaveRift, portal, riftAvailable, reachedThemes, damage } from "./game.js";
 import { ENEMY_ROSTERS } from "./enemy-catalog.js";
-import { buildStats, comparisonLabels, equipmentComparison, equipmentSlot, protection, SLOT_LABELS } from "./gear.js";
+import { buildStats, comparisonLabels, equipmentComparison, equipmentSlot, itemArmor, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, GUARDIAN_SIGNATURES, SOCKET_RUNES, SETS, UNIQUES, affixRollText, perfectAffixes } from "./loot-rules.js";
-import { wornPosition } from "./pack.js";
+import { armorBreakdown, wornPosition } from "./pack.js";
 import { getMineTheme, MINE_SEQUENCE } from "./mine-themes.js";
 import { itemIcon } from "./pack-item-ui.js";
 import { RIFTS, RIFT_TIERS, SEAL_RIFTS, activeRiftId, campaignComplete, campaignSeals, riftDefinition, riftAccess } from "./rift.js";
@@ -33,8 +33,7 @@ function disclosure(add, title, extraClass = "") {
 
 function haulItemRow(button, item, difference, kind, equipped, watches) {
   const weapon = equipmentSlot(item) === "weapon";
-  const value = weapon ? damage(item) : protection(item);
-  const base = weapon ? item.base : item.armor ?? 0;
+  const value = weapon ? damage(item) : itemArmor(item);
   const icon = itemIcon(item);
 
   const name = document.createElement("strong");
@@ -43,7 +42,7 @@ function haulItemRow(button, item, difference, kind, equipped, watches) {
   const signature = UNIQUES[item.unique];
   const powers = [item.effect, ABILITIES[GEAR_CATALOG[item.style]?.ability]?.name, ABILITIES[signature?.ability]?.name, SOCKET_RUNES[item.rune]?.name].filter(Boolean);
   if (signature && !signature.ability) powers.push("Unique power");
-  const detailsText = [base + " base", ...powers];
+  const detailsText = [weapon ? item.base + " base" : armorBreakdown(item), ...powers];
   if (watches.length) detailsText.unshift("Watched · " + watches.map(watchLabel).join(", "));
   if (item.set) detailsText.push(SETS[item.set]?.name);
   if (item.cursed) detailsText.push("Cursed");

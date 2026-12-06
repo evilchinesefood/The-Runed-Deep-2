@@ -20,7 +20,7 @@ saltCrypt: {
 },
 ```
 
-Choose `branch` for intersecting mine workings, `processional` for burial halls, `cloister` for a circuit around a sealed court, `stormroot` for branching root channels, `observatory` for connected observation galleries, `glassworks` for two linked furnace aisles, `saltwake` for tidal ledges and basins, or `gloamvault` for mint sidings and press halls. Each network defines three plans. The campaign chooses a starting plan and cycles through them across consecutive floors. `caverns` runs from 0 to 5 and controls how often flexible rooms become caverns. `flooded` adds water and bridges. `rail` lays track through passages. Each new expedition rolls the section length within its inclusive range and saves its theme order. Keep published IDs available for returning players.
+Choose `branch` for intersecting mine workings, `processional` for burial halls, `cloister` for a circuit around a sealed court, `stormroot` for branching root channels, `observatory` for connected observation galleries, `glassworks` for two linked furnace aisles, `saltwake` for tidal ledges and basins, `gloamvault` for mint sidings and press halls, or `chainworks` for hoist landings joined by grated service bridges. Each network defines three plans. The campaign chooses a starting plan and cycles through them across consecutive floors. `caverns` runs from 0 to 5 and controls how often flexible rooms become caverns. `flooded` adds water and bridges. `rail` lays track through passages. Each new expedition rolls the section length within its inclusive range and saves its theme order. Keep published IDs available for returning players.
 
 ### Set loot preferences
 

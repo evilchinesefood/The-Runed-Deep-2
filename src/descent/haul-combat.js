@@ -1,11 +1,11 @@
 // Totals use enemy Life actually removed. Overkill, failed actions and damage
 // to the hero never inflate a source's share.
 const labels = {
-  weapon:"Weapon strikes", spells:"Spells", thorns:"Thorns", fire:"Burn and detonation",
+  collision:"Hook collisions", weapon:"Weapon strikes", spells:"Spells", thorns:"Thorns", fire:"Burn and detonation",
   frost:"Ice shards", lightning:"Chain Lightning", cleave:"Cleave", undertow:"Undertow", fork:"Forked arrows"
 };
 const sourceByHit = {
-  weapon:"weapon", critical:"weapon", thorns:"thorns", thornburst:"thorns", "thorn-pierce":"thorns", "forked-arrow":"fork", burn:"fire",
+  collision:"collision", weapon:"weapon", critical:"weapon", thorns:"thorns", thornburst:"thorns", "thorn-pierce":"thorns", "forked-arrow":"fork", burn:"fire",
   blast:"fire", shard:"frost", lightning:"lightning", cleave:"cleave", undertow:"undertow"
 };
 

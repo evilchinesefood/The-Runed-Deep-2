@@ -24,6 +24,6 @@ Play the current local working tree, including uncommitted content. Aim for 35â€
 
 ## Coverage and report
 
-Use the automated results for all five Rift tiers, all nine region rosters and layout seeds, original Rift bosses, affix and rune interactions, save migration, and shared-save conflict handling. Check the test names before claiming coverage. If time is short, prioritize cases 01, 05, 06 and 07. Mark unfinished cases explicitly. A locally unpaired reload exercises local persistence only.
+Use the automated results for all five Rift tiers, all ten region rosters and layout seeds, original Rift bosses, affix and rune interactions, save migration, and shared-save conflict handling. Check the test names before claiming coverage. If time is short, prioritize cases 01, 05, 06 and 07. Mark unfinished cases explicitly. A locally unpaired reload exercises local persistence only.
 
 Return a short table with case ID, **Pass / Fail / Partial / Unrun**, evidence type, and what actually happened. Lead with reproducible bugs ordered by player impact. For each, give seed or fixture, viewport, shortest tap sequence, expected and actual result, and a screenshot or console error. Capture one warning per new boss, one gameplay view per new region, and one haul recap. Save evidence outside the repo. Report exact suite counts, elapsed play time, and which tiers or devices were exercised only by automation. Close the disposable contexts and stop only the server you started.

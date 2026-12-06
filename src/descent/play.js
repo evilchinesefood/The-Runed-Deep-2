@@ -172,8 +172,8 @@ function hud() {
   }
   $("map-toggle").hidden = town && !state.returnTile;
   const exit = state.mine?.exit;
-  $("run-exit").hidden = town || !exit || state.mine.survey?.[exit.y]?.[exit.x] !== ">";
-  $("run-exit").disabled = foes.length > 0 || Boolean(state.rift && state.mine.enemies.length);
+  $("run-exit").hidden = town || !exit || state.mine.survey?.[exit.y]?.[exit.x] !== ">" || Boolean(game.downstairsGuard(state));
+  $("run-exit").disabled = foes.length > 0;
   if (town) {
     $("region").textContent = "Town";
     $("place").textContent = "Midgard";

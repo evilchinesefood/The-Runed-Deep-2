@@ -10,7 +10,8 @@ const palettes = {
   glassworks:{d:"#312e3c",s:"#4f4656",m:"#817080",l:"#b7a7ae",f:"#ad7552",h:"#edc594",a:"#a44535",b:"#f88b3e",g:"#ffe18a"},
   stormroot: {d:"#392f2c", s:"#684b39", m:"#a1754c", l:"#d7b47a", f:"#657653", h:"#cbd59a", a:"#366966", b:"#e5a449", g:"#ffdf87"},
   observatory: {d:"#282c43", s:"#40506e", m:"#7484a3", l:"#bdc8d7", f:"#a17b56", h:"#ecd095", a:"#685177", b:"#ceac6d", g:"#afecfa"},
-  saltwake: {d:"#233c48", s:"#3e6069", m:"#6e9996", l:"#b1cdc1", f:"#9b7f78", h:"#e6c3aa", a:"#6c4c65", b:"#f1dbb9", g:"#abfff1"},
+  saltwake: {o:"#16131e", d:"#493743", s:"#805451", m:"#bd8972", l:"#f3dcc4", f:"#976c75", h:"#f7d7bb", a:"#69475d", b:"#fbe6bf", g:"#d5ffed"},
+  chainworks: {d:"#20232c", s:"#40495b", m:"#647488", l:"#b9c9cf", f:"#a68d78", h:"#f1ceb1", a:"#a8482a", b:"#e88749", g:"#ffed99"},
   gloamvault: {d:"#28252e", s:"#4d4350", m:"#766471", l:"#b09b93", f:"#8f6452", h:"#dba381", a:"#795341", b:"#d9aa59", g:"#ffe3a0"},
   cloister:{d:"#344350", s:"#546878", m:"#819bad", l:"#bdd7de", f:"#a9bcca", h:"#dfebdf", a:"#655e91", b:"#b8b7ef", g:"#c4fffb"},
 };
@@ -144,7 +145,7 @@ function printBody(ctx, rows, x, y, palette, flash) {
     compiled.set(rows, spans);
   }
   for (const [dx, dy, w, color] of compiled.get(rows)) {
-    ctx.fillStyle = flash || (color === "o" ? outline : palette[color]);
+    ctx.fillStyle = flash || (color === "o" ? palette.o ?? outline : palette[color]);
     ctx.fillRect(x + dx, y + dy, w, 1);
   }
 }
@@ -186,6 +187,10 @@ function costume(c, theme, x, y, p, flash) {
     shape(c,[[x-3,y+3],[x-1,y-1],[x+2,y-3],[x+7,y-4],[x+11,y-2],[x+13,y+3],[x+9,y+5],[x+2,y+4]],ink(p.l));
     for (const rib of [1,5,9]) stroke(c,x+rib,y-2,x+5,y+3,ink(p.m));
     stroke(c,x+2,y+6,x+8,y+6,ink(p.a),2);
+  } else if (theme === "chainworks") {
+    shape(c, [[x-3,y+4],[x,y-3],[x+7,y-5],[x+12,y-1],[x+14,y+4],[x+10,y+5],[x,y+5]], ink(p.s));
+    stroke(c,x-2,y+3,x+12,y+3,ink(p.b),2);
+    box(c,x+2,y-3,4,5,ink(p.d)); box(c,x+3,y-2,2,3,ink(p.g));
   } else if (theme === "gloamvault") {
     shape(c,[[x-2,y+4],[x-1,y-2],[x+2,y-4],[x+9,y-4],[x+12,y-2],[x+12,y+6],[x+9,y+9],[x+8,y+3],[x+1,y+5]], ink(p.s));
     box(c,x,y,10,2,ink(p.b));

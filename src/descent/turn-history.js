@@ -3,7 +3,7 @@ import { riftDefinition } from "./rift.js";
 import { SPELLS } from "./spells.js";
 import { enemyDefinition } from "./enemy-catalog.js";
 
-const hitLabels = {"forked-arrow":"Forked arrow dealt ", "thorn-pierce":"Piercing spikes dealt ", undertow:"Undertow dealt ", thornburst:"Thornwake dealt ", burn:"Burn dealt ", blast:"Detonation dealt ", shard: "Ice shard dealt ", lightning: "Chain Lightning dealt ", thorns: "Thorns returned ", cleave: "Cleave dealt ", critical: "Critical hit dealt "};
+const hitLabels = {collision:"Hook collision dealt ","forked-arrow":"Forked arrow dealt ", "thorn-pierce":"Piercing spikes dealt ", undertow:"Undertow dealt ", thornburst:"Thornwake dealt ", burn:"Burn dealt ", blast:"Detonation dealt ", shard: "Ice shard dealt ", lightning: "Chain Lightning dealt ", thorns: "Thorns returned ", cleave: "Cleave dealt ", critical: "Critical hit dealt "};
 
 export function recordTurn(state, previousTurn, result) {
   if (!result.ok || previousTurn === state.turn) return;
@@ -12,6 +12,7 @@ export function recordTurn(state, previousTurn, result) {
     if (e.type === "mine-tier") lines.push(getMineTheme(e.region).title + " Tier " + e.tier + " unlocked.");
     if (e.type === "elite-reward") lines.push("Elite Hunt reward: " + e.name + ".");
     if (e.type === "rift-reward") lines.push((e.rank === "boss" ? riftDefinition(e.riftId ?? "winch").bossName : "Elite") + " reward: " + e.name + ".");
+    if (e.type === "pull") lines.push("Pulled " + e.name + " one tile closer.");
     if (e.type === "windup") lines.push(e.name + " prepares " + e.label + ".");
     if (e.type === "release") lines.push(e.name + " used " + e.label + (e.hit ? "." : " and missed."));
     if (e.type === "key") lines.push("Strongbox unlocked. It holds rare or better gear.");

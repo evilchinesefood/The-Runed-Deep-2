@@ -57,8 +57,10 @@ function clear(state, id, tier, extraTurns = 0) {
     assert.ok(kill.events.some(event => event.type === "rift-reward" && event.riftId === id));
     const drop = state.mine.drops.find(drop => drop.id.startsWith("rift-loot-"));
     assert.ok(GEAR_CATALOG[drop.item.style]);
-    const firstTierLevel = {glassworks:17,stormroot:21}[id] ?? 4;
-    assert.equal(drop.item.level,firstTierLevel + (tier - 1) * 4);
+    const firstTierLevel = {cut:5,barrow:9,cloister:13,glassworks:17,stormroot:21}[id] ?? 4;
+    const expectedLevel = firstTierLevel + (tier - 1) * 4;
+    assert.equal(drop.item.level,expectedLevel);
+    assert.equal(riftWeaponRange(state,tier,id).min,3 + 2 * expectedLevel);
     if (stage === 2) assert.ok(["rare","unique","set"].includes(drop.item.rarity));
     Object.assign(state.hero,state.mine.exit);
     assert.ok(useCurrentStairs(state).ok);
@@ -165,7 +167,7 @@ test("Barrow rift rewards use the ordinary Barrow families, curses and affixes a
   const state = townFromSection("barrow");
   const burialFloor = state.mine;
   assert.ok(enterRift(state,1,"barrow").ok);
-  const ordinary = {...state, mine:burialFloor, rift:undefined, floor:RIFT_TIERS[0].itemLevel};
+  const ordinary = {...state, mine:burialFloor, rift:undefined, floor:9};
   const inRift = {rng:103}, inMine = {rng:103}, samples = [];
   for (let i = 0; i < 200; i++) {
     const item = rollGear(state,"example","weapon",n => roll(inRift,n));
@@ -181,7 +183,7 @@ test("Cantor rewards use the same jewelry, rune and unique rolls as Cloister str
   const state = townFromSection("cloister");
   const home = state.mine;
   assert.ok(enterRift(state,1,"cloister").ok);
-  const normal = {...state, mine:home, rift:undefined, floor:RIFT_TIERS[0].itemLevel};
+  const normal = {...state, mine:home, rift:undefined, floor:13};
   const inRift = {rng:91}, inMine = {rng:91};
   const uniques = new Set(), runes = new Set();
   for (let i = 0; i < 300; i++) {
@@ -242,3 +244,29 @@ for (const [id, depth] of [["glassworks",17],["stormroot",21]]) {
     assert.equal(riftWeaponRange(state,5,id).min,3+2*(depth+16));
   });
 }
+
+test("a saved pre-rebalance Cloister keeps its encounter and loot depth until the next entry", () => {
+  const state = townFromSection("cloister");
+  assert.ok(enterRift(state,1,"cloister").ok);
+  // Previous releases stored every seal Rift at depth four. Resume just
+  // after the second elite's death, with an unclaimed floor gate.
+  state.rift.stage = 1;
+  state.floor = state.descent.firstFloor = 4;
+  state.mine.enemies = [];
+  Object.assign(state.hero,state.mine.exit);
+  const resumed = reload(state);
+  assert.ok(useCurrentStairs(resumed).ok);
+  const cantor = resumed.mine.enemies[0];
+  assert.equal(cantor.maxHp,99);
+  Object.assign(resumed.hero,{x:cantor.x-1,y:cantor.y});
+  cantor.hp = 1;
+  assert.ok(attack(resumed,cantor.id).ok);
+  const reward = resumed.mine.drops.find(d=>d.id.startsWith("rift-loot-")).item;
+  assert.equal(reward.level,4);
+  assert.ok(leaveRift(resumed).ok);
+  entrance(resumed);
+  assert.ok(enterRift(resumed,1,"cloister").ok);
+  assert.equal(resumed.floor,13);
+  assert.equal(rollGear(resumed,"test","weapon",()=>0).level,13);
+  assert.equal(resumed.pack.find(i=>i.id===reward.id).level,4);
+});

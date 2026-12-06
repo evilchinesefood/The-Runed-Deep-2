@@ -23,6 +23,7 @@ At the mine entrance, **Start a fresh descent** shows each section’s favored l
 | Skallheim Observatory | Spirit torcs, Echoing cloaks, and Storm or Conduit Runes |
 | Saltwake Grotto | Tidewarden Coats, Tideglass Glaives, Coldward and fitted Rime Runes |
 | Gloamvault Mint | Barrow Cleavers, Ember Mauls, Jötunn’s Wedge, Keen and Mighty |
+| The Chainworks | Hauler’s Hooks, Crushing and Mighty gear |
 
 These preferences apply when equipment is generated. Every eligible family and rune can still appear in any section. Rolled equipment can arrive with a removable rune already fitted, including common gear. The chance of a fitted rune is 6% in Cinder Winch and Barrow Breach, 16% in Drowned Cut, 18% in the Glassworks and 22% in Frostbound Cloister. A curse rolls on 22% of Barrow gear and 6% elsewhere. Town affix rerolls use the standard pool.
 
@@ -150,3 +151,9 @@ These four ranges stay fixed at all item levels and do not double. Bonuses from 
 - **Ashwake Cloak.** Walk out of an adjacent foe’s reach to leave an ember on the tile you vacated. It lasts through your next turn and ignites the first enemy to enter. The two burn ticks use your Ignite damage, including Kindling.
 - **Forked String.** Quivers occupy the off-hand while wielding a bow. Equipping a melee weapon sends the quiver back to your pack. This unique quiver splits every third arrow into up to two visible enemies within two tiles behind the original target. Each branch deals half weapon damage and stops at solid terrain.
 - **Thornward.** Collect the Targe, Gauntlets and Mantle. With two distinct pieces, blocking primes one extra Thorns hit’s worth of damage on the next weapon strike. The third piece sends both retaliation and the charged weapon hit through the target for Thorns damage to the foe directly behind it. Retaliation leaves your weapon charge ready.
+
+## Chainworks hooks
+
+The two-handed Hauler’s Hook can drop from floor 12. The Chainworks favors it. Tap a visible foe up to three tiles away to strike. A survivor moves one tile toward you if there is room. The hook cannot drag it onto stairs or onto the hero. A tethered Cinder Newt stays at its vent.
+
+Crushing gloves and rings add 25–50% of weapon damage to each enemy when the pull would drag one into another. Equipped rolls add together. The two foes hold their ground and each takes the impact. Recent turns and the haul record collision damage.

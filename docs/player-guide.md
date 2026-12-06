@@ -14,7 +14,7 @@ At the Resting Stag, open **Shared chest**. Deposit an item from your pack, swit
 
 ## Fighting in the mines
 
-Each of the nine sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
+Each of the ten sections has ten non-boss inhabitants. The first floor introduces the local slinger. Later rooms add thrusts, bombs, charges and rune attacks. A raised weapon and striped floor tiles give you a turn to act. The marks stay in place if you move. Freezing the attacker can interrupt its attack.
 
 | Incoming attack | How to read it |
 | --- | --- |
@@ -29,12 +29,13 @@ After the Cloister, the Glassworks adds three to five floors of volcanic glass, 
 
 **Elemental defenses.** Fireward and Coldward can roll on body armor, cloaks, rings, and neck gear. Each rolls 10–25% protection against its element. Matching pieces stack up to 75%. Resistance applies after armor and leaves at least 1 damage on a landed hit. In the Glassworks, Fireward helps against Flash Vents and the Firepot Hurler. In the Frostbound Cloister, Coldward helps against Ice Thorns and the Glass Slinger. The fresh-hunt screen shows your equipped resistance, attack warnings name the element, and Recent turns reports the damage your resistance prevented.
 
-After the Glassworks, four sections each span three to five generated floors:
+After the Glassworks, five sections each span three to five generated floors:
 
 - **Stormroot Hollows.** Amber sap marks the ancient roots above flooded cuts. Look for root snares on the approach to caches. Briar shields, Barbed gear, and Iron Runes are favored here. Fireward helps against the Pinepitch Hurler.
 - **Skallheim Observatory.** Brass instruments and star lenses line the galleries. Watch for dial blades and the Rime Lens Adept’s cold attack. Hunt here for Spirit torcs, Echoing cloaks, and Storm or Conduit Runes.
 - **Saltwake Grotto.** Cross dry ledges between brine pools. Pale salt fans mark the cavern walls. Brine spouts deal cold damage. Hunt here for Tidewarden Coats, Tideglass Glaives, Coldward and Rime Runes.
 - **Gloamvault Mint.** Follow bullion rails between presses and assay scales. Die teeth guard the work floor. Look for heavy cleavers, mauls and the Keen affix for a critical-hit build.
+- **The Chainworks.** Suspended iron grates cross deep hoist shafts. Follow the galleries between hauling engines and counterweight towers, watching for armed snap chains. Hunt here for a Hauler’s Hook and Crushing gear.
 
 A guard's chest contains double cache gold and a top-base item with at least two affixes, always rare or better. See the [strongbox reward rules](loot-progression.md). Visit the Resting Stag to preview and retrain your attributes. The first change is free, then each visit costs four gold per hero level when you confirm a change.
 
@@ -51,13 +52,18 @@ Portal to town and visit the mine entrance to choose a rift. Each has three figh
 | Glassworks | Reach the Glassworks | Defeat the Blowpipe Lancer and Firepot Hurler. In the Crown Kiln, leave the Regent’s glowing lanes before the vents fire. When the kiln opens, strike the Regent or detonate the burning Cinder Newt beside it. |
 | Stormroot Hollows | Reach Stormroot Hollows | Defeat the Stormroot Hart and Sap Seer. Under the Thorn Crown, cross the Matron’s forked root line and step through the open side of her thorn hedge. Strike while her branches droop. |
 
-| Tier | Enemy Life | Extra hit damage | First four Rifts’ item level | Glassworks | Stormroot |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 1× | 0 | 4 | 17 | 21 |
-| 2 | 1.5× | 2 | 8 | 21 | 25 |
-| 3 | 2.25× | 5 | 12 | 25 | 29 |
-| 4 | 3.25× | 9 | 16 | 29 | 33 |
-| 5 | 4.5× | 14 | 20 | 33 | 37 |
+Each tier adds four item levels. The starting level reflects where you reach the region. A higher tier also increases enemy Life and hit damage. You choose the tier each time you enter.
+
+| Rift | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Tier 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cinder Winch | 4 | 8 | 12 | 16 | 20 |
+| Drowned Cut | 5 | 9 | 13 | 17 | 21 |
+| Barrow Breach | 9 | 13 | 17 | 21 | 25 |
+| Frostbound Cloister | 13 | 17 | 21 | 25 | 29 |
+| Glassworks | 17 | 21 | 25 | 29 | 33 |
+| Stormroot Hollows | 21 | 25 | 29 | 33 | 37 |
+
+Across tiers 1 through 5, enemy Life scales to 1×, 1.5×, 2.25×, 3.25× and 4.5× of that Rift's base. Enemy hits gain 0, 2, 5, 9 and 14 damage before armor.
 
 The entrance previews the base damage a weapon can drop with on your selected tier and the next tier. Blacksmith upgrades and your hero’s attributes apply separately.
 

@@ -12,6 +12,7 @@ const adjacent = [
 const key = (x, y) => x + "," + y;
 
 const plans = {
+  chainworks: ["The return sheaves", "Double fall", "Haulage circuit"],
   saltwake: ["Ebb terraces", "The tidal hook", "Double strand"],
   gloamvault: ["Bullion sidings", "Die exchanges", "Counting circuit"],
   stormroot: ["Taproot forks", "Sapwater bend", "Interwoven boughs"],
@@ -42,6 +43,15 @@ function workingGraph(random, network, planIndex, compact) {
     extend(0,1,0);
     const [dx,dy] = [[1,0],[0,1],[0,-1]][variant];
     extend(1,dx,dy);
+  } else if (network === "chainworks") {
+    // The winch floor leads around the head of a shaft to its far landing.
+    // Service galleries either hang blind or return across the hoist.
+    const shaft = [[0,0],[1,0],[2,0],[2,1],[2,2],[1,2],[0,2]];
+    shaft.forEach(([col,row],i) => add(col,row,i ? i-1 : undefined));
+    const service = extend(1,0,1);
+    extend(4,1,0);
+    if (variant >= 1) crosscuts.push([service,5]);
+    if (variant === 2) crosscuts.push([service,3]);
   } else if (network === "saltwake") {
     // A crooked shoreline steps down through two coves. Dry shelves either
     // lead to a blind inlet or rejoin the next stretch above the brine.
@@ -229,6 +239,15 @@ function cutChamber(grid, room, random) {
     let right = (notchNorth ? dy : h - 1 - dy) < Math.ceil(h / 2) ? 2 : 0;
     if (!notchEast) [left, right] = [right, left];
     for (let dx = left; dx < w - right; dx++) grid[y + dy][x + dx] = ".";
+  }
+}
+
+function cutHoistShaft(grid, room, random) {
+  const width = 3 + random(2);
+  for (let y = room.y; y < room.y + room.h; y++) {
+    for (let x = room.cx - 1; x < room.cx - 1 + width; x++) {
+      if (grid[y][x] === ".") grid[y][x] = y === room.cy ? "=" : "w";
+    }
   }
 }
 
@@ -539,7 +558,7 @@ export function mineLayout(random, style = MINE_SEQUENCE[0], planIndex, compact 
   const grid = Array.from({ length: rows * cellH + 6 }, () =>
     Array(cols * cellW + 6).fill("#"),
   );
-  const hallIndex = {processional:0, observatory:2, gloamvault:4}[network];
+  const hallIndex = {processional:0, observatory:2, gloamvault:4, chainworks:4}[network];
   const rooms = cells.map(({ col, row }, i) => {
     const shape = i === hallIndex
         ? "hall"
@@ -585,8 +604,9 @@ export function mineLayout(random, style = MINE_SEQUENCE[0], planIndex, compact 
     const wet = rooms
       .filter((r) => r !== first)
       .sort((a, b) => b.w * b.h - a.w * a.h);
-    flood(grid, wet[0], random);
-    if (wet[1].shape === "cavern") flood(grid, wet[1], random);
+    const cut = network === "chainworks" ? cutHoistShaft : flood;
+    cut(grid, wet[0], random);
+    if (wet[1].shape === "cavern") cut(grid, wet[1], random);
   }
   const spines = edges.map(([a, b]) =>
     corridor(

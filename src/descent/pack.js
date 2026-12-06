@@ -1,11 +1,11 @@
 import { watchedEffects } from "./gear-watch.js";
 import { weaponDamage } from "./blacksmith.js";
-import { equipmentComparison, equipmentSlot, equippedItem, protection, SLOT_LABELS } from "./gear.js";
+import { equipmentComparison, equipmentSlot, equippedItem, itemArmor, affixArmor, SLOT_LABELS } from "./gear.js";
 import { ABILITIES, SETS, statUnit } from "./loot-rules.js";
 
 export const statNames = {
   damage: "Damage", armor: "Total armor", range: "Attack range", crit: "Critical chance",
-  fireResist:"Fire resistance", coldResist:"Cold resistance",
+  fireResist:"Fire resistance", coldResist:"Cold resistance", crushing:"Hook collision damage",
   riposting:"Riposte bonus", kindling:"Burn tick bonus", echoing:"Echo interval", reaping:"Weapon bonus per kill",
   thorns: "Thorns", leech: "Life on hit", block: "Block chance", heal: "Healing bonus",
   life: "Bonus Life", mana: "Bonus Mana", fortune: "Bonus scrap per kill",
@@ -15,10 +15,19 @@ export const statNames = {
 export const abilityName = id => ABILITIES[id]?.name ?? id;
 export const wornPosition = (state, item) => Object.keys(SLOT_LABELS).find(slot => state[slot]?.id === item.id);
 
+export function armorBreakdown(item) {
+  const parts = [(item.armor ?? 0) + " base"];
+  if (item.armorBonus) parts.push(item.armorBonus + " forge");
+  if (item.enchantment) parts.push(item.enchantment + " enchant");
+  const affix = affixArmor(item);
+  if (affix) parts.push(affix + " affix");
+  return parts.join(" + ");
+}
+
 export function itemStat(item) {
-  return equipmentSlot(item) === "weapon"
-    ? weaponDamage(item) + " damage"
-    : protection(item) + " armor";
+  if (equipmentSlot(item) === "weapon") return weaponDamage(item) + " damage";
+  const total = itemArmor(item);
+  return total + " armor" + (total !== (item.armor ?? 0) ? " · " + armorBreakdown(item) : "");
 }
 
 export function compareGear(state, item, position, comparison = equipmentComparison(state, item, position)) {

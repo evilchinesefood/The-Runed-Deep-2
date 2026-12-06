@@ -85,6 +85,18 @@ const entries = {
     chanter: ["Undertide Singer", 15, 8, {chanter:"cold"}],
     keeper: ["Salt Cellar Keeper", 32, 10],
   },
+  chainworks: {
+    rat: ["Hooktail Stoat", 13, 6],
+    raider: ["Chain Rigger", 20, 7],
+    skitter: ["Pulley Mite", 11, 7],
+    brute: ["Anvilback Hauler", 30, 8],
+    slinger: ["Rivet Slinger", 15, 7],
+    lancer: ["Gaff Spearman", 19, 8],
+    bombardier: ["Cinder Riveter", 16, 8, {bombardier:"fire"}],
+    charger: ["Ironshoe Ram", 23, 9],
+    chanter: ["Chain Cantor", 17, 8],
+    keeper: ["Hoist Keeper", 35, 11],
+  },
   gloamvault: {
     rat: ["Gilt Weasel", 12, 5],
     raider: ["Coin Warden", 19, 6],
@@ -184,6 +196,7 @@ const favored = {
   observatory: ["slinger", "lancer", "chanter", "raider"],
   cloister: ["slinger", "lancer", "chanter", "skitter"],
   saltwake: ["skitter", "lancer", "bombardier", "chanter"],
+  chainworks: ["lancer", "brute", "charger", "raider"],
   gloamvault: ["brute", "raider", "slinger", "charger"],
 };
 

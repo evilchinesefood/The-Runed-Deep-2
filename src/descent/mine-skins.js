@@ -155,6 +155,23 @@ export const mineSkins = {
       cache:[0,160,32,32], "cache:open":[32,160,32,32], "shell-causeway":[64,160,32,32],
     },
   },
+  chainworks: {
+    src: new URL("./mine-art/chainworks-stone.png", import.meta.url),
+    atlas: new URL("./mine-art/chainworks-furnishings.png", import.meta.url),
+    tiledFloor:true, floor:[0,0,128,128], rock:[128,0,96,64], vein:[128,64,96,64], water:[224,0,32,64],
+    featureLights:{"hauling-engine":[66,39,58],"counterweight-tower":[29,29,48]},
+    bridgeSprite:"suspended-grate", gate:"grille", floorAccents:["chain-scars","rivet-patch"], placeNear:"w=",
+    lightRgb:"255,157,90", dust:"#89909b", depths:"#141822", door:"#687583", nosing:"#e6af75",
+    sconce:{metal:"#677788",glass:"#ef8e58",core:"#ffe1a7"},
+    sprites:{
+      "hauling-engine":[0,0,96,64], "counterweight-tower":[96,0,96,64],
+      "hanging-block":[0,64,32,32], "shackle-bin":[32,64,32,32],
+      "snap-chain":[64,64,32,32], "snap-chain:spent":[96,64,32,32],
+      rubble:[128,64,32,32], wear:[160,64,32,32],
+      "chain-scars":[0,96,96,64], "rivet-patch":[96,96,96,64],
+      cache:[0,160,32,32], "cache:open":[32,160,32,32], "suspended-grate":[64,160,32,32],
+    },
+  },
   gloamvault: {
     src: new URL("./mine-art/gloamvault-stone.png", import.meta.url),
     atlas: new URL("./mine-art/gloamvault-furnishings.png", import.meta.url),

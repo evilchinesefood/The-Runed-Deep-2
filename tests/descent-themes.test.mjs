@@ -60,9 +60,10 @@ test("every registered theme has artwork for its landmarks, props and both inter
   }
 });
 
-test("a saved Skallheim floor gains Saltwake and Gloamvault without changing its layout or loot", () => {
+for (const [oldLast, newFirst] of [["observatory","saltwake"],["gloamvault","chainworks"]])
+test("a saved " + oldLast + " floor gains " + newFirst + " without changing its layout or loot", () => {
   const state = createGame(751);
-  const published = ["winch", "cut", "barrow", "cloister", "glassworks", "stormroot", "observatory"];
+  const published = MINE_SEQUENCE.slice(0,MINE_SEQUENCE.indexOf(oldLast) + 1);
   state.descent.styles = published.slice();
   state.descent.lengths.length = state.descent.planOffsets.length = published.length;
   state.area = "mine";
@@ -74,9 +75,9 @@ test("a saved Skallheim floor gains Saltwake and Gloamvault without changing its
   const lengths = [...state.descent.lengths];
   const offsets = [...state.descent.planOffsets];
   const rng = state.rng;
-  assert.equal(state.mine.style, "observatory");
+  assert.equal(state.mine.style, oldLast);
   assert.ok(upgradeMineLayout(state));
-  assert.deepEqual(state.descent.styles, [...published, "saltwake", "gloamvault"]);
+  assert.deepEqual(state.descent.styles, MINE_SEQUENCE);
   assert.deepEqual(state.descent.lengths.slice(0, published.length), lengths);
   assert.deepEqual(state.descent.planOffsets.slice(0, published.length), offsets);
   assert.deepEqual(state.mine, oldFloor);
@@ -85,7 +86,7 @@ test("a saved Skallheim floor gains Saltwake and Gloamvault without changing its
 
   Object.assign(state.hero, state.mine.exit);
   assert.ok(useCurrentStairs(state).ok);
-  assert.equal(state.mine.style, "saltwake");
+  assert.equal(state.mine.style, newFirst);
   Object.assign(state.hero, state.mine.entry);
   assert.ok(useCurrentStairs(state).ok);
   assert.deepEqual(state.mine, oldFloor);

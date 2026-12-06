@@ -681,6 +681,13 @@ button.message::after { content: "›"; margin-left: 5px; color: var(--dim); }
 #map-toggle[hidden] { display: none; }
 #menu canvas, #map-toggle canvas { width: 24px; height: 24px; image-rendering: pixelated; }
 #threat { pointer-events: none; position: absolute; top: 6px; left: 8px; margin: 0; max-width: min(345px, calc(100% - 16px)); padding: 6px 10px; border-radius: 2px; box-shadow: 0 2px 6px #110a0e88; }
+@media (max-width: 480px) and (max-height: 700px) {
+  .world { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  #board { grid-area: 2 / 1; min-height: 0; }
+  #threat { grid-area: 1 / 1; position: static; max-width: none; padding: 3px 8px; border-radius: 0; font-size: 13px; line-height: 1.15; }
+  #threat-title, #threat-hint { display: inline; font-size: 13px; }
+  #threat-hint { margin-left: .45em; }
+}
 .meter { padding-bottom: 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .meter i { height: 5px; border-radius: 2px; box-shadow: inset 0 0 0 1px #ffffff16; }
 .hp > b { color: #ffced3; }

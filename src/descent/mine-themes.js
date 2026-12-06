@@ -129,6 +129,17 @@ export const MINE_THEMES = {
     setPieces:["salt-fan", "tide-bell"], props:["gauging-pole", "brine-jar"],
     trap:"brine-spout", trapName:"Brine spout", trapElement:"cold",
   },
+  chainworks: {
+    title: "The Chainworks", region: "Beneath the mountain",
+    minFloors: 3, maxFloors: 5, skin: "chainworks", enemyRoster: "chainworks",
+    loot: {
+      hint: "Hauler’s Hooks, Crushing gear and Mighty rolls",
+      slots: {weapon:4}, families: {"chain-hook":7}, affixes: {crushing:6, mighty:3},
+    },
+    layout: {network:"chainworks", caverns:2, flooded:true, rail:false},
+    setPieces:["hauling-engine","counterweight-tower"], props:["hanging-block","shackle-bin"],
+    trap:"snap-chain", trapName:"Snap chain",
+  },
   gloamvault: {
     title: "Gloamvault Mint", region: "Beneath the mountain",
     minFloors: 3, maxFloors: 5, skin: "gloamvault", enemyRoster: "gloamvault",
@@ -143,7 +154,7 @@ export const MINE_THEMES = {
   },
 };
 
-export const MINE_SEQUENCE = ["winch", "cut", "barrow", "cloister", "glassworks", "stormroot", "observatory", "saltwake", "gloamvault"];
+export const MINE_SEQUENCE = ["winch", "cut", "barrow", "cloister", "glassworks", "stormroot", "observatory", "saltwake", "gloamvault", "chainworks"];
 
 export const MINE_TRAPS = Object.fromEntries(Object.values(MINE_THEMES).map(theme =>
   [theme.trap, {name:theme.trapName, element:theme.trapElement}]));

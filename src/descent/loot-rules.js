@@ -13,12 +13,14 @@ export const STAT_LABELS = {
   might: "Might", finesse: "Finesse", vitality: "Vitality", spirit: "Spirit",
   damage: "damage", armor: "armor", crit: "crit chance", block: "block chance",
   fireResist:"fire resistance", coldResist:"cold resistance",
+  crushing:"hook collision damage",
   riposting:"next-hit damage after block", kindling:"burn damage per tick", echoing:"casts per echo", reaping:"next-hit damage per kill",
   thorns: "retaliation damage", leech: "Life on hit", fortune: "scrap per kill",
   life: "maximum Life", mana: "maximum mana", heal: "healing",
 };
 
 export const ABILITIES = {
+  haul: {name:"Haul", description:"Reach up to three tiles. Pull a surviving foe one tile toward you across clear ground. An enemy in the way stops the pull."},
   ashwake:{name:"Ashwake",description:"Step out of reach of an adjacent foe to leave an ember on your old tile for one turn. The first foe to enter it ignites."},
   "forked-string":{name:"Forked String",description:"Every third bow hit forks into up to two foes behind the target, dealing half weapon damage to each."},
   "thorn-charge":{name:"Thorn Charge",description:"A block primes your next weapon hit with extra damage equal to your Thorns. Further blocks refresh the charge."},
@@ -65,6 +67,8 @@ export const AFFIXES = {
     description:"Adds the rolled damage to each tick of a burn you apply with Ignite."},
   echoing: {name:"Echoing", stat:"echoing", weight:2, slots:["neck","cloak"], range:[4,6], lowerIsBetter:true,
     description:"Every fourth to sixth damaging spell repeats on the same targets at half damage, for no extra Mana or turn. Your fastest interval applies."},
+  crushing: {name:"Crushing", stat:"crushing", weight:2, slots:["hands","ring"], range:[25,50],
+    description:"When a hooked foe collides with another enemy, both take this percentage of your weapon damage. Equipped rolls add together."},
   reaping: {name:"Reaping", stat:"reaping", weight:2, slots:["weapon","hands"], range:[1,3],
     description:"Each kill from any source adds the rolled damage to your next weapon hit, up to five kills. A weapon hit that leaves its target alive resets the streak."},
 };
@@ -204,7 +208,7 @@ export function rollAffix(item, depth, random, excluded = [], preferences = {}) 
   return null;
 }
 
-export const statUnit = stat => ["crit", "block", "fireResist", "coldResist"].includes(stat) ? "%" : "";
+export const statUnit = stat => ["crit", "block", "fireResist", "coldResist", "crushing"].includes(stat) ? "%" : "";
 
 export function formatModifier(stat, value) {
   const unit = statUnit(stat);

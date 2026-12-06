@@ -785,15 +785,19 @@ function requestRiftExit(state) {
     result(false, "Leave this Rift and return to town?", [], true, "rift-retreat");
 }
 
+export function downstairsGuard(state) {
+  if (state.rift) return state.mine.enemies[0];
+  if (state.endless) return state.mine.enemies.find(enemy => enemy.endlessGuard);
+}
+
 function stairBlock(state, down) {
+  const guard = down && downstairsGuard(state);
+  if (guard) return result(false, state.endless ? "Defeat the Depth Warden to clear this depth." : "Defeat " + guard.name + " to open the gate.");
   if (state.endless) {
     if (!down && state.floor === 1) return result(false,"Return to town?",[],true,"endless-retreat");
-    if (down && state.mine.enemies.some(e => e.endlessGuard))
-      return result(false,"Defeat the Depth Warden to clear this depth.");
   }
   if (!state.rift) return null;
   if (!down && !state.rift.cleared) return requestRiftExit(state);
-  if (down && state.mine.enemies.length) return result(false, "Defeat " + state.mine.enemies[0].name + " to open the gate.");
   return null;
 }
 
@@ -866,7 +870,7 @@ function useStairs(state, down) {
     if (state.rift.cleared) return leaveRift(state);
     const stage = state.rift.stage + 1;
     const id = activeRiftId(state);
-    const mine = makeRiftMine(stage, activeRiftTier(state), id);
+    const mine = makeRiftMine(stage, activeRiftTier(state), id, state.descent.firstFloor);
     collectEarnedDrops(state);
     state.rift.stage = stage;
     if (mine.enemies.some(foe => foe.riftRank === "boss")) state.rift.keeperEntryTurn = state.turn;
@@ -1250,6 +1254,24 @@ function forkTargets(state,primary) {
   }).sort((a,b)=>distance(primary,a)-distance(primary,b)).slice(0,2);
 }
 
+function pullHookedFoe(state, enemy, stats, events) {
+  if (!enemy.hp || enemy.kilnTether || distance(state.hero, enemy) <= 1) return;
+  const x = enemy.x + Math.sign(state.hero.x - enemy.x);
+  const y = enemy.y + Math.sign(state.hero.y - enemy.y);
+  if (!clearStep(state.mine.map, enemy, x, y) || "<>".includes(state.mine.map[y][x])) return;
+  const blocker = state.mine.enemies.find(foe => foe.x === x && foe.y === y);
+  if (blocker) {
+    if (stats.crushing) {
+      const impact = Math.ceil(stats.damage * stats.crushing / 100);
+      strike(state, enemy, impact, events, blocker, "collision", stats);
+      strike(state, blocker, impact, events, enemy, "collision", stats);
+    }
+    return;
+  }
+  moveEnemy(state, enemy, {x,y}, events);
+  events.push({type:"pull", target:enemy.id, name:enemy.name});
+}
+
 export function attack(state, id) {
   const enemy = visibleEnemies(state).find(e => e.id === id);
   if (!enemy || !canAttack(state, enemy)) return result(false, "Move within weapon range.");
@@ -1258,7 +1280,8 @@ export function attack(state, id) {
   state.turn++;
   const critical = stats.crit > 0 && roll(state, 100) < stats.crit;
   const amount = stats.damage * (critical ? 2 : 1);
-  if (stats.range > 1) events.push({ type: "arrow", fromX: state.hero.x, fromY: state.hero.y, ...point(enemy) });
+  const hooked = stats.abilities.includes("haul");
+  if (stats.range > 1) events.push({ type: hooked ? "hook" : "arrow", fromX: state.hero.x, fromY: state.hero.y, ...point(enemy) });
   const riposte = Math.min(stats.riposting,state.hero.riposteCharge ?? 0);
   const reap = stats.reaping * (state.hero.reapingStreak ?? 0);
   delete state.hero.riposteCharge;
@@ -1268,6 +1291,7 @@ export function attack(state, id) {
   delete state.hero.thornCharge;
   if (thorn) events.push({type:"thorn-charge",amount:thorn,...point(enemy)});
   strike(state, enemy, amount + riposte + reap + thorn, events, state.hero, critical ? "critical" : "weapon", stats);
+  if (hooked) pullHookedFoe(state, enemy, stats, events);
   pierceThorns(state, enemy, thorn, events, stats);
   if (stats.range>1 && stats.abilities.includes("forked-string") && state.offhand) {
     state.offhand.forkShots=((state.offhand.forkShots ?? 0)+1)%3;

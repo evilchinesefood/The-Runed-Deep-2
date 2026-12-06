@@ -168,6 +168,15 @@ export function protection(item) {
   return base + (item?.armorBonus || 0) + enchantment;
 }
 
+export function affixArmor(item) {
+  return (item.affixes ?? []).reduce((total, affix) =>
+    AFFIXES[affix.id]?.stat === "armor" ? total + affix.value : total, 0);
+}
+
+export function itemArmor(item) {
+  return protection(item) + affixArmor(item);
+}
+
 export function copperKit(id) {
   return {
     id,

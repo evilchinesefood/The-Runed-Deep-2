@@ -23,7 +23,7 @@ export const RIFTS = {
     ],
   },
   cut: {
-    title:"Drowned Cut Rift", bossName:"Sluice Warden", bossLabel:"Warden", unlockHint:"Reach Drowned Cut",
+    title:"Drowned Cut Rift", depth:5, bossName:"Sluice Warden", bossLabel:"Warden", unlockHint:"Reach Drowned Cut",
     bossHint:"Step sideways off the arrows. Attack while the gates drain.",
     encounters:[
       {kind:"cut-lancer", name:"Elite Eel Spearfisher"},
@@ -32,7 +32,7 @@ export const RIFTS = {
     ],
   },
   barrow: {
-    title:"Barrow Breach Rift", bossName:"Cairn King", bossLabel:"King", unlockHint:"Reach Barrow Breach",
+    title:"Barrow Breach Rift", depth:9, bossName:"Cairn King", bossLabel:"King", unlockHint:"Reach Barrow Breach",
     bossHint:"Step inside or outside the burial ring. Dodge the grave cross diagonally.",
     encounters:[
       {kind:"barrow-bombardier", name:"Elite Ash Urn Bearer"},
@@ -41,7 +41,7 @@ export const RIFTS = {
     ],
   },
   cloister: {
-    title:"Frostbound Cloister Rift", bossName:"Rime Cantor", bossLabel:"Cantor", unlockHint:"Reach Frostbound Cloister",
+    title:"Frostbound Cloister Rift", depth:13, bossName:"Rime Cantor", bossLabel:"Cantor", unlockHint:"Reach Frostbound Cloister",
     bossHint:"Watch the ice shards and lightning bolts. Step onto unmarked stone before the Cantor finishes singing.",
     encounters:[
       {kind:"cloister-slinger", name:"Elite Glass Slinger"},
@@ -99,15 +99,16 @@ export function activeRiftTier(state) {
   return state.rift.tier ?? oldTier(state.rift.difficulty);
 }
 
-export function riftItemLevel(id, tier) {
+export function riftItemLevel(id, tier, enteredDepth) {
   const destination = riftDefinition(id);
   if (destination.itemLevel) return destination.itemLevel;
-  const depth = destination.depth ?? RIFT_DEPTH;
+  const depth = enteredDepth ?? destination.depth ?? RIFT_DEPTH;
   return depth + RIFT_TIERS[tier - 1].itemLevel - RIFT_TIERS[0].itemLevel;
 }
 
 export function activeRiftItemLevel(state) {
-  return riftItemLevel(activeRiftId(state), activeRiftTier(state));
+  // A campaign already in an arena finishes at the depth it entered.
+  return riftItemLevel(activeRiftId(state), activeRiftTier(state), state.descent?.firstFloor);
 }
 
 export function riftAccess(state, id = "winch") {
@@ -155,12 +156,12 @@ export function restoreKeeperBests(state) {
   state.keeperBestTurnsByTier = bests;
 }
 
-export function makeRiftMine(stage, tier, id = "winch") {
+export function makeRiftMine(stage, tier, id = "winch", enteredDepth) {
   const mine = createRiftRoom(stage, id);
   const {encounters, depth = RIFT_DEPTH} = riftDefinition(id);
   const {kind, name} = encounters[stage];
   const boss = stage === encounters.length - 1;
-  const base = enemyDefinition(kind).hp + 3 * (depth - 1);
+  const base = enemyDefinition(kind).hp + 3 * ((enteredDepth ?? depth) - 1);
   const normalHp = boss ? base : Math.ceil(base * 1.75);
   const maxHp = Math.ceil(normalHp * RIFT_TIERS[tier - 1].healthMultiplier);
   mine.enemies = [{

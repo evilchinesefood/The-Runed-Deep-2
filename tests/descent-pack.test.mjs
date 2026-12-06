@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareGear, nextLoot, packItems } from "../src/descent/pack.js";
+import { compareGear, itemStat, nextLoot, packItems } from "../src/descent/pack.js";
 
 const pick = { id: "pick", style: "copper-kit", base: 5, effect: "Chain Lightning" };
 const coat = { id: "coat", slot: "torso", armor: 1, armorBonus: 1 };
@@ -26,4 +26,12 @@ test("the next guaranteed find rolls over from weapon to armor at five kills", (
   assert.equal(nextLoot(4), "1 kill to guaranteed weapon");
   assert.equal(nextLoot(5), "5 kills to guaranteed armor");
   assert.equal(nextLoot(10), "5 kills to guaranteed weapon");
+});
+
+test("headline armor includes the Hardened affix and every paid upgrade exactly once", () => {
+  const torc = {id:"torc",slot:"neck",style:"amber-torque",armor:6,affixes:[{id:"armored",value:5}]};
+  assert.equal(itemStat(torc), "11 armor · 6 base + 5 affix");
+  assert.deepEqual(compareGear({},torc).find(([label])=>label==="Total armor"),["Total armor","0 → 11 (+11)"]);
+  assert.equal(itemStat({...torc,armorBonus:2,enchantment:3}), "16 armor · 6 base + 2 forge + 3 enchant + 5 affix");
+  assert.equal(itemStat({...torc,affixes:[]}), "6 armor");
 });

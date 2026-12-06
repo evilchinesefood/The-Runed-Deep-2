@@ -1,6 +1,6 @@
 # The Runed Deep 2
 
-A phone-first, turn-based dungeon crawler. Step out of the Resting Stag into nine regions of generated mines. Keep your gear when you die. Back in town, temper a weapon, reroll an affix, or fit a rune before your next descent.
+A phone-first, turn-based dungeon crawler. Step out of the Resting Stag into ten regions of generated mines. Keep your gear when you die. Back in town, temper a weapon, reroll an affix, or fit a rune before your next descent.
 
 **[Play The Runed Deep 2](https://dev.jdayers.com/rd2/)** in a desktop or phone browser. Tap a tile to walk or an enemy to attack. An unpaired browser saves on that device. If you have a private campaign link, open it once on each device to share progress.
 

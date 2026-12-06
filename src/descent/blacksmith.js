@@ -1,7 +1,7 @@
 import { townDoors } from "./town-layout.js";
 import { townServices } from "./town-services.js";
 import { workbenchItem } from "./workbench.js";
-import { buildStats, equipmentSlot, projectEquipment, protection, SLOT_LABELS, weaponDamage } from "./gear.js";
+import { buildStats, equipmentSlot, projectEquipment, protection, itemArmor, SLOT_LABELS, weaponDamage } from "./gear.js";
 import { rollAffix, RUNES, SOCKET_RUNES } from "./loot-rules.js";
 import { syncVitals } from "./hero-vitals.js";
 import { roll } from "./random.js";
@@ -30,7 +30,7 @@ export function smithPreview(state, slot = "weapon") {
   // Older weapons gained exactly one bonus point per temper. Keep their paid ranks.
   const rank = weapon ? (item.temperRank ?? item.bonus ?? 0) : (item.armorBonus ?? 0);
   const gain = weapon ? Math.max(2, Math.ceil(item.base / 4)) : 1;
-  const value = weapon ? weaponDamage(item) : protection(item);
+  const value = weapon ? weaponDamage(item) : itemArmor(item);
   return {
     stat: weapon ? "damage" : "armor",
     value,
@@ -40,7 +40,7 @@ export function smithPreview(state, slot = "weapon") {
     reforge: { gold: 8 + 2 * rank, offer: item.affixOffer ?? null },
     rune: { ...runeCost, available: weapon && !item.effect && !item.locked },
     cleanse: { gold: 18, available: Boolean(item.cursed) },
-    seal: { gold: 12 + 2 * rank, after: value + Math.max(1, Math.ceil(value / 6)) },
+    seal: { gold: 12 + 2 * rank, after: value + Math.max(1, Math.ceil((weapon ? value : protection(item)) / 6)) },
   };
 }
 

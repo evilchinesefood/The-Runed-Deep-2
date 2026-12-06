@@ -67,6 +67,19 @@ export function drawLootEffects(ctx, frames, time) {
   ctx.save();
   for (const event of frames) {
     const age = time - event.start;
+    if (event.type === "hook" && age >= 0 && age < 280) {
+      const reach = Math.min(1, age / 80, (280 - age) / 140);
+      const x = event.fromX * 32 + 16, y = event.fromY * 32 + 16;
+      const endX = x + reach * (event.x - event.fromX) * 32;
+      const endY = y + reach * (event.y - event.fromY) * 32;
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(endX,endY);
+      ctx.strokeStyle = "#282532"; ctx.lineWidth = 4; ctx.stroke();
+      ctx.setLineDash([3,2]); ctx.strokeStyle = "#ead3a0"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.setLineDash([]); ctx.beginPath(); ctx.arc(endX,endY,3,0.3,5.6);
+      ctx.strokeStyle = "#eef1de"; ctx.stroke(); ctx.restore();
+    }
     if (event.type==="ash-ember" && age>=0 && age<220) {
       ctx.globalAlpha=1-age/220; drawAshEmber(ctx,event,time);
     }

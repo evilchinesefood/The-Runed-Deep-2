@@ -41,7 +41,7 @@ test("kills bank saleable goods and milestones continue after a death and reload
   assert.equal(counts.size, earned.length);
 });
 
-test("the fourth-floor reward pool reaches every visual family and scales above the early bases", () => {
+test("the fourth-floor reward pool reaches every eligible visual family and scales above the early bases", () => {
   const seen = new Set();
   for (const slot of new Set(Object.values(GEAR_CATALOG).map(f => f.slot))) {
     for (let seed = 0; seed < 24; seed++) {
@@ -61,7 +61,8 @@ test("the fourth-floor reward pool reaches every visual family and scales above 
       else assert.ok(protection(item) > protection(shallow));
     }
   }
-  assert.deepEqual(seen, new Set(Object.keys(GEAR_CATALOG)));
+  const eligible = Object.keys(GEAR_CATALOG).filter(style => GEAR_CATALOG[style].minFloor <= 4);
+  assert.deepEqual(seen, new Set(eligible));
 });
 
 test("Floor 1 rolls the maul, three mine weapons and bow with distinct worn and dropped art", () => {

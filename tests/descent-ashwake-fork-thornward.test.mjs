@@ -95,3 +95,33 @@ test("two Thornward pieces prime one strike; three pierce on retaliation and on 
     assert.equal(dropFigure(s.hands),"thornward-gauntlets");
   }
 });
+
+test("a hook pulls a surviving target across a free tile and Crushing hits both foes on collision",()=>{
+  const s=mine();
+  s.weapon=item("chain-hook",{base:12});
+  const target=foe(s,"far",6,4,100);
+  const pull=attack(s,target.id);
+  assert.equal(pull.events.find(e=>e.type==="move" && e.target==="far").x,5);
+  assert.equal(pull.events.some(e=>e.type==="arrow"),false);
+  assert.ok(pull.events.some(e=>e.type==="hook"));
+  // The surviving foe can pursue during its own turn. Reset the formation
+  // to exercise the occupied landing tile on the next two strikes.
+  target.x=5;target.y=4;
+  const blocker=foe(s,"blocker",4,4,100);
+  assert.equal(attack(s,target.id).events.some(e=>e.kind==="collision"),false);
+  target.x=5;target.y=4;
+  s.hands=item("grip-gloves",{affixes:[{id:"crushing",value:50}]});
+  const collision=attack(s,target.id).events.filter(e=>e.type==="hit" && e.kind==="collision");
+  assert.deepEqual(collision.map(e=>[e.target,e.amount]),[["far",6],["blocker",6]]);
+  assert.equal(blocker.hp,94);
+});
+
+test("a hook cannot pull through a stair, past its reach, or into the hero",()=>{
+  const s=mine();s.weapon=item("chain-hook",{base:8});
+  const target=foe(s,"far",7,4);
+  assert.equal(attack(s,target.id).ok,false);
+  target.x=6;s.mine.map[4]="#....>...#";
+  assert.equal(attack(s,target.id).events.some(e=>e.type==="pull"),false);
+  target.x=4;
+  assert.equal(attack(s,target.id).events.some(e=>e.type==="pull"),false);
+});
