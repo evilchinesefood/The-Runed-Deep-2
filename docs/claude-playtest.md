@@ -4,7 +4,7 @@ Play the current local working tree, including uncommitted content. Aim for 35�
 
 ## Start and isolate
 
-1. Open a terminal in `/Users/dayers/Github/The-Runed-Deep-2`. Read AGENTS.md. Use Node 22.12+ in the 22 line. If dependencies are missing, run `npm ci`.
+1. Open a terminal in the repository root. Read AGENTS.md. Use Node 22.12+ in the 22 line. If dependencies are missing, run `npm ci`.
 2. Run `npm run check` once and capture its test counts, failures, and build result. In another terminal run `npm run dev -- --port 4391`. Open `http://127.0.0.1:4391/` in a fresh, unpaired browser context. If occupied, use another free port. Leave existing servers and campaigns alone.
 3. Use Playwright or equivalent with touch enabled at 390×844. Use 320×568 for the Stormroot fight and its recap. Use touchscreen taps on the canvas and menus. Record browser errors. Emulation counts as emulation.
 4. Play the first case from genuine new-game state. For later cases, stage disposable snapshots with the simulation exports in src/descent/game.js and the fixture patterns under tests/. Load only into the temporary origin’s unpaired save. Stage prerequisites such as reached regions, XP, gold, or inventory. Exercise the action under test with taps. Keep a pre-fight copy for repeatable boss comparisons. Record the seed, staged changes, and starting gear.
